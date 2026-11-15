@@ -121,12 +121,6 @@ export const GEN: Record<string, GenConfig> = {
     side: { title: "Lien patient", tone: "ok", items: ["Chaque boîte utilisée est rattachée au dossier du patient opéré", "En cas d'alerte, on retrouve tous les patients concernés"] },
   },
   /* ------------------------------------------------ Finances */
-  comptabilite: {
-    kpis: [["Recettes cumulées 2026", "4,21 Md FCFA"], ["Taux d'exécution budgétaire", "78 %", "au 15 novembre"], ["Créances sur les organismes", "612 M FCFA", "", "warn"], ["Délai de paiement fournisseurs", "54 jours", "−22 jours", "ok"]],
-    chart: { title: "Recettes mensuelles (M FCFA)", kind: "bars", values: sv("recettes") },
-    table: { title: "Exécution du budget par titre", cols: [["titre", "Titre budgétaire"], ["prevu", "Prévu (M FCFA)"], ["engage", "Engagé"], ["liquide", "Liquidé"], ["taux", "Taux"]], search: false, rows: [["Titre 1 — Charges de personnel", "2 140", "1 712", "1 690", "80 %"], ["Titre 2 — Médicaments et consommables", "1 320", "1 118", "1 002", "85 %"], ["Titre 3 — Hôtellerie et fonctionnement", "640", "471", "430", "74 %"], ["Titre 4 — Investissements et amortissements", "980", "512", "398", "52 %"], ["Recettes — prestations aux patients", "2 600", "—", "2 154", "83 %"], ["Recettes — subventions de l'État", "2 400", "—", "1 780", "74 %"]] },
-    side: { title: "Conformité", tone: "ok", items: ["Plan comptable des établissements publics de santé", "Écritures générées automatiquement depuis la facturation et la caisse", "États financiers prêts pour l'agent comptable et la Cour des comptes"] },
-  },
   couts: {
     kpis: [["Coût moyen d'une journée d'hospitalisation", "48 600 FCFA"], ["Coût moyen d'une consultation", "7 900 FCFA"], ["Coût d'un accouchement", "61 000 FCFA"], ["Coût d'une césarienne", "212 000 FCFA", "tarif forfaitaire : 85 000", "warn"]],
     chart: { title: "Résultat par service (M FCFA, ce trimestre)", kind: "hbars", items: [["Imagerie", 64], ["Laboratoire", 51], ["Chirurgie", 22], ["Médecine interne", 8], ["Pédiatrie", -14], ["Maternité", -31], ["Urgences", -46]] },

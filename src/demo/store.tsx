@@ -23,7 +23,16 @@ export type LabOrder = { id: string; patientId: string; tests: string[]; status:
 export type RxLine = { drug: string; dose: string; freq: string; days: number; qty: number };
 export type Prescription = { id: string; patientId: string; lines: RxLine[]; status: "À dispenser" | "Dispensée" | "Partielle"; by: string; ago: number; service: ServiceId };
 export type InvLine = { label: string; qty: number; price: number };
-export type Invoice = { id: string; number: number; patientId: string; lines: InvLine[]; total: number; covered: number; due: number; paid: number; status: "À payer" | "Payée" | "Partielle" | "Prise en charge totale"; method?: string; payer: string; ago: number };
+export type Invoice = { id: string; number: number; patientId: string; lines: InvLine[]; total: number; covered: number; due: number; paid: number; status: "À payer" | "Payée" | "Partielle" | "Prise en charge totale" | "Annulée"; method?: string; payer: string; ago: number; service?: ServiceId; kind?: "Consultation" | "Séjour" | "Examens" | "Pharmacie" | "Urgences"; discount?: number; discountReason?: string };
+export type Payment = { id: string; invoiceId: string; amount: number; method: string; ago: number; cashier: string; receipt: string };
+export type Credit = { id: string; number: number; invoiceId: string; amount: number; reason: string; ago: number; status: "À rembourser" | "Remboursé" | "Imputé"; method?: string };
+export type Deposit = { id: string; patientId: string; amount: number; method: string; ago: number; status: "Disponible" | "Imputée" | "Restituée" };
+export type Quote = { id: string; number: number; patientId: string; lines: InvLine[]; total: number; covered: number; due: number; ago: number; status: "Émis" | "Accepté" | "Facturé" | "Expiré" };
+export type CashSession = { open: boolean; cashier: string; float: number; openedAgo: number };
+export type Closing = { id: string; date: string; cashier: string; expected: number; counted: number; mobile: number };
+export type Plan = { id: string; invoiceId: string; patientId: string; total: number; parts: { label: string; amount: number; paid: boolean }[] };
+export type Remit = { id: string; payer: string; ref: string; amount: number; ago: number; claimIds: string[]; status: "À rapprocher" | "Rapproché" };
+export type Batch = { id: string; payer: string; claimIds: string[]; amount: number; ago: number; status: "Envoyé" | "Accusé de réception" | "Liquidé" };
 export type Claim = { id: string; invoiceId: string; patientId: string; payer: string; amount: number; status: "À envoyer" | "Envoyée" | "Acceptée" | "Rejetée" | "Payée"; reason?: string; ago: number };
 export type Surgery = { id: string; room: string; start: number; duration: number; patientId: string; procedure: string; surgeon: string; status: "Programmée" | "En cours" | "Terminée"; checklist: boolean[] };
 export type Labour = { id: string; patientId: string; weeks: number; parity: string; admitted: number; status: "Travail" | "Accouchée" | "Césarienne"; dilation: number[]; fhr: number[]; baby?: string };
@@ -35,6 +44,7 @@ type State = {
   patients: Patient[]; visits: Visit[]; er: ErCase[]; beds: Bed[]; appointments: Appointment[];
   labs: LabOrder[]; rx: Prescription[]; invoices: Invoice[]; claims: Claim[]; surgeries: Surgery[];
   labour: Labour[]; stock: Drug[]; messages: Msg[]; toasts: Toast[];
+  payments: Payment[]; credits: Credit[]; deposits: Deposit[]; quotes: Quote[]; cash: CashSession; closings: Closing[]; plans: Plan[]; remits: Remit[]; batches: Batch[];
 };
 
 /* ---------------------------------------------------------------- seed */
@@ -104,18 +114,62 @@ function seed(): State {
 
   const invoices: Invoice[] = [];
   const claims: Claim[] = [];
-  for (let i = 0; i < 40; i++) {
-    const p = pick(patients, r);
-    const lines = [pick(ACTS, r), ...(r() < 0.5 ? [pick(ACTS, r)] : [])].map((a) => ({ label: a.label, qty: 1, price: a.price }));
-    const total = lines.reduce((s, l) => s + l.qty * l.price, 0);
+  const payments: Payment[] = [];
+  const rf = rng(7);
+  const KINDS: [Invoice["kind"], ServiceId[], string[]][] = [
+    ["Consultation", ["med", "card", "ped", "gyn", "nephro"], ["CS", "CSS", "ECG"]],
+    ["Urgences", ["urg"], ["CSU", "PANS", "RX"]],
+    ["Examens", ["med", "card", "chir"], ["ECHO", "RX", "TDM"]],
+    ["Séjour", ["med", "chir", "gyn", "rea", "ped"], ["JH", "JHC", "ACC", "CES", "APP", "JREA"]],
+  ];
+  for (let i = 0; i < 160; i++) {
+    const p = pick(patients, rf);
+    const [kind, svcs, codes] = pick(KINDS, rf);
+    const service = pick(svcs, rf);
+    const acts = ACTS.filter((a) => codes.includes(a.code));
+    const lines: InvLine[] = [pick(acts, rf), ...(rf() < 0.45 ? [pick(ACTS.filter((a) => a.price > 0 && a.price < 20000), rf)] : [])].map((a) => ({ label: a.label, qty: a.code.startsWith("J") ? int(2, 7, rf) : 1, price: a.price }));
+    if (kind === "Séjour") lines.push({ label: "Médicaments et consommables du séjour", qty: 1, price: int(8, 40, rf) * 1000 });
+    const total = lines.reduce((t, l) => t + l.qty * l.price, 0);
     const covered = Math.round((total * p.coverageRate) / 100);
     const due = total - covered;
-    const paid = due === 0 ? 0 : r() < 0.75 ? due : r() < 0.5 ? Math.round(due / 2) : 0;
-    const inv: Invoice = { id: `F${i}`, number: 26000 + i, patientId: p.id, lines, total, covered, due, paid, payer: p.payer, ago: int(10, 60 * 24 * 20, r), method: paid ? pick(["Espèces", "Wave", "Orange Money", "Wave", "Carte bancaire"], r) : undefined, status: due === 0 ? "Prise en charge totale" : paid >= due ? "Payée" : paid > 0 ? "Partielle" : "À payer" };
+    const ago = int(10, 60 * 24 * 95, rf);
+    const x = rf();
+    const paid = due === 0 ? 0 : x < 0.72 ? due : x < 0.84 ? Math.round(due / 2 / 100) * 100 : 0;
+    const method = paid ? pick(["Espèces", "Wave", "Orange Money", "Wave", "Espèces", "Carte bancaire"], rf) : undefined;
+    const inv: Invoice = { id: `F${i}`, number: 26000 + i, patientId: p.id, lines, total, covered, due, paid, payer: p.payer, ago, method, service, kind, status: due === 0 ? "Prise en charge totale" : paid >= due ? "Payée" : paid > 0 ? "Partielle" : "À payer" };
     invoices.push(inv);
-    if (covered > 0) claims.push({ id: `C${i}`, invoiceId: inv.id, patientId: p.id, payer: p.payer, amount: covered, ago: inv.ago, status: pick(["À envoyer", "Envoyée", "Envoyée", "Acceptée", "Payée", "Rejetée"] as const, r), reason: undefined });
+    if (paid) payments.push({ id: `P${i}`, invoiceId: inv.id, amount: paid, method: method!, ago: Math.max(0, ago - int(0, 30, rf)), cashier: pick(["Fatou BA", "Ndèye SECK", "Ibou NDOYE"], rf), receipt: `R26-${String(4000 + i).padStart(5, "0")}` });
+    if (covered > 0) {
+      const st = ago < 60 * 24 * 3 ? "À envoyer" : ago < 60 * 24 * 20 ? pick(["Envoyée", "Envoyée", "Rejetée"] as const, rf) : ago < 60 * 24 * 50 ? pick(["Envoyée", "Acceptée", "Acceptée", "Rejetée", "Payée"] as const, rf) : pick(["Acceptée", "Payée", "Payée", "Payée"] as const, rf);
+      claims.push({ id: `C${i}`, invoiceId: inv.id, patientId: p.id, payer: p.payer, amount: covered, ago, status: st, reason: undefined });
+    }
   }
-  claims.forEach((c) => { if (c.status === "Rejetée") c.reason = pick(["Droits expirés à la date des soins", "Acte non couvert par le contrat", "Ordonnance manquante", "Doublon de facturation"], r); });
+  invoices.sort((a, b) => a.ago - b.ago);
+  // une session de caisse animée : les paiements les plus récents tombent dans les 6 dernières heures
+  payments.sort((a, b) => a.ago - b.ago).slice(0, 16).forEach((x, k) => { x.ago = 12 + k * 22; x.cashier = "Fatou BA"; });
+  claims.forEach((c) => { if (c.status === "Rejetée") c.reason = pick(["Droits expirés à la date des soins", "Acte non couvert par le contrat", "Ordonnance manquante", "Doublon de facturation", "Numéro d'adhérent invalide", "Dépassement du plafond annuel"], rf); });
+  const credits: Credit[] = [
+    { id: "AV1", number: 9001, invoiceId: invoices[30].id, amount: 5000, reason: "Acte facturé en double", ago: 60 * 24 * 2, status: "À rembourser" },
+    { id: "AV2", number: 9002, invoiceId: invoices[44].id, amount: 12000, reason: "Examen non réalisé (appareil en panne)", ago: 60 * 24 * 5, status: "Remboursé", method: "Wave" },
+    { id: "AV3", number: 9003, invoiceId: invoices[61].id, amount: 3000, reason: "Erreur de tarif corrigée", ago: 60 * 24 * 9, status: "Imputé" },
+  ];
+  const quotes: Quote[] = [
+    { id: "D1", number: 7001, patientId: patients[30].id, lines: [{ label: "Appendicectomie", qty: 1, price: 200000 }, { label: "Journée d'hospitalisation (salle commune)", qty: 3, price: 10000 }], total: 230000, covered: 0, due: 230000, ago: 60 * 24 * 3, status: "Émis" },
+    { id: "D2", number: 7002, patientId: patients[41].id, lines: [{ label: "Scanner (TDM)", qty: 1, price: 75000 }], total: 75000, covered: 60000, due: 15000, ago: 60 * 24 * 8, status: "Accepté" },
+  ];
+  quotes.forEach((q) => { const p = patients.find((x) => x.id === q.patientId)!; q.covered = Math.round((q.total * p.coverageRate) / 100); q.due = q.total - q.covered; });
+  const closings: Closing[] = ["14/11", "13/11", "12/11", "11/11", "10/11", "08/11", "07/11"].map((date, k) => { const expected = int(380, 720, rf) * 1000; const ecart = [0, 0, -500, 0, 1000, 0, -2000][k]; return { id: `CL${k}`, date, cashier: pick(["Fatou BA", "Ndèye SECK", "Ibou NDOYE"], rf), expected, counted: expected + ecart, mobile: int(250, 600, rf) * 1000 }; });
+  const plans: Plan[] = invoices.filter((x) => x.status === "À payer" && x.due >= 20000).slice(0, 3).map((x, k) => ({ id: `E${k}`, invoiceId: x.id, patientId: x.patientId, total: x.due, parts: [0, 1, 2].map((n) => ({ label: ["15/10", "15/11", "15/12"][n], amount: Math.round(x.due / 3), paid: n < 1 + (k % 2) })) }));
+  const remits: Remit[] = [];
+  for (const payer of Array.from(new Set(claims.filter((c) => c.status === "Acceptée").map((c) => c.payer))).slice(0, 4)) {
+    const cs = claims.filter((c) => c.status === "Acceptée" && c.payer === payer);
+    remits.push({ id: `V${remits.length}`, payer, ref: `VIR-${payer.split(" ")[0].toUpperCase()}-${1180 + remits.length}`, amount: cs.reduce((t, c) => t + c.amount, 0), ago: 60 * 24 * (1 + remits.length), claimIds: cs.map((c) => c.id), status: "À rapprocher" });
+  }
+  const batches: Batch[] = [
+    { id: "BD-0412", payer: "SEN-CSU (mutuelles)", claimIds: [], amount: 4_812_000, ago: 60 * 24 * 6, status: "Accusé de réception" },
+    { id: "BD-0411", payer: "IPM", claimIds: [], amount: 2_240_500, ago: 60 * 24 * 13, status: "Liquidé" },
+    { id: "BD-0410", payer: "Assurances privées", claimIds: [], amount: 1_120_000, ago: 60 * 24 * 20, status: "Liquidé" },
+  ];
 
   const surgeries: Surgery[] = Array.from({ length: 11 }, (_, i) => ({
     id: `B${i}`, room: `Salle ${(i % 4) + 1}`, start: 8 + (i < 4 ? 0 : i < 8 ? 3 : 6) + (i % 2) * 0.5, duration: pick([1, 1.5, 2, 2.5], r), patientId: pick(adults, r).id,
@@ -133,7 +187,9 @@ function seed(): State {
     return { id: `m${i}`, ago: i * 7 + int(1, 6, r), system, resource: map[system][0], summary: map[system][1], status: "Envoyé", dir: system === "Wave" || system === "Orange Money" ? "in" : "out" };
   });
 
-  return { role: "direction", online: true, seq: 1000, patients, visits, er, beds, appointments, labs, rx, invoices, claims, surgeries, labour, stock: DRUGS.map((d) => ({ ...d })), messages, toasts: [] };
+  const deposits: Deposit[] = beds.filter((b) => b.status === "Occupé" && b.patientId).slice(0, 60).filter((_, k) => k % 3 === 0).map((b, k) => ({ id: `CA${k}`, patientId: b.patientId!, amount: [25000, 50000, 100000][k % 3], method: pick(["Espèces", "Wave", "Orange Money"], rf), ago: (b.days ?? 1) * 1440, status: "Disponible" }));
+  return { role: "direction", online: true, seq: 1000, patients, visits, er, beds, appointments, labs, rx, invoices, claims, surgeries, labour, stock: DRUGS.map((d) => ({ ...d })), messages, toasts: [],
+    payments, credits, deposits, quotes, cash: { open: true, cashier: "Fatou BA", float: 50000, openedAgo: 6 * 60 + 12 }, closings, plans, remits, batches };
 }
 
 /* ---------------------------------------------------------------- contexte */
@@ -168,6 +224,21 @@ type Ctx = State & {
   partoDeliver: (id: string, baby: string, cesarean: boolean) => void;
   restock: (code: string, qty: number) => void;
   dhis2Send: () => void;
+  payAmount: (invoiceId: string, amount: number, method: string) => Payment | undefined;
+  createInvoiceFull: (patientId: string, lines: InvLine[], opts?: { kind?: Invoice["kind"]; service?: ServiceId; discount?: number; discountReason?: string; useDeposit?: boolean }) => Invoice;
+  cancelInvoice: (invoiceId: string, reason: string) => void;
+  addCredit: (invoiceId: string, amount: number, reason: string) => Credit;
+  refundCredit: (creditId: string, method: string) => void;
+  addDeposit: (patientId: string, amount: number, method: string) => void;
+  createQuote: (patientId: string, lines: InvLine[]) => Quote;
+  quoteToInvoice: (quoteId: string) => Invoice | undefined;
+  openCash: (cashier: string, float: number) => void;
+  closeCash: (counted: number) => Closing;
+  createPlan: (invoiceId: string, n: number) => void;
+  payPart: (planId: string, idx: number, method: string) => void;
+  sendBatch: (payer: string) => Batch | undefined;
+  matchRemit: (remitId: string) => void;
+  claimAccept: (id: string) => void;
   sync: () => void;
 };
 
@@ -193,6 +264,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     setTimeout(() => setS((d) => ({ ...d, toasts: d.toasts.filter((t) => t.id !== id) })), 4200);
   }, []);
 
+  const selfRef = useRef<Omit<Ctx, keyof State> | null>(null);
   const api = useMemo<Omit<Ctx, keyof State>>(() => ({
     patient: () => undefined,
     setRole: (role) => up(() => ({ role })),
@@ -278,7 +350,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     pay: (invoiceId, method) => up((d) => {
       const inv = d.invoices.find((x) => x.id === invoiceId)!;
       const system = method === "Wave" || method === "Orange Money" ? method : null;
-      return { invoices: d.invoices.map((x) => (x.id === invoiceId ? { ...x, paid: x.due, status: "Payée", method } : x)), messages: system ? msg(d, system, "PaymentNotice", `Paiement de ${inv.due.toLocaleString("fr-FR")} FCFA — facture ${inv.number}`, "in") : d.messages };
+      return { payments: [{ id: `P${d.seq}`, invoiceId, amount: inv.due - inv.paid, method, ago: 0, cashier: d.cash.cashier, receipt: `R26-${String(5000 + d.seq).padStart(5, "0")}` }, ...d.payments], seq: d.seq + 1, invoices: d.invoices.map((x) => (x.id === invoiceId ? { ...x, paid: x.due, status: "Payée", method } : x)), messages: system ? msg(d, system, "PaymentNotice", `Paiement de ${inv.due.toLocaleString("fr-FR")} FCFA — facture ${inv.number}`, "in") : d.messages };
     }),
     claimSend: (id) => up((d) => { const c = d.claims.find((x) => x.id === id)!; return { claims: d.claims.map((x) => (x.id === id ? { ...x, status: "Envoyée" } : x)), messages: msg(d, c.payer.startsWith("IPM") ? "IPM" : "SEN-CSU", "Claim", `Demande de remboursement de ${c.amount.toLocaleString("fr-FR")} FCFA`) }; }),
     claimFix: (id) => up((d) => ({ claims: d.claims.map((x) => (x.id === id ? { ...x, status: "Envoyée", reason: undefined } : x)), messages: msg(d, "SEN-CSU", "Claim", "Facture corrigée et renvoyée") })),
@@ -287,9 +359,88 @@ export function DemoProvider({ children }: { children: ReactNode }) {
     partoAdd: (id, dilation, fhr) => up((d) => ({ labour: d.labour.map((x) => (x.id === id ? { ...x, dilation: [...x.dilation, dilation], fhr: [...x.fhr, fhr] } : x)) })),
     partoDeliver: (id, baby, cesarean) => up((d) => ({ labour: d.labour.map((x) => (x.id === id ? { ...x, status: cesarean ? "Césarienne" : "Accouchée", baby } : x)), messages: msg(d, "DHIS2", "dataValue", "Naissance déclarée (état civil et indicateurs SMNI)") })),
     restock: (code, qty) => up((d) => ({ stock: d.stock.map((x) => (x.code === code ? { ...x, stock: x.stock + qty } : x)), messages: msg(d, "SEN-PNA", "SupplyRequest", `Commande de ${qty} unités — ${d.stock.find((x) => x.code === code)?.name}`) })),
+    payAmount: (invoiceId, amount, method) => {
+      const d = cur();
+      const inv = d.invoices.find((x) => x.id === invoiceId);
+      if (!inv || amount <= 0) return undefined;
+      const pay: Payment = { id: `P${d.seq}`, invoiceId, amount, method, ago: 0, cashier: d.cash.cashier, receipt: `R26-${String(5000 + d.seq).padStart(5, "0")}` };
+      const system = method === "Wave" || method === "Orange Money" ? method : null;
+      up((x) => ({ seq: x.seq + 1, payments: [pay, ...x.payments], invoices: x.invoices.map((i) => { if (i.id !== invoiceId) return i; const paid = Math.min(i.due, i.paid + amount); return { ...i, paid, method, status: paid >= i.due ? "Payée" : "Partielle" }; }), messages: system ? msg(x, system, "PaymentNotice", `Paiement de ${amount.toLocaleString("fr-FR")} FCFA — facture ${inv.number}`, "in") : x.messages }));
+      return pay;
+    },
+    createInvoiceFull: (patientId, lines, opts = {}) => {
+      const d = cur();
+      const p = d.patients.find((x) => x.id === patientId)!;
+      const gross = lines.reduce((t, l) => t + l.qty * l.price, 0);
+      const discount = Math.min(gross, opts.discount ?? 0);
+      const total = gross - discount;
+      const covered = Math.round((total * p.coverageRate) / 100);
+      const due = total - covered;
+      const dep = opts.useDeposit ? d.deposits.find((x) => x.patientId === patientId && x.status === "Disponible") : undefined;
+      const fromDep = dep ? Math.min(dep.amount, due) : 0;
+      const created: Invoice = { id: `F${d.seq}`, number: 26200 + d.seq, patientId, lines, total, covered, due, paid: fromDep, payer: p.payer, ago: 0, kind: opts.kind, service: opts.service, discount: discount || undefined, discountReason: opts.discountReason, method: fromDep ? "Caution" : undefined, status: due === 0 ? "Prise en charge totale" : fromDep >= due ? "Payée" : fromDep > 0 ? "Partielle" : "À payer" };
+      up((x) => ({ seq: x.seq + 1, invoices: [created, ...x.invoices],
+        deposits: dep ? x.deposits.map((y) => (y.id === dep.id ? { ...y, status: "Imputée" } : y)) : x.deposits,
+        payments: fromDep ? [{ id: `P${x.seq}c`, invoiceId: created.id, amount: fromDep, method: "Caution", ago: 0, cashier: x.cash.cashier, receipt: `R26-${String(5000 + x.seq).padStart(5, "0")}` }, ...x.payments] : x.payments,
+        claims: covered > 0 ? [{ id: `C${x.seq}`, invoiceId: created.id, patientId, payer: p.payer, amount: covered, status: "À envoyer" as const, ago: 0 }, ...x.claims] : x.claims }));
+      return created;
+    },
+    cancelInvoice: (invoiceId) => up((d) => ({ invoices: d.invoices.map((x) => (x.id === invoiceId ? { ...x, status: "Annulée" } : x)), claims: d.claims.filter((c) => c.invoiceId !== invoiceId || c.status !== "À envoyer") })),
+    addCredit: (invoiceId, amount, reason) => {
+      const d = cur();
+      const c: Credit = { id: `AV${d.seq}`, number: 9100 + d.seq, invoiceId, amount, reason, ago: 0, status: "À rembourser" };
+      up((x) => ({ seq: x.seq + 1, credits: [c, ...x.credits] }));
+      return c;
+    },
+    refundCredit: (creditId, method) => up((d) => ({ credits: d.credits.map((c) => (c.id === creditId ? { ...c, status: method === "Imputation" ? "Imputé" : "Remboursé", method } : c)) })),
+    addDeposit: (patientId, amount, method) => up((d) => ({ seq: d.seq + 1, deposits: [{ id: `CA${d.seq}`, patientId, amount, method, ago: 0, status: "Disponible" }, ...d.deposits], messages: method === "Wave" || method === "Orange Money" ? msg(d, method, "PaymentNotice", `Caution de ${amount.toLocaleString("fr-FR")} FCFA`, "in") : d.messages })),
+    createQuote: (patientId, lines) => {
+      const d = cur();
+      const p = d.patients.find((x) => x.id === patientId)!;
+      const total = lines.reduce((t, l) => t + l.qty * l.price, 0);
+      const covered = Math.round((total * p.coverageRate) / 100);
+      const q: Quote = { id: `D${d.seq}`, number: 7100 + d.seq, patientId, lines, total, covered, due: total - covered, ago: 0, status: "Émis" };
+      up((x) => ({ seq: x.seq + 1, quotes: [q, ...x.quotes] }));
+      return q;
+    },
+    quoteToInvoice: (quoteId) => {
+      const q = cur().quotes.find((x) => x.id === quoteId);
+      if (!q) return undefined;
+      const inv = selfRef.current!.createInvoiceFull(q.patientId, q.lines, { kind: "Séjour" });
+      up((x) => ({ quotes: x.quotes.map((y) => (y.id === quoteId ? { ...y, status: "Facturé" } : y)) }));
+      return inv;
+    },
+    openCash: (cashier, float) => up(() => ({ cash: { open: true, cashier, float, openedAgo: 0 } })),
+    closeCash: (counted) => {
+      const d = cur();
+      const sess = d.payments.filter((p) => p.ago <= d.cash.openedAgo);
+      const cashIn = sess.filter((p) => p.method === "Espèces").reduce((t, p) => t + p.amount, 0);
+      const mobile = sess.filter((p) => p.method === "Wave" || p.method === "Orange Money" || p.method === "Carte bancaire").reduce((t, p) => t + p.amount, 0);
+      const c: Closing = { id: `CL${d.seq}`, date: "15/11", cashier: d.cash.cashier, expected: d.cash.float + cashIn, counted, mobile };
+      up((x) => ({ seq: x.seq + 1, closings: [c, ...x.closings], cash: { ...x.cash, open: false } }));
+      return c;
+    },
+    createPlan: (invoiceId, n) => up((d) => { const inv = d.invoices.find((x) => x.id === invoiceId)!; const rest = inv.due - inv.paid; const labels = ["15/12", "15/01", "15/02", "15/03", "15/04", "15/05"]; return { seq: d.seq + 1, plans: [{ id: `E${d.seq}`, invoiceId, patientId: inv.patientId, total: rest, parts: Array.from({ length: n }, (_, k) => ({ label: labels[k], amount: Math.round(rest / n), paid: false })) }, ...d.plans] }; }),
+    payPart: (planId, idx, method) => {
+      const pl = cur().plans.find((x) => x.id === planId);
+      if (!pl) return;
+      selfRef.current!.payAmount(pl.invoiceId, pl.parts[idx].amount, method);
+      up((x) => ({ plans: x.plans.map((y) => (y.id === planId ? { ...y, parts: y.parts.map((p, k) => (k === idx ? { ...p, paid: true } : p)) } : y)) }));
+    },
+    sendBatch: (payer) => {
+      const d = cur();
+      const cs = d.claims.filter((c) => c.status === "À envoyer" && c.payer === payer);
+      if (!cs.length) return undefined;
+      const b: Batch = { id: `BD-${String(413 + d.batches.length).padStart(4, "0")}`, payer, claimIds: cs.map((c) => c.id), amount: cs.reduce((t, c) => t + c.amount, 0), ago: 0, status: "Envoyé" };
+      up((x) => ({ batches: [b, ...x.batches], claims: x.claims.map((c) => (b.claimIds.includes(c.id) ? { ...c, status: "Envoyée" } : c)), messages: msg(x, payer.startsWith("IPM") ? "IPM" : "SEN-CSU", "Claim (Bundle)", `Bordereau ${b.id} : ${cs.length} demande(s), ${b.amount.toLocaleString("fr-FR")} FCFA`) }));
+      return b;
+    },
+    matchRemit: (remitId) => up((d) => { const rm = d.remits.find((x) => x.id === remitId)!; return { remits: d.remits.map((x) => (x.id === remitId ? { ...x, status: "Rapproché" } : x)), claims: d.claims.map((c) => (rm.claimIds.includes(c.id) ? { ...c, status: "Payée" } : c)) }; }),
+    claimAccept: (id) => up((d) => ({ claims: d.claims.map((c) => (c.id === id ? { ...c, status: "Acceptée" } : c)) })),
     dhis2Send: () => up((d) => ({ messages: msg(d, "DHIS2", "dataValueSet", "Rapport mensuel d'activité hospitalière (412 indicateurs)") })),
   }), [up, msg, toast, cur]);
 
+  selfRef.current = api;
   const value = useMemo<Ctx>(() => ({ ...s, ...api, patient: (id: string) => s.patients.find((p) => p.id === id) }), [s, api]);
   return <DemoCtx.Provider value={value}>{children}</DemoCtx.Provider>;
 }

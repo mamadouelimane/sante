@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { DOMAINS, MODULES } from "@/demo/modules";
+import { CORE, DOMAINS, MODULES } from "@/demo/modules";
 import { useDemo } from "@/demo/store";
 import { Badge, cx } from "@/demo/ui";
 
@@ -23,7 +23,7 @@ export default function DemoHome() {
         <div className="max-w-3xl">
           <Badge tone="ok">Version de démonstration · données fictives</Badge>
           <h1 className="mt-4 text-3xl font-black leading-tight md:text-4xl">Gravity Santé, le système d&apos;information hospitalier de référence pour le Sénégal</h1>
-          <p className="mt-4 text-lg text-white/85">52 modules hospitaliers et 3 modules nationaux couvrent tout le système de santé, du guichet d&apos;accueil au tableau de bord du Ministère. Une seule saisie, un seul dossier par patient, relié au DPI national, à DHIS2 et à la CSU.</p>
+          <p className="mt-4 text-lg text-white/85">{CORE.length} modules hospitaliers et {MODULES.length - CORE.length} modules nationaux couvrent tout le système de santé, du guichet d&apos;accueil au tableau de bord du Ministère. Une seule saisie, un seul dossier par patient, relié au DPI national, à DHIS2 et à la CSU.</p>
           <div className="mt-6 flex flex-wrap gap-3">
             <Link href={TOUR[0].href} className="rounded-xl bg-white px-5 py-3 font-bold text-primary shadow">▶ Démarrer la visite guidée</Link>
             <Link href="/demo/tableau-de-bord" className="rounded-xl border border-white/40 px-5 py-3 font-semibold text-white hover:bg-white/10">Tableau de bord de la direction</Link>

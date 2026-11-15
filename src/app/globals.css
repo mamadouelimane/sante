@@ -37,3 +37,10 @@ body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
   .no-print { display: none !important; }
   .print-area { box-shadow: none !important; border: none !important; padding: 0 !important; }
 }
+
+/* Démonstration : impression d'un seul document (facture, reçu, devis, avoir) */
+@media print {
+  body.print-doc * { visibility: hidden !important; }
+  body.print-doc .demo-doc, body.print-doc .demo-doc * { visibility: visible !important; }
+  body.print-doc .demo-doc { position: fixed; left: 0; top: 0; width: 100%; box-shadow: none; border: none; }
+}

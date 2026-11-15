@@ -22,9 +22,9 @@ export const QUARTIERS = ["Médina", "Grand Yoff", "Parcelles Assainies", "Pikin
 export const REGIONS = ["Dakar", "Thiès", "Diourbel", "Fatick", "Kaolack", "Kaffrine", "Louga", "Saint-Louis", "Matam", "Tambacounda", "Kédougou", "Kolda", "Sédhiou", "Ziguinchor"] as const;
 
 export type Coverage = "CSU" | "IPM" | "Assurance privée" | "Plan Sésame" | "Gratuité < 5 ans" | "Sans couverture";
-const IPMS = ["IPM Transports Dakar", "IPM Industries du Cap-Vert", "IPM Banques et Assurances", "IPM Commerce Ouest", "IPM BTP Sénégal"];
-const MUTUELLES = ["Mutuelle de santé de Pikine", "Mutuelle de Grand Yoff", "Mutuelle de Guédiawaye", "Mutuelle de Rufisque", "Mutuelle des Parcelles"];
-const ASSUREURS = ["Assureur Atlantique Santé", "Assureur Teranga Vie", "Assureur Baobab Santé"];
+export const IPMS = ["IPM Transports Dakar", "IPM Industries du Cap-Vert", "IPM Banques et Assurances", "IPM Commerce Ouest", "IPM BTP Sénégal"];
+export const MUTUELLES = ["Mutuelle de santé de Pikine", "Mutuelle de Grand Yoff", "Mutuelle de Guédiawaye", "Mutuelle de Rufisque", "Mutuelle des Parcelles"];
+export const ASSUREURS = ["Assureur Atlantique Santé", "Assureur Teranga Vie", "Assureur Baobab Santé"];
 
 export const SERVICES = [
   { id: "urg", name: "Urgences", beds: 18 },

@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useDemo } from "./store";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
@@ -39,6 +39,9 @@ const AUTO: Record<string, Tone> = {
   "À payer": "danger", "Rejetée": "danger", "Absent": "danger", "Bloqué": "danger", "Rupture": "danger", "Critique": "danger", "En panne": "danger", "Ouvert": "danger",
   "Partielle": "warn", "En attente": "warn", "Attente": "warn", "À dispenser": "warn", "Demandé": "warn", "À envoyer": "warn", "Nettoyage": "warn", "Travail": "warn", "Stock bas": "warn", "En maintenance": "warn", "À faire": "warn", "En cours d'analyse": "warn",
   "En cours": "primary", "En soins": "primary", "Arrivé": "primary", "Prélevé": "info", "En analyse": "info", "Envoyée": "info", "Programmée": "info", "Prévu": "info", "Occupé": "info", "Observation": "violet", "Orienté": "neutral", "Césarienne": "violet", "Payée partiellement": "warn",
+  "Annulée": "neutral", "Remboursé": "ok", "Imputé": "ok", "Imputée": "neutral", "Restituée": "neutral", "À rembourser": "warn", "Émis": "info", "Accepté": "ok", "Facturé": "ok", "Expiré": "neutral",
+  "Accusé de réception": "info", "Liquidé": "ok", "À rapprocher": "warn", "Rapproché": "ok", "En retard": "danger", "Relancé": "info", "Échéancier": "violet", "Irrécouvrable": "neutral", "À jour": "ok",
+  "Instable": "danger", "Stable": "ok", "Amélioration": "ok", "En poste": "ok", "Complet": "ok", "Incomplet": "warn", "À vérifier": "warn", "Corrigé": "ok",
 };
 export const Status = ({ s }: { s: string }) => <Badge tone={AUTO[s] ?? "neutral"} dot>{s}</Badge>;
 
@@ -223,7 +226,16 @@ export function Table<T extends { id?: string }>({ rows, cols, search, onRow, pa
 }
 
 /* ---------------------------------------------------------------- tiroir, modale, onglets */
+function useEscape(open: boolean, onClose: () => void) {
+  useEffect(() => {
+    if (!open) return;
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [open, onClose]);
+}
 export function Drawer({ open, onClose, title, children, wide, footer }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; wide?: boolean; footer?: ReactNode }) {
+  useEscape(open, onClose);
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true">
@@ -237,6 +249,7 @@ export function Drawer({ open, onClose, title, children, wide, footer }: { open:
   );
 }
 export function Modal({ open, onClose, title, children, footer }: { open: boolean; onClose: () => void; title: ReactNode; children: ReactNode; footer?: ReactNode }) {
+  useEscape(open, onClose);
   if (!open) return null;
   return (
     <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true">
@@ -264,7 +277,7 @@ export function Toasts() {
   const { toasts, dismiss } = useDemo();
   return (
     <div className="pointer-events-none fixed bottom-4 right-4 z-[60] flex w-[min(92vw,380px)] flex-col gap-2">
-      {toasts.map((t) => (
+      {toasts.slice(-3).map((t) => (
         <div key={t.id} className={cx("pointer-events-auto flex items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-lg", t.tone === "ok" && "border-ok/20 bg-surface", t.tone === "warn" && "border-warn/30 bg-warn-soft", t.tone === "danger" && "border-danger/30 bg-danger-soft")}>
           <span className={cx("mt-0.5 font-bold", t.tone === "ok" ? "text-ok" : t.tone === "warn" ? "text-warn" : "text-danger")}>{t.tone === "ok" ? "✓" : "!"}</span>
           <span className="flex-1 text-ink">{t.text}</span>
