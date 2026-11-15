@@ -1,0 +1,88 @@
+import Link from "next/link";
+import { Badge, Card, LinkButton, Notice, PageHeader, Stat, Table, Td } from "@/components/ui";
+import { can, getStaff } from "@/lib/session";
+import { createClient } from "@/lib/supabase/server";
+import { fcfa, fullName, timeFr, todayISO } from "@/lib/format";
+import { APPT_STATUS, OPD_STATUS } from "@/lib/labels";
+import { BILLING, FRONT, LAB_ROLES } from "@/lib/types";
+
+export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  const sp = await searchParams;
+  const staff = await getStaff();
+  const supabase = await createClient();
+  const today = todayISO();
+  const from = `${today}T00:00:00Z`;
+  const to = `${today}T23:59:59Z`;
+
+  const [appts, queue, labs, pays, unpaid] = await Promise.all([
+    can(staff, FRONT)
+      ? supabase.from("appointments").select("id, start_at, status, reason, patient:patients(id, first_name, last_name), doctor:profiles(full_name)")
+          .gte("start_at", from).lte("start_at", to).order("start_at")
+      : Promise.resolve({ data: [] as never[] }),
+    can(staff, FRONT)
+      ? supabase.from("opd_visits").select("id, status").eq("visit_date", today)
+      : Promise.resolve({ data: [] as never[] }),
+    can(staff, LAB_ROLES)
+      ? supabase.from("lab_orders").select("id", { count: "exact", head: true }).in("status", ["demandee", "prelevee", "resultats"])
+      : Promise.resolve({ count: 0 }),
+    can(staff, BILLING)
+      ? supabase.from("payments").select("amount").gte("paid_at", from).lte("paid_at", to)
+      : Promise.resolve({ data: [] as never[] }),
+    can(staff, BILLING)
+      ? supabase.from("invoices").select("id", { count: "exact", head: true }).in("status", ["impayee", "partielle"])
+      : Promise.resolve({ count: 0 }),
+  ]);
+
+  type Appt = { id: string; start_at: string; status: string; reason: string | null; patient: { id: string; first_name: string; last_name: string } | null; doctor: { full_name: string } | null };
+  const apptList = (appts.data ?? []) as unknown as Appt[];
+  const q = (queue.data ?? []) as { status: string }[];
+  const waiting = q.filter((v) => v.status === "attente").length;
+  const seen = q.filter((v) => v.status === "terminee").length;
+  const cash = ((pays.data ?? []) as { amount: number }[]).reduce((s, p) => s + p.amount, 0);
+
+  return (
+    <>
+      <PageHeader
+        title={`Bonjour, ${staff.full_name.split(" ")[0]}`}
+        subtitle={new Intl.DateTimeFormat("fr-FR", { dateStyle: "full", timeZone: "Africa/Dakar" }).format(new Date())}
+        actions={can(staff, FRONT) && (
+          <>
+            <LinkButton href="/patients/nouveau">+ Nouveau patient</LinkButton>
+            <LinkButton href="/rendez-vous?nouveau=1" variant="secondary">+ Rendez-vous</LinkButton>
+          </>
+        )}
+      />
+      {sp.erreur === "acces-refuse" && <Notice tone="danger">Votre rôle ne donne pas accès à cette page.</Notice>}
+
+      <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {can(staff, FRONT) && <Stat label="RDV aujourd'hui" value={apptList.length} />}
+        {can(staff, FRONT) && <Stat label="En salle d'attente" value={waiting} hint={`${seen} patient(s) déjà vu(s)`} />}
+        {can(staff, LAB_ROLES) && <Stat label="Examens en cours" value={labs.count ?? 0} />}
+        {can(staff, BILLING) && <Stat label="Encaissé aujourd'hui" value={fcfa(cash)} hint={`${unpaid.count ?? 0} facture(s) à solder`} />}
+      </div>
+
+      {can(staff, FRONT) && (
+        <Card title="Rendez-vous du jour" actions={<Link href="/rendez-vous" className="text-sm font-semibold text-primary">Voir l&apos;agenda →</Link>}>
+          <Table head={["Heure", "Patient", "Médecin", "Motif", "Statut"]} empty="Aucun rendez-vous aujourd'hui.">
+            {apptList.map((a) => (
+              <tr key={a.id}>
+                <Td className="tabular-nums">{timeFr(a.start_at)}</Td>
+                <Td>{a.patient ? <Link className="font-medium text-primary" href={`/patients/${a.patient.id}`}>{fullName(a.patient)}</Link> : "—"}</Td>
+                <Td>{a.doctor?.full_name ?? "—"}</Td>
+                <Td className="text-muted">{a.reason ?? "—"}</Td>
+                <Td><Badge tone={APPT_STATUS[a.status]?.tone}>{APPT_STATUS[a.status]?.label}</Badge></Td>
+              </tr>
+            ))}
+          </Table>
+        </Card>
+      )}
+      {!can(staff, FRONT) && can(staff, LAB_ROLES) && (
+        <Card title="Laboratoire"><LinkButton href="/labo">Ouvrir les demandes d&apos;examens</LinkButton></Card>
+      )}
+      {staff.role === "caisse" && (
+        <Card title="Caisse"><LinkButton href="/factures?statut=a-solder">Factures à solder</LinkButton></Card>
+      )}
+      {q.length > 0 && <p className="mt-4 text-xs text-muted">File d&apos;attente : {Object.entries(OPD_STATUS).map(([k, v]) => `${v.label} ${q.filter((x) => x.status === k).length}`).join(" · ")}</p>}
+    </>
+  );
+}

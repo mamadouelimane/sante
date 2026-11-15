@@ -1,0 +1,39 @@
+@import "tailwindcss";
+
+/* Jetons de design — Gravity Santé.
+   Rôles de couleur : replica-brand ne change que les valeurs, jamais les noms. */
+@theme {
+  --color-bg: #f6f7f5;
+  --color-surface: #ffffff;
+  --color-ink: #17201c;
+  --color-muted: #5b6862;
+  --color-line: #e2e6e3;
+  --color-primary: #0b6b55;
+  --color-primary-strong: #08513f;
+  --color-primary-soft: #e3f2ec;
+  --color-accent: #c9822b;
+  --color-danger: #b42318;
+  --color-danger-soft: #fdecea;
+  --color-warn: #9a6200;
+  --color-warn-soft: #fff4dc;
+  --color-ok: #137a3f;
+  --color-ok-soft: #e4f5ea;
+  --color-info: #1d5fa8;
+  --color-info-soft: #e7f0fb;
+
+  --font-sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --radius-card: 0.75rem;
+}
+
+html, body { background: var(--color-bg); color: var(--color-ink); }
+body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+
+:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+
+/* Impression : seules les zones .print-area sortent, sur A4 */
+@media print {
+  @page { size: A4; margin: 14mm; }
+  body { background: #fff; }
+  .no-print { display: none !important; }
+  .print-area { box-shadow: none !important; border: none !important; padding: 0 !important; }
+}

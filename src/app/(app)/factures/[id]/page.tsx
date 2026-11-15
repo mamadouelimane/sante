@@ -1,0 +1,91 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Badge, Card, Field, Input, LinkButton, Notice, PageHeader, Select, Table, Td } from "@/components/ui";
+import { Submit } from "@/components/submit";
+import { requireRole } from "@/lib/session";
+import { createClient } from "@/lib/supabase/server";
+import { dateTimeFr, fcfa, fullName } from "@/lib/format";
+import { INVOICE_STATUS, PAY_METHOD } from "@/lib/labels";
+import { BILLING } from "@/lib/types";
+import { addPayment, cancelInvoice } from "../actions";
+
+const OK: Record<string, string> = { creee: "Facture créée.", paiement: "Paiement enregistré.", annulee: "Facture annulée." };
+const ERR: Record<string, string> = { montant: "Indiquez un montant valide.", motif: "Indiquez le motif de l'annulation." };
+
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
+  const staff = await requireRole(BILLING);
+  const { id } = await params;
+  const sp = await searchParams;
+  const supabase = await createClient();
+  const { data: inv } = await supabase.from("invoices")
+    .select("*, patient:patients(id, first_name, last_name, file_number), items:invoice_items(id, label, quantity, unit_price, kind), payments(id, amount, method, reference, paid_at, receiver:profiles(full_name))")
+    .eq("id", id).maybeSingle();
+  if (!inv) notFound();
+  const patient = inv.patient as { id: string; first_name: string; last_name: string; file_number: string };
+  const items = inv.items as { id: string; label: string; quantity: number; unit_price: number }[];
+  const payments = inv.payments as { id: string; amount: number; method: string; reference: string | null; paid_at: string; receiver: { full_name: string } | null }[];
+  const remaining = inv.total - inv.paid;
+  const open = inv.status !== "annulee" && remaining > 0;
+
+  return (
+    <>
+      <PageHeader title={`Facture n° ${String(inv.number).padStart(5, "0")}`}
+        subtitle={`${fullName(patient)} · ${patient.file_number} · ${dateTimeFr(inv.issued_at)}`}
+        actions={<>
+          <Badge tone={INVOICE_STATUS[inv.status]?.tone}>{INVOICE_STATUS[inv.status]?.label}</Badge>
+          <LinkButton variant="secondary" href={`/factures/${id}/imprimer`}>Imprimer A4</LinkButton>
+          <LinkButton variant="secondary" href={`/factures/${id}/imprimer?format=ticket`}>Ticket</LinkButton>
+        </>} />
+      {sp.ok && <Notice tone="ok">{OK[sp.ok]}</Notice>}
+      {sp.erreur && <Notice tone="danger">{ERR[sp.erreur] ?? sp.erreur}</Notice>}
+      {inv.status === "annulee" && <Notice tone="warn">Annulée : {inv.cancel_reason}</Notice>}
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="flex flex-col gap-6 lg:col-span-2">
+          <Table head={["Désignation", "Qté", "Prix unitaire", "Montant"]}>
+            {items.map((l) => (
+              <tr key={l.id}><Td>{l.label}</Td><Td>{l.quantity}</Td><Td className="tabular-nums">{fcfa(l.unit_price)}</Td><Td className="tabular-nums text-right">{fcfa(l.quantity * l.unit_price)}</Td></tr>
+            ))}
+          </Table>
+          <Card title="Paiements">
+            <Table head={["Date", "Mode", "Référence", "Reçu par", "Montant"]} empty="Aucun paiement.">
+              {payments.map((p) => (
+                <tr key={p.id}><Td>{dateTimeFr(p.paid_at)}</Td><Td>{PAY_METHOD[p.method]}</Td><Td className="text-muted">{p.reference ?? "—"}</Td><Td>{p.receiver?.full_name ?? "—"}</Td><Td className="tabular-nums text-right">{fcfa(p.amount)}</Td></tr>
+              ))}
+            </Table>
+          </Card>
+        </div>
+        <div className="flex flex-col gap-6">
+          <Card>
+            <dl className="flex flex-col gap-2 text-sm">
+              <div className="flex justify-between"><dt>Sous-total</dt><dd className="tabular-nums">{fcfa(inv.subtotal)}</dd></div>
+              {inv.discount > 0 && <div className="flex justify-between"><dt>Remise</dt><dd className="tabular-nums">− {fcfa(inv.discount)}</dd></div>}
+              <div className="flex justify-between border-t border-line pt-2 text-base font-bold"><dt>Total</dt><dd className="tabular-nums">{fcfa(inv.total)}</dd></div>
+              <div className="flex justify-between"><dt>Payé</dt><dd className="tabular-nums">{fcfa(inv.paid)}</dd></div>
+              <div className="flex justify-between font-semibold text-danger"><dt>Reste à payer</dt><dd className="tabular-nums">{fcfa(inv.status === "annulee" ? 0 : remaining)}</dd></div>
+            </dl>
+          </Card>
+          {open && (
+            <Card title="Encaisser">
+              <form action={addPayment.bind(null, id)} className="flex flex-col gap-3">
+                <Field label="Montant"><Input name="amount" type="number" min={1} max={remaining} defaultValue={remaining} required /></Field>
+                <Field label="Mode"><Select name="method">{Object.entries(PAY_METHOD).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
+                <Field label="Référence"><Input name="reference" placeholder="n° de transaction Wave, OM…" /></Field>
+                <Submit>Enregistrer le paiement</Submit>
+              </form>
+            </Card>
+          )}
+          {staff.role === "admin" && inv.status !== "annulee" && (
+            <Card title="Annuler la facture">
+              <form action={cancelInvoice.bind(null, id)} className="flex flex-col gap-3">
+                <Field label="Motif" hint="La facture reste dans l'historique (numérotation sans trou)."><Input name="reason" required /></Field>
+                <Submit variant="danger">Annuler la facture</Submit>
+              </form>
+            </Card>
+          )}
+          <Link className="text-sm text-primary" href={`/patients/${patient.id}`}>← Dossier du patient</Link>
+        </div>
+      </div>
+    </>
+  );
+}

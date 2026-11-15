@@ -1,0 +1,39 @@
+feature,area,priority,original,clone,notes
+Connexion du personnel par email et mot de passe,auth,must,yes,yes,S01
+Rôles et droits (admin médecin infirmier accueil labo caisse),auth,must,partial,yes,rôles exacts non visibles dans la fiche
+Créer et modifier les départements et spécialités,configuration,must,yes,yes,S03
+Catalogue des services avec prix,configuration,must,yes,yes,S04
+Forfaits regroupant plusieurs services,configuration,must,yes,yes,S04
+Gestion des employés et médecins,employés,must,yes,yes,S05 S06
+Enregistrer un nouveau patient avec n° de dossier,patients,must,yes,yes,S08
+Rechercher un patient par nom téléphone ou n° dossier,patients,must,yes,yes,S07
+Dossier patient avec historique complet,patients,must,yes,yes,S09
+Prendre un rendez-vous avec un médecin,rendez-vous,must,yes,yes,S11
+Agenda des rendez-vous par médecin et par jour,rendez-vous,must,yes,yes,S10
+File d'attente OPD du jour avec statuts,OPD,must,yes,yes,S12
+Fiche de consultation OPD (motif notes diagnostic),OPD,must,yes,yes,S13 contenu exact à confirmer
+Catalogue des examens labo avec valeurs de référence,labo,must,yes,yes,S14
+Demandes d'examens et saisie des résultats,labo,must,yes,yes,S15 S16
+Compte-rendu labo imprimable,labo,must,yes,yes,S17
+Facture avec lignes services forfaits examens,facturation,must,yes,yes,S19
+Encaissement et reçu imprimable,facturation,must,yes,yes,S20
+Rapports services OPD et forfaits sur une période,rapports,must,yes,yes,S21
+Tableau de bord du jour,tableau de bord,should,partial,yes,S02 déduit
+Paramètres de la clinique (nom logo adresse),paramètres,should,yes,yes,S22
+Paiement partiel et suivi des impayés,facturation,should,partial,yes,déduit de « patient fees »
+Remise sur facture,facturation,should,partial,yes,
+Valeurs hors normes signalées en rouge,labo,should,partial,yes,
+Export des rapports en Excel ou PDF,rapports,should,partial,yes,CSV compatible Excel (séparateur ;) ; impression PDF du navigateur
+Journal d'audit (qui a vu ou modifié quoi),sécurité,should,no,partial,ajout : données de santé · journal enregistré en base ; écran de consultation à faire
+Interface en français et montants en FCFA,localisation,should,no,yes,ajout Dakar
+Paiement Wave et Orange Money,facturation,could,no,partial,ajout Dakar · enregistrement manuel du paiement + n° de transaction ; pas de paiement en ligne
+Rappel de RDV par SMS ou WhatsApp,rendez-vous,could,no,no,ajout Dakar
+Ordonnance imprimable,OPD,could,partial,yes,non confirmé dans la fiche
+Ticket de caisse 80 mm,facturation,could,no,yes,ajout
+Application mobile Android,plateforme,could,yes,partial,l'original a une appli Android ; web responsive d'abord · web responsive utilisable sur téléphone ; pas d'appli native
+Plusieurs cliniques sur un même compte (SaaS),plateforme,could,no,yes,ajout pour vendre en abonnement
+Prise en charge assurance et IPM,facturation,could,no,partial,ajout Sénégal · champ assurance + mode de paiement assurance ; pas de tiers payant
+Marque et textes de NCode,marque,could,yes,skip,appartient à l'éditeur
+Données et clients de l'original,données,could,yes,skip,appartiennent à l'éditeur
+Hospitalisation (IPD lits chambres),IPD,could,no,skip,absent de l'original ; projet séparé
+Aide au diagnostic ou recommandation de traitement,clinique,could,no,skip,réglementé ; hors périmètre

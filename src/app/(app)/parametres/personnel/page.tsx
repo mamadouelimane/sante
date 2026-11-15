@@ -1,0 +1,71 @@
+import { Badge, Card, Field, Input, Notice, Select, Table, Td } from "@/components/ui";
+import { Submit } from "@/components/submit";
+import { getStaff } from "@/lib/session";
+import { createClient } from "@/lib/supabase/server";
+import { fcfa } from "@/lib/format";
+import { ROLE_LABEL } from "@/lib/labels";
+import type { Role } from "@/lib/types";
+import { createStaff, updateStaff } from "../actions";
+
+export const metadata = { title: "Personnel" };
+
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  const sp = await searchParams;
+  const me = await getStaff();
+  const supabase = await createClient();
+  const [{ data }, { data: deps }] = await Promise.all([
+    supabase.from("profiles").select("*, department:departments(name)").order("role").order("full_name"),
+    supabase.from("departments").select("id, name").eq("active", true).order("name"),
+  ]);
+  const RoleSelect = ({ value = "accueil" }: { value?: string }) => (
+    <Select name="role" defaultValue={value}>{(Object.keys(ROLE_LABEL) as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</Select>
+  );
+  const DepSelect = ({ value }: { value?: string | null }) => (
+    <Select name="department_id" defaultValue={value ?? ""}><option value="">— Département —</option>{(deps ?? []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select>
+  );
+  return (
+    <div className="grid gap-6 lg:grid-cols-3">
+      <div className="lg:col-span-2">
+        {sp.ok && <Notice tone="ok">Enregistré.</Notice>}
+        {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
+        <Table head={["Nom", "Rôle", "Département", "Consultation", ""]}>
+          {(data ?? []).map((p) => (
+            <tr key={p.id} className={p.active ? "" : "opacity-50"}>
+              <Td><div className="font-medium">{p.full_name}{p.id === me.id && " (vous)"}</div><div className="text-xs text-muted">{p.email}{p.phone ? ` · ${p.phone}` : ""}</div></Td>
+              <Td><Badge tone={p.role === "admin" ? "primary" : "neutral"}>{ROLE_LABEL[p.role as Role]}</Badge>{!p.active && <span className="ml-1 text-xs text-danger">désactivé</span>}</Td>
+              <Td className="text-muted">{(p.department as { name: string } | null)?.name ?? "—"}</Td>
+              <Td className="tabular-nums">{p.role === "medecin" ? fcfa(p.consultation_fee) : "—"}</Td>
+              <Td>
+                <details>
+                  <summary className="cursor-pointer text-sm text-primary">Modifier</summary>
+                  <form action={updateStaff} className="mt-2 flex w-60 flex-col gap-2">
+                    <input type="hidden" name="id" value={p.id} />
+                    <Input name="full_name" defaultValue={p.full_name} required />
+                    <Input name="phone" defaultValue={p.phone ?? ""} placeholder="Téléphone" />
+                    <RoleSelect value={p.role} />
+                    <DepSelect value={p.department_id} />
+                    <Input name="consultation_fee" type="number" min={0} defaultValue={p.consultation_fee} aria-label="Tarif de consultation" />
+                    <Select name="active" defaultValue={p.active ? "1" : "0"}><option value="1">Compte actif</option><option value="0">Désactiver le compte</option></Select>
+                    <Submit className="py-1">OK</Submit>
+                  </form>
+                </details>
+              </Td>
+            </tr>
+          ))}
+        </Table>
+      </div>
+      <Card title="Ajouter un membre du personnel" className="h-fit">
+        <form action={createStaff} className="flex flex-col gap-3">
+          <Field label="Nom complet"><Input name="full_name" required placeholder="Dr Moussa Diop" /></Field>
+          <Field label="Email (identifiant)"><Input name="email" type="email" required /></Field>
+          <Field label="Mot de passe provisoire" hint="8 caractères minimum, à communiquer à la personne"><Input name="password" type="text" minLength={8} required /></Field>
+          <Field label="Rôle"><RoleSelect /></Field>
+          <Field label="Département"><DepSelect /></Field>
+          <Field label="Téléphone"><Input name="phone" type="tel" /></Field>
+          <Field label="Tarif de consultation (médecins)"><Input name="consultation_fee" type="number" min={0} step={500} defaultValue={0} /></Field>
+          <Submit>Créer le compte</Submit>
+        </form>
+      </Card>
+    </div>
+  );
+}

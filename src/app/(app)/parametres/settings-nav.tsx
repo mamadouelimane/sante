@@ -1,0 +1,18 @@
+"use client";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+const TABS = [
+  ["/parametres", "Clinique"], ["/parametres/personnel", "Personnel"], ["/parametres/departements", "Départements"],
+  ["/parametres/services", "Services"], ["/parametres/forfaits", "Forfaits"], ["/parametres/examens", "Examens labo"],
+];
+export function SettingsNav() {
+  const path = usePathname();
+  return (
+    <nav className="mb-6 flex flex-wrap gap-1 border-b border-line">
+      {TABS.map(([href, label]) => (
+        <Link key={href} href={href} className={`border-b-2 px-3 py-2 text-sm font-semibold ${path === href ? "border-primary text-primary" : "border-transparent text-muted hover:text-ink"}`}>{label}</Link>
+      ))}
+    </nav>
+  );
+}
