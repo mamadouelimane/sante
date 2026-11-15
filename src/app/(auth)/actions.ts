@@ -1,6 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { str } from "@/lib/format";
 
 export async function signIn(formData: FormData) {
@@ -14,13 +14,19 @@ export async function signIn(formData: FormData) {
 }
 
 export async function signUp(formData: FormData) {
-  const supabase = await createClient();
-  const email = String(formData.get("email") ?? "").trim();
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
   if (password.length < 8) redirect("/inscription?erreur=mot-de-passe");
-  const { data, error } = await supabase.auth.signUp({ email, password });
-  if (error) redirect(`/inscription?erreur=${encodeURIComponent(error.message)}`);
-  if (!data.session) redirect("/connexion?info=confirmez-email");
+  // Compte activé directement (pas d'email de confirmation à cliquer)
+  const admin = createServiceClient();
+  const { error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  if (error) {
+    const msg = /already|registered|exists/i.test(error.message) ? "Un compte existe déjà avec cet email. Connectez-vous." : error.message;
+    redirect(`/inscription?erreur=${encodeURIComponent(msg)}`);
+  }
+  const supabase = await createClient();
+  const { error: e2 } = await supabase.auth.signInWithPassword({ email, password });
+  if (e2) redirect("/connexion?erreur=identifiants");
   await createClinicFor(formData);
 }
 
