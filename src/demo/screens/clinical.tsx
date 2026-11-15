@@ -7,6 +7,7 @@ import { ModuleHead } from "../shell";
 import { ago, fcfa, useDemo, type ErCase, type RxLine } from "../store";
 import { Badge, Btn, Empty, Field, Input, KV, Kpi, Lines, Modal, Panel, Select, Status, Table, Tabs, Textarea, cx } from "../ui";
 import { PatientBanner, PatientPicker, triageInfo } from "./common";
+import { HospMouvements, HospSortie } from "./deep4";
 
 const ICD = [["1F40", "Paludisme à Plasmodium falciparum, non compliqué"], ["1F45", "Paludisme grave"], ["3A51", "Drépanocytose avec crise"], ["BA00", "Hypertension artérielle essentielle"], ["5A11", "Diabète de type 2"], ["CA40", "Pneumopathie"], ["1A40", "Gastro-entérite infectieuse"], ["GC08", "Infection urinaire"], ["3A9Z", "Anémie"], ["1B10", "Tuberculose pulmonaire"], ["1C62", "Infection à VIH"], ["8A60", "Épilepsie"], ["JA00", "Grossesse — suivi prénatal"], ["NA00", "Traumatisme crânien léger"]];
 
@@ -273,8 +274,18 @@ export function Urgences() {
 
 /* ================================================================ Hospitalisation */
 export function Hospitalisation() {
-  const { beds, patient, toast } = useDemo();
   const [svc, setSvc] = useState<ServiceId>("med");
+  const [tab, setTab] = useState("soins");
+  return (
+    <>
+      <ModuleHead id="hospitalisation" actions={<Select value={svc} onChange={(e) => setSvc(e.target.value as ServiceId)} className="w-auto">{SERVICES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: "soins", label: "Plan de soins et transmissions" }, { id: "mouvements", label: "Mouvements du jour" }, { id: "sortie", label: "Préparer une sortie" }]} />
+      <div className="mt-5">{tab === "soins" ? <HospSoins svc={svc} /> : tab === "mouvements" ? <HospMouvements svc={svc} /> : <HospSortie svc={svc} />}</div>
+    </>
+  );
+}
+function HospSoins({ svc }: { svc: ServiceId }) {
+  const { beds, patient, toast } = useDemo();
   const inpatients = beds.filter((b) => b.service === svc && b.status === "Occupé").slice(0, 10);
   const [done, setDone] = useState<Record<string, boolean>>({});
   const tasks = ["08:00 Constantes", "08:30 Traitement du matin", "12:00 Glycémie capillaire", "14:00 Pansement", "18:00 Constantes", "20:00 Traitement du soir"];
@@ -282,8 +293,7 @@ export function Hospitalisation() {
   const [notes, setNotes] = useState([{ who: "Khady Diouf (nuit)", text: "Lit 4 : fièvre à 39,2 °C à 3 h, paracétamol donné, médecin de garde prévenu.", t: "06:45" }, { who: "Ousmane Faye (nuit)", text: "Lit 9 : nuit calme, diurèse correcte.", t: "06:30" }]);
   return (
     <>
-      <ModuleHead id="hospitalisation" actions={<Select value={svc} onChange={(e) => setSvc(e.target.value as ServiceId)} className="w-auto">{SERVICES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>} />
-      <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
+            <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
         <Panel title="Plan de soins du jour" sub={`${inpatients.length} patients hospitalisés`} pad={false}>
           <div className="overflow-x-auto">
             <table className="w-full text-sm">

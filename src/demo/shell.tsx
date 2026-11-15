@@ -9,9 +9,12 @@ import { Badge, Toasts, cx } from "./ui";
 export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
-  const { role, setRole, online, setOnline, reset, messages } = useDemo();
+  const { role, setRole, online, setOnline, reset, messages, patients, labs, stock, claims, er } = useDemo();
+  const [bell, setBell] = useState(false);
+  const notifs = [...labs.filter((l) => l.critical).map((l) => ({ t: `Valeur critique : ${l.critical}`, href: "/demo/laboratoire", tone: "danger" })), ...er.filter((e) => e.status === "Attente" && e.triage <= 2).map((e) => ({ t: `Urgence niveau ${e.triage} en attente : ${e.complaint}`, href: "/demo/urgences", tone: "danger" })), ...stock.filter((d) => d.stock <= d.min).map((d) => ({ t: `Stock bas : ${d.name}`, href: "/demo/stocks", tone: "warn" })), ...claims.filter((c) => c.status === "Rejetée").slice(0, 3).map((c) => ({ t: `Remboursement rejeté (${c.payer}) : ${c.reason}`, href: "/demo/tiers-payant", tone: "warn" }))];
   const [palette, setPalette] = useState(false);
   const [q, setQ] = useState("");
+  const pres = useMemo(() => { const n = q.trim().toLowerCase(); return n.length < 2 ? [] : patients.filter((p) => `${p.firstName} ${p.lastName} ${p.ipp} ${p.phone}`.toLowerCase().includes(n)).slice(0, 5); }, [q, patients]);
   const [menu, setMenu] = useState(false);
   const current = path.split("/")[2] ?? "";
   const [open, setOpen] = useState<Record<string, boolean>>({});
@@ -65,7 +68,11 @@ export function Shell({ children }: { children: ReactNode }) {
             <div className="truncate text-sm font-bold text-ink">Centre hospitalier de démonstration — Dakar</div>
             <div className="truncate text-xs text-muted">{ROLES.find((r) => r.id === role)?.who}</div>
           </div>
-          <button onClick={() => setPalette(true)} className="hidden items-center gap-2 rounded-lg border border-line bg-bg px-3 py-1.5 text-sm text-muted hover:text-ink md:flex">⌕ Rechercher un module <kbd className="rounded border border-line bg-surface px-1.5 text-[10px]">Ctrl K</kbd></button>
+          <button onClick={() => setPalette(true)} className="hidden items-center gap-2 rounded-lg border border-line bg-bg px-3 py-1.5 text-sm text-muted hover:text-ink md:flex">⌕ Rechercher un module ou un patient <kbd className="rounded border border-line bg-surface px-1.5 text-[10px]">Ctrl K</kbd></button>
+          <div className="relative">
+            <button onClick={() => setBell(!bell)} className="relative rounded-lg border border-line px-2.5 py-1.5 text-sm" aria-label="Alertes">🔔{notifs.length > 0 && <span className="absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">{notifs.length}</span>}</button>
+            {bell && <div className="absolute right-0 top-11 z-50 w-96 overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl"><div className="border-b border-line px-4 py-2.5 text-sm font-bold">Alertes à traiter ({notifs.length})</div><ul className="max-h-96 overflow-y-auto">{notifs.map((n, i) => <li key={i}><Link href={n.href} onClick={() => setBell(false)} className="flex gap-2 px-4 py-2.5 text-sm hover:bg-bg"><span className={n.tone === "danger" ? "text-danger" : "text-warn"}>●</span><span>{n.t}</span></Link></li>)}</ul></div>}
+          </div>
           <select value={role} onChange={(e) => setRole(e.target.value as typeof role)} className="rounded-lg border border-line bg-surface px-2.5 py-1.5 text-sm font-semibold" aria-label="Rôle">
             {ROLES.map((r) => <option key={r.id} value={r.id}>Vue : {r.label}</option>)}
           </select>
@@ -89,8 +96,11 @@ export function Shell({ children }: { children: ReactNode }) {
         <div className="fixed inset-0 z-[70] flex items-start justify-center p-4 pt-[12vh]" onClick={() => setPalette(false)}>
           <div className="absolute inset-0 bg-ink/30" />
           <div className="relative w-full max-w-xl overflow-hidden rounded-2xl bg-surface shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && results[0]) { router.push(`/demo/${results[0].id}`); setPalette(false); setQ(""); } }} placeholder="Aller à un module : laboratoire, caisse, lits…" className="w-full border-b border-line px-5 py-4 text-base outline-none" />
+            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter" && results[0]) { router.push(`/demo/${results[0].id}`); setPalette(false); setQ(""); } }} placeholder="Un module (laboratoire, caisse…) ou un patient (nom, IPP, téléphone)" className="w-full border-b border-line px-5 py-4 text-base outline-none" />
             <ul className="max-h-96 overflow-y-auto p-2">
+              {pres.length > 0 && <li className="px-3 pb-1 pt-2 text-[11px] font-bold uppercase text-muted">Patients</li>}
+              {pres.map((p) => <li key={p.id}><button onClick={() => { router.push(`/demo/dossier?p=${p.id}`); setPalette(false); setQ(""); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-primary-soft"><span className="grid h-8 w-8 place-items-center rounded-full bg-primary-soft text-xs font-bold text-primary">{p.firstName[0]}{p.lastName[0]}</span><span className="text-sm"><b>{p.firstName} {p.lastName.toUpperCase()}</b> <span className="text-xs text-muted">· {p.age} ans · {p.ipp} · {p.phone}</span></span></button></li>)}
+              {pres.length > 0 && <li className="px-3 pb-1 pt-2 text-[11px] font-bold uppercase text-muted">Modules</li>}
               {results.map((m) => (
                 <li key={m.id}><button onClick={() => { router.push(`/demo/${m.id}`); setPalette(false); setQ(""); }} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left hover:bg-primary-soft">
                   <span className="grid h-8 w-8 place-items-center rounded-lg text-white" style={{ background: domainOf(m).color }}>{domainOf(m).icon}</span>

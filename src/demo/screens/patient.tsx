@@ -4,8 +4,9 @@ import { useMemo, useState } from "react";
 import { QUARTIERS, REGIONS, SERVICES, fullName, type Coverage, type Patient, type ServiceId } from "../data";
 import { ModuleHead } from "../shell";
 import { useDemo, type Bed } from "../store";
-import { Avatar, Badge, Btn, Drawer, Field, Input, KV, Kpi, Modal, Panel, Select, Status, Table, cx } from "../ui";
+import { Avatar, Badge, Btn, Drawer, Field, Input, KV, Kpi, Modal, Panel, Select, Status, Table, Tabs, cx } from "../ui";
 import { PatientBanner, PatientPicker } from "./common";
+import { AttenteStats, Borne } from "./deep4";
 
 /* ================================================================ Identité */
 export function Identite() {
@@ -176,13 +177,23 @@ export function RendezVous() {
 
 /* ================================================================ File d'attente */
 export function FileAttente() {
+  const [tab, setTab] = useState("appel");
+  return (
+    <>
+      <ModuleHead id="file-attente" />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: "appel", label: "Appel des patients" }, { id: "borne", label: "Borne de tickets" }, { id: "stats", label: "Temps d'attente" }]} />
+      <div className="mt-5">{tab === "appel" ? <FileAppel /> : tab === "borne" ? <Borne /> : <AttenteStats />}</div>
+    </>
+  );
+}
+function FileAppel() {
   const [current, setCurrent] = useState<Record<string, number>>({ "Accueil — guichet 1": 47, "Accueil — guichet 2": 46, "Caisse": 112, "Consultation médecine": 23, "Prélèvements": 61 });
   const [waiting, setWaiting] = useState<Record<string, number>>({ "Accueil — guichet 1": 6, "Accueil — guichet 2": 5, "Caisse": 3, "Consultation médecine": 9, "Prélèvements": 4 });
   const [last, setLast] = useState("Accueil — guichet 1");
   const call = (k: string) => { if (!waiting[k]) return; setCurrent({ ...current, [k]: current[k] + 1 }); setWaiting({ ...waiting, [k]: waiting[k] - 1 }); setLast(k); };
   return (
     <>
-      <ModuleHead id="file-attente" />
+      
       <div className="grid gap-6 xl:grid-cols-[1fr_420px]">
         <Panel title="Postes d'appel" pad={false}>
           <ul className="divide-y divide-line">

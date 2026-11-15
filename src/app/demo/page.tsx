@@ -3,6 +3,7 @@ import Link from "next/link";
 import { CORE, DOMAINS, MODULES } from "@/demo/modules";
 import { useDemo } from "@/demo/store";
 import { Badge, cx } from "@/demo/ui";
+import { MonEspace } from "@/demo/screens/deep4";
 
 const TOUR = [
   { href: "/demo/rendez-vous", t: "L'arrivée", d: "Aminata Diop, 34 ans, drépanocytaire, arrive à son rendez-vous de 10 h 20. On la marque « Arrivée »." },
@@ -34,6 +35,8 @@ export default function DemoHome() {
           {[[String(MODULES.length), "modules"], ["9", "domaines fonctionnels"], ["8", "profils d'utilisateurs"], ["0", "ressaisie entre services"]].map(([v, l]) => <div key={l} className="rounded-2xl bg-white/10 p-4"><div className="text-3xl font-black">{v}</div><div className="text-sm text-white/80">{l}</div></div>)}
         </div>
       </section>
+
+      <MonEspace />
 
       <section>
         <h2 className="mb-1 text-xl font-bold">La visite guidée : une patiente, tout l&apos;hôpital</h2>
