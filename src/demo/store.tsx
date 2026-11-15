@@ -239,6 +239,7 @@ type Ctx = State & {
   sendBatch: (payer: string) => Batch | undefined;
   matchRemit: (remitId: string) => void;
   claimAccept: (id: string) => void;
+  setCoverage: (patientId: string, coverage: Patient["coverage"], payer: string, rate: number) => void;
   sync: () => void;
 };
 
@@ -436,6 +437,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
       return b;
     },
     matchRemit: (remitId) => up((d) => { const rm = d.remits.find((x) => x.id === remitId)!; return { remits: d.remits.map((x) => (x.id === remitId ? { ...x, status: "Rapproché" } : x)), claims: d.claims.map((c) => (rm.claimIds.includes(c.id) ? { ...c, status: "Payée" } : c)) }; }),
+    setCoverage: (patientId, coverage, payer, coverageRate) => up((d) => ({ patients: d.patients.map((p) => (p.id === patientId ? { ...p, coverage, payer, coverageRate } : p)), messages: msg(d, "SEN-CSU", "Coverage", `Couverture mise à jour : ${payer}`) })),
     claimAccept: (id) => up((d) => ({ claims: d.claims.map((c) => (c.id === id ? { ...c, status: "Acceptée" } : c)) })),
     dhis2Send: () => up((d) => ({ messages: msg(d, "DHIS2", "dataValueSet", "Rapport mensuel d'activité hospitalière (412 indicateurs)") })),
   }), [up, msg, toast, cur]);

@@ -465,7 +465,7 @@ export function Gratuites() {
         <Kpi label="Arriérés de l'État" value="42 M FCFA" tone="warn" hint="suivis par politique" />
       </div>
       <div className="grid gap-6 xl:grid-cols-2">
-        <Panel title="Coût par politique de gratuité (M FCFA)"><HBars items={plans.map((p) => ({ label: p.label, value: p.value }))} unit=" M" /></Panel>
+        <Panel title="Coût par politique de gratuité (M FCFA)" actions={<Link href="/demo/plan-sesame" className="text-sm font-semibold text-primary">Module Plan Sésame →</Link>}><HBars items={plans.map((p) => ({ label: p.label, value: p.value }))} unit=" M" /></Panel>
         <Panel title="État récapitulatif pour l'Agence de la CSU" pad={false}>
           <Table rows={plans.map((p, i) => ({ ...p, id: String(i) }))} cols={[{ key: "label", label: "Politique" }, { key: "n", label: "Bénéficiaires", align: "right" }, { key: "value", label: "Montant", render: (p) => `${String(p.value).replace(".", ",")} M`, align: "right" }, { key: "s", label: "État", render: () => <Badge tone="ok">prêt à transmettre</Badge> }]} />
         </Panel>

@@ -42,6 +42,7 @@ const AUTO: Record<string, Tone> = {
   "Annulée": "neutral", "Remboursé": "ok", "Imputé": "ok", "Imputée": "neutral", "Restituée": "neutral", "À rembourser": "warn", "Émis": "info", "Accepté": "ok", "Facturé": "ok", "Expiré": "neutral",
   "Accusé de réception": "info", "Liquidé": "ok", "À rapprocher": "warn", "Rapproché": "ok", "En retard": "danger", "Relancé": "info", "Échéancier": "violet", "Irrécouvrable": "neutral", "À jour": "ok",
   "Instable": "danger", "Stable": "ok", "Amélioration": "ok", "En poste": "ok", "Complet": "ok", "Incomplet": "warn", "À vérifier": "warn", "Corrigé": "ok",
+  "Transmis": "info", "Contrôlé": "ok", "Arriéré": "danger", "Payé": "ok", "Préparé": "warn",
 };
 export const Status = ({ s }: { s: string }) => <Badge tone={AUTO[s] ?? "neutral"} dot>{s}</Badge>;
 
