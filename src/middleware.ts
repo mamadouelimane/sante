@@ -1,27 +1,39 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { SUPABASE_ANON_KEY, SUPABASE_URL, supabaseConfigured } from "@/lib/env";
 
-const PUBLIC = ["/connexion", "/inscription"];
+const PUBLIC = ["/connexion", "/inscription", "/configuration"];
 
 export async function middleware(request: NextRequest) {
-  let response = NextResponse.next({ request });
-  const supabase = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
-    cookies: {
-      getAll: () => request.cookies.getAll(),
-      setAll: (list) => {
-        list.forEach(({ name, value }) => request.cookies.set(name, value));
-        response = NextResponse.next({ request });
-        list.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
-      },
-    },
-  });
-  const { data: { user } } = await supabase.auth.getUser();
   const path = request.nextUrl.pathname;
-  const isPublic = PUBLIC.some((p) => path.startsWith(p));
-  if (!user && !isPublic) {
+  // Clés Supabase absentes : page d'explication au lieu d'une erreur 500
+  if (!supabaseConfigured) {
+    if (path.startsWith("/configuration")) return NextResponse.next();
     const url = request.nextUrl.clone();
-    url.pathname = "/connexion";
+    url.pathname = "/configuration";
     return NextResponse.redirect(url);
+  }
+  let response = NextResponse.next({ request });
+  try {
+    const supabase = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+      cookies: {
+        getAll: () => request.cookies.getAll(),
+        setAll: (list) => {
+          list.forEach(({ name, value }) => request.cookies.set(name, value));
+          response = NextResponse.next({ request });
+          list.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+        },
+      },
+    });
+    const { data: { user } } = await supabase.auth.getUser();
+    const isPublic = PUBLIC.some((p) => path.startsWith(p));
+    if (!user && !isPublic) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/connexion";
+      return NextResponse.redirect(url);
+    }
+  } catch {
+    // Supabase injoignable : on laisse la page s'afficher, elle redirigera vers la connexion
   }
   return response;
 }
