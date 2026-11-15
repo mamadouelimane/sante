@@ -1,6 +1,6 @@
 "use client";
 import { useState, type ReactNode } from "react";
-import { MONTHS, SERIES } from "../data";
+import { MONTHS } from "../data";
 import { ModuleHead } from "../shell";
 import { useDemo } from "../store";
 import { Badge, Bars, Btn, Drawer, Field, HBars, Input, KV, Kpi, Lines, Panel, Select, Status, Table, Tabs, cx } from "../ui";
@@ -103,7 +103,6 @@ export function Generic({ id, cfg }: { id: string; cfg: GenConfig }) {
   );
 }
 
-const sv = (k: keyof typeof SERIES, m = 1) => SERIES[k].map((v) => Math.round(v * m * 10) / 10);
 
 export const GEN: Record<string, GenConfig> = {
   /* ------------------------------------------------ Soins */
@@ -112,27 +111,6 @@ export const GEN: Record<string, GenConfig> = {
     chart: { title: "Consultations par spécialité (ce mois)", kind: "hbars", items: [["Cardiologie", 812], ["Pédiatrie", 1240], ["Gynécologie", 1105], ["Ophtalmologie", 684], ["ORL", 402], ["Dermatologie", 377], ["Néphrologie et dialyse", 290], ["Psychiatrie", 233], ["Odontologie", 512]] },
     table: { title: "Formulaires de spécialité disponibles", filter: "spec", cols: [["form", "Formulaire"], ["spec", "Spécialité"], ["contenu", "Contenu"], ["usage", "Utilisations / mois"]], rows: [["Bilan cardiologique et ECG", "Cardiologie", "Facteurs de risque, ECG, échographie cardiaque, score de risque", "640"], ["Séance d'hémodialyse", "Néphrologie et dialyse", "Poids sec, accès vasculaire, paramètres de la séance", "1 150"], ["Examen ophtalmologique", "Ophtalmologie", "Acuité visuelle, tension oculaire, fond d'œil", "684"], ["Schéma dentaire", "Odontologie", "Odontogramme interactif, actes par dent", "512"], ["Courbe de croissance", "Pédiatrie", "Poids, taille, périmètre crânien, courbes OMS", "1 240"], ["Consultation prénatale", "Gynécologie", "Âge gestationnel, hauteur utérine, BCF, CPN1 à CPN8", "980"], ["Évaluation psychiatrique", "Psychiatrie", "Échelles validées, risque suicidaire, plan de soins", "233"], ["Audiogramme", "ORL", "Seuils auditifs par fréquence", "160"], ["Suivi de la drépanocytose", "Hématologie", "Crises, transfusions, hydroxyurée, dépistage", "210"], ["Bilan oncologique", "Oncologie", "Stade TNM, protocole de chimiothérapie, RCP", "145"]] },
     form: { title: "Nouveau formulaire", fields: [["form", "Nom du formulaire"], ["spec", "Spécialité", ["Cardiologie", "Pédiatrie", "Gynécologie", "Ophtalmologie", "Hématologie", "Oncologie"]], ["contenu", "Contenu"]], toast: "Formulaire créé sans développement : disponible immédiatement dans les dossiers" },
-  },
-  programmes: {
-    kpis: [["Patients suivis en programmes", "8 412"], ["Perdus de vue (VIH)", "4,1 %", "objectif < 5 %", "ok"], ["Succès thérapeutique TB", "89 %", "objectif 90 %", "warn"], ["Couverture Penta 3", "94 %", "", "ok"]],
-    chart: { title: "Cas de paludisme confirmés par mois", kind: "bars", values: sv("paludisme") },
-    table: { title: "Cohortes des programmes nationaux", filter: "prog", cols: [["prog", "Programme"], ["cohorte", "Cohorte"], ["patients", "Patients"], ["ind", "Indicateur clé"], ["valeur", "Valeur"], ["statut", "État"]], status: "statut", rows: [["PNLP — Paludisme", "Cas confirmés 2026", "612 ce mois", "Taux de confirmation par TDR", "98 %", "Conforme"], ["PNT — Tuberculose", "Cohorte T2 2026", "143", "Succès thérapeutique", "89 %", "À surveiller"], ["CNLS — VIH", "File active", "1 208", "Charge virale indétectable", "86 %", "Conforme"], ["PEV — Vaccination", "Enfants de 0 à 11 mois", "2 214", "Penta 3", "94 %", "Conforme"], ["SMNI — Santé de la mère", "Grossesses suivies", "1 760", "CPN4 et plus", "71 %", "À surveiller"], ["Maladies non transmissibles", "Hypertension et diabète", "2 950", "Tension contrôlée", "58 %", "À surveiller"], ["Nutrition", "Malnutrition aiguë sévère", "137", "Guérison", "84 %", "Conforme"]] },
-    side: { title: "Relances automatiques", items: ["43 patients VIH en retard de plus de 7 jours : SMS envoyés", "12 enfants en retard de vaccin : agents communautaires prévenus", "6 patients TB n'ont pas pris leur traitement cette semaine"] },
-  },
-  nutrition: {
-    kpis: [["Repas servis aujourd'hui", "1 386"], ["Régimes spéciaux", "214", "15 % des patients"], ["Enfants en malnutrition suivis", "137"], ["Dépistage à l'admission", "92 %", "", "ok"]],
-    table: { title: "Suivi nutritionnel", filter: "prise", cols: [["patient", "Patient"], ["service", "Service"], ["mesure", "Mesure"], ["etat", "État"], ["prise", "Prise en charge"], ["statut", "Statut"]], status: "statut", rows: [["Mamadou SY, 2 ans", "Pédiatrie", "PB 108 mm, P/T < −3 Z", "Malnutrition aiguë sévère", "F-75 puis F-100", "En cours"], ["Ndèye FAYE, 18 mois", "Pédiatrie", "PB 121 mm", "Malnutrition modérée", "Aliment thérapeutique prêt à l'emploi", "En cours"], ["Alioune DIOP, 65 ans", "Médecine", "IMC 16,8", "Dénutrition", "Compléments oraux", "En cours"], ["Coumba SARR, 54 ans", "Endocrinologie", "Glycémie 2,9 g/l", "Diabète déséquilibré", "Régime diabétique", "Amélioration"], ["Babacar NIANG, 47 ans", "Néphrologie", "Kaliémie 5,6", "Insuffisance rénale", "Régime pauvre en potassium", "Stable"], ["Aïssatou BA, 3 ans", "Pédiatrie", "PB 128 mm", "Guérie", "Sortie du programme", "Terminé"]] },
-    chart: { title: "Régimes prescrits (nombre de patients)", kind: "hbars", items: [["Normal", 1172], ["Diabétique", 86], ["Sans sel", 64], ["Mixé / semi-liquide", 31], ["Hyperprotéiné", 21], ["Renal", 12]] },
-  },
-  "aide-decision": {
-    kpis: [["Protocoles nationaux intégrés", "46"], ["Alertes affichées ce mois", "1 932"], ["Alertes suivies d'effet", "71 %", "", "ok"], ["Calculs de score automatiques", "12"]],
-    table: { title: "Bibliothèque de protocoles", filter: "source", cols: [["proto", "Protocole"], ["source", "Source"], ["declencheur", "Se déclenche quand…"], ["version", "Version"]], rows: [["Prise en charge du paludisme simple et grave", "PNLP Sénégal", "Fièvre + TDR positif, ou signes de gravité", "2025"], ["Prise en charge intégrée des maladies de l'enfant (PCIME)", "MSAS / OMS", "Enfant de moins de 5 ans en consultation", "2024"], ["Pré-éclampsie et éclampsie", "SMNI", "TA ≥ 140/90 après 20 semaines", "2024"], ["Sepsis de l'adulte", "Société de réanimation", "Score qSOFA ≥ 2", "2025"], ["Crise drépanocytaire", "Centre national de la drépanocytose", "Patient drépanocytaire + douleur ou fièvre", "2023"], ["Hypertension artérielle", "MSAS", "TA ≥ 140/90 à deux reprises", "2024"], ["Antibioprophylaxie chirurgicale", "CLIN", "Programmation d'une intervention", "2025"], ["Ajustement des doses en insuffisance rénale", "Pharmacie", "Clairance < 60 ml/min", "2025"]] },
-    extra: <Panel title="Exemple : le protocole se déclenche dans la consultation"><div className="grid gap-4 md:grid-cols-3"><div className="rounded-xl bg-bg p-4 text-sm"><b>1. Le médecin saisit</b><br />Température 38,9 °C chez Aminata DIOP, drépanocytaire.</div><div className="rounded-xl bg-info-soft p-4 text-sm text-info"><b>2. Le système propose</b><br />TDR paludisme, NFS, radiographie thoracique ; hydratation ; antalgiques de palier adapté ; pas d&apos;AINS si atteinte rénale.</div><div className="rounded-xl bg-ok-soft p-4 text-sm text-ok"><b>3. Le médecin décide</b><br />Il accepte ou ignore chaque suggestion. Le choix est tracé, le médecin reste maître de sa décision.</div></div></Panel>,
-  },
-  deces: {
-    kpis: [["Décès ce mois", "38"], ["Certificats électroniques", "100 %", "", "ok"], ["Causes codées CIM-11", "97 %", "", "ok"], ["Décès maternels audités", "1 / 1", "revue sous 7 jours", "ok"]],
-    table: { title: "Registre des décès", cols: [["num", "N°"], ["patient", "Défunt"], ["service", "Service"], ["cause", "Cause initiale (CIM-11)"], ["date", "Date"], ["statut", "Statut"]], status: "statut", flow: ["Constaté", "Certificat signé", "Déclaré à l'état civil", "Corps remis"], rows: [["DC-0412", "Homme, 71 ans", "Médecine", "BA41 Infarctus du myocarde", "14/11", "Déclaré à l'état civil"], ["DC-0411", "Femme, 29 ans", "Maternité", "JA24 Hémorragie du post-partum", "13/11", "Corps remis"], ["DC-0410", "Garçon, 2 ans", "Pédiatrie", "1F45 Paludisme grave", "12/11", "Corps remis"], ["DC-0413", "Homme, 58 ans", "Réanimation", "1G41 Sepsis", "15/11", "Constaté"], ["DC-0409", "Femme, 83 ans", "Médecine", "8B20 AVC", "11/11", "Corps remis"]] },
-    side: { title: "Morgue", items: ["Capacité : 12 cases · 5 occupées", "Durée moyenne de séjour : 1,8 jour", "Remise des corps tracée avec pièce d'identité du proche"] },
   },
   /* ------------------------------------------------ Médico-technique */
   anapath: {
@@ -170,11 +148,6 @@ export const GEN: Record<string, GenConfig> = {
     table: { title: "Surveillance des infections", cols: [["patient", "Patient"], ["service", "Service"], ["infection", "Infection"], ["germe", "Germe"], ["mesure", "Mesure"], ["statut", "Statut"]], status: "statut", rows: [["Homme, 61 ans", "Réanimation", "Pneumopathie sous ventilation", "Klebsiella BLSE", "Isolement contact", "Actif"], ["Femme, 34 ans", "Maternité", "Infection du site opératoire", "Staphylocoque doré", "Soins de plaie", "Actif"], ["Homme, 72 ans", "Médecine", "Infection urinaire sur sonde", "E. coli", "Retrait de la sonde", "Résolu"], ["Nouveau-né, 6 j", "Néonatologie", "Septicémie", "Klebsiella", "Isolement, enquête", "Actif"]] },
     side: { title: "Alerte du CLIN", tone: "danger", items: ["2 Klebsiella BLSE en 10 jours en réanimation et en néonatologie : enquête ouverte"] },
   },
-  ambulances: {
-    kpis: [["Ambulances", "6", "4 disponibles"], ["Sorties aujourd'hui", "17"], ["Délai moyen de départ", "7 min", "", "ok"], ["Transferts inter-hôpitaux", "5"]],
-    table: { title: "Missions", cols: [["vehicule", "Véhicule"], ["mission", "Mission"], ["depart", "Départ"], ["destination", "Destination"], ["equipe", "Équipe"], ["statut", "Statut"]], status: "statut", flow: ["Demandée", "Équipe en route", "Patient à bord", "Arrivée", "Terminée"], rows: [["AMB-01", "Transfert — pré-éclampsie", "PS Yeumbeul", "Maternité", "Ababacar Seck, IDE Diallo", "Patient à bord"], ["AMB-02", "Transfert vers dialyse", "Maternité", "Hôpital Aristide Le Dantec", "Modou Cissé", "Équipe en route"], ["AMB-03", "Retour à domicile", "Médecine", "Keur Massar", "Alioune Mbengue", "Terminée"], ["AMB-04", "Disponible", "—", "—", "—", "Disponible"], ["AMB-05", "Maintenance", "—", "—", "—", "Indisponible"], ["AMB-06", "Disponible", "—", "—", "—", "Disponible"]] },
-    side: { title: "Coordination", items: ["Lien avec le SAMU national (1515)", "Position GPS des véhicules", "Carburant et kilométrage suivis par véhicule"] },
-  },
   /* ------------------------------------------------ RH */
   formation: {
     kpis: [["Agents formés en 2026", "684"], ["Heures de formation", "9 420"], ["Formation au logiciel", "92 %", "des utilisateurs", "ok"], ["Certificats expirant bientôt", "31", "réanimation, radioprotection", "warn"]],
@@ -182,17 +155,6 @@ export const GEN: Record<string, GenConfig> = {
     form: { title: "Nouvelle session", fields: [["session", "Intitulé"], ["theme", "Thème", ["Logiciel", "Urgence", "Hygiène", "Maternité", "Réglementaire"]], ["public", "Public"], ["date", "Date"]], toast: "Session créée, invitations envoyées", initialStatus: "Ouverte" },
   },
   /* ------------------------------------------------ Pilotage */
-  codage: {
-    kpis: [["Séjours codés", "94 %", "sous 15 jours", "ok"], ["Codes suggérés acceptés", "78 %"], ["Diagnostic principal manquant", "37 séjours", "", "warn"], ["Classification", "CIM-11"]],
-    table: { title: "Séjours à coder", cols: [["sejour", "Séjour"], ["service", "Service"], ["suggestion", "Code suggéré"], ["libelle", "Libellé"], ["confiance", "Confiance"], ["statut", "Statut"]], status: "statut", flow: ["À coder", "Suggéré", "Validé"], rows: [["S-26-8812", "Médecine", "1F40", "Paludisme à P. falciparum", "96 %", "Suggéré"], ["S-26-8813", "Cardiologie", "BD10", "Insuffisance cardiaque congestive", "91 %", "Suggéré"], ["S-26-8814", "Pédiatrie", "CA40", "Pneumopathie", "88 %", "Suggéré"], ["S-26-8815", "Maternité", "JB0Y", "Accouchement par voie basse", "99 %", "Validé"], ["S-26-8816", "Chirurgie", "DB10", "Appendicite aiguë", "94 %", "À coder"]] },
-    side: { title: "Le codage sert à", items: ["Les statistiques nationales de morbidité", "Le financement à l'activité et à la performance", "La recherche et l'épidémiologie"] },
-  },
-  entrepot: {
-    kpis: [["Données disponibles", "6 ans d'historique"], ["Rapports enregistrés", "142"], ["Utilisateurs autorisés", "38"], ["Mise à jour", "chaque nuit"]],
-    chart: { title: "Admissions mensuelles (milliers)", kind: "lines", series: [{ name: "2026", values: sv("admissions", 0.001) }, { name: "2025", values: sv("admissions", 0.00091) }] },
-    table: { title: "Rapports enregistrés", filter: "auteur", cols: [["rapport", "Rapport"], ["auteur", "Auteur"], ["frequence", "Fréquence"], ["dernier", "Dernière exécution"]], rows: [["Durée moyenne de séjour par service et par diagnostic", "Direction", "Mensuelle", "01/11"], ["Réadmissions à 30 jours", "Qualité", "Mensuelle", "01/11"], ["Consommation d'antibiotiques par service", "Pharmacie", "Mensuelle", "01/11"], ["Délais aux urgences par niveau de tri", "Urgences", "Hebdomadaire", "11/11"], ["Recettes par payeur", "Finances", "Hebdomadaire", "11/11"], ["Patients drépanocytaires : crises par an", "Hématologie", "Annuelle", "02/01"]] },
-    side: { title: "Explorer sans programmer", items: ["Glisser-déposer des indicateurs et des filtres", "Export vers Excel", "Données anonymisées pour les usages statistiques"] },
-  },
   recherche: {
     kpis: [["Études en cours", "14"], ["Patients inclus", "1 286"], ["Publications 2026", "23"], ["Avis du comité d'éthique", "100 %", "pour chaque étude", "ok"]],
     table: { title: "Études cliniques", filter: "domaine", cols: [["etude", "Étude"], ["domaine", "Domaine"], ["investigateur", "Investigateur"], ["inclus", "Inclus"], ["cible", "Objectif"], ["statut", "Statut"]], status: "statut", rows: [["Hydroxyurée chez l'enfant drépanocytaire", "Hématologie", "Pr Fatou Diagne", "212", "300", "Inclusion"], ["Paludisme grave : artésunate et prise en charge précoce", "Infectiologie", "Pr Moussa Seydi", "386", "400", "Inclusion"], ["Hypertension non contrôlée en milieu urbain", "Cardiologie", "Dr Aliou Ndiaye", "540", "500", "Analyse"], ["Mortalité néonatale : facteurs évitables", "Néonatologie", "Dr Ndèye Sow", "148", "250", "Inclusion"], ["Dépistage du cancer du col par IVA", "Gynécologie", "Dr Mariama Diallo", "0", "1000", "Autorisation"]] },
