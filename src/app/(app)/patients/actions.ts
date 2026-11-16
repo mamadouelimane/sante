@@ -30,6 +30,9 @@ async function patientFields(f: FormData) {
     allergies: list(f.get("allergies")),
     conditions: list(f.get("conditions")),
     blood_group: str(f.get("blood_group")),
+    confidential: f.get("confidential") === "1",
+    consent_at: ["accorde", "refuse"].includes(String(f.get("share_consent"))) ? new Date().toISOString() : null,
+    share_consent: ["accorde", "refuse"].includes(String(f.get("share_consent"))) ? String(f.get("share_consent")) : "non_demande",
     first_name: str(f.get("first_name")) ?? "",
     last_name: str(f.get("last_name")) ?? "",
     sex: sex === "F" || sex === "M" ? sex : null,
@@ -71,4 +74,12 @@ export async function updatePatient(id: string, f: FormData) {
   if (error) redirect(`/patients/${id}?erreur=${encodeURIComponent(error.message)}`);
   revalidatePath(`/patients/${id}`);
   redirect(`/patients/${id}?ok=modifie`);
+}
+
+export async function breakGlass(id: string, f: FormData) {
+  await requireRole(["admin", "medecin", "infirmier", "accueil", "labo", "caisse", "pharmacie", "direction"]);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("break_glass", { p_patient: id, p_reason: str(f.get("reason")) ?? "" });
+  if (error) redirect(`/patients/${id}?erreur=${encodeURIComponent(error.message)}`);
+  redirect(`/patients/${id}?ok=urgence`);
 }

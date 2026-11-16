@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { str } from "@/lib/format";
+import { passwordProblem } from "@/lib/password";
 
 export async function signIn(formData: FormData) {
   const supabase = await createClient();
@@ -10,13 +11,16 @@ export async function signIn(formData: FormData) {
     password: String(formData.get("password") ?? ""),
   });
   if (error) redirect("/connexion?erreur=identifiants");
+  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2") redirect("/connexion/verification");
   redirect("/");
 }
 
 export async function signUp(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
-  if (password.length < 8) redirect("/inscription?erreur=mot-de-passe");
+  const problem = passwordProblem(password);
+  if (problem) redirect(`/inscription?erreur=${encodeURIComponent(problem)}`);
   // Compte activé directement (pas d'email de confirmation à cliquer)
   const admin = createServiceClient();
   const { error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });

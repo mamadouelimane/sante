@@ -19,6 +19,13 @@ export function flag(value: unknown, p: LabParam): "bas" | "haut" | null {
   return null;
 }
 
+/** Valeur critique (seuil d'alerte immédiate au prescripteur) */
+export function critical(value: unknown, p: LabParam): boolean {
+  const n = num(value);
+  if (n === null) return false;
+  return (p.crit_min !== null && p.crit_min !== undefined && n < p.crit_min) || (p.crit_max !== null && p.crit_max !== undefined && n > p.crit_max);
+}
+
 const fr = (n: number | null | undefined) => String(n).replace(".", ",");
 export function range(p: LabParam) {
   const hasMin = p.min !== null && p.min !== undefined;
@@ -29,17 +36,17 @@ export function range(p: LabParam) {
   return "";
 }
 
-/** Une ligne par paramètre : « Nom | unité | min | max » */
+/** Une ligne par paramètre : « Nom | unité | min | max | critique bas | critique haut » */
 export function parseParams(text: string): LabParam[] {
   return text.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
-    const [name, unit, min, max] = l.split("|").map((x) => x.trim());
+    const [name, unit, min, max, cmin, cmax] = l.split("|").map((x) => x.trim());
     const n = (s?: string) => { const v = parseFloat((s ?? "").replace(",", ".")); return Number.isFinite(v) ? v : null; };
-    return { name, unit: unit || undefined, min: n(min), max: n(max) };
+    return { name, unit: unit || undefined, min: n(min), max: n(max), crit_min: n(cmin), crit_max: n(cmax) };
   }).filter((p) => p.name);
 }
 
 export function paramsToText(p: unknown): string {
   return (Array.isArray(p) ? (p as LabParam[]) : [])
-    .map((x) => [x.name, x.unit ?? "", x.min ?? "", x.max ?? ""].map((v) => String(v).replace(".", ",")).join(" | ").replace(/( \| )+$/, ""))
+    .map((x) => [x.name, x.unit ?? "", x.min ?? "", x.max ?? "", x.crit_min ?? "", x.crit_max ?? ""].map((v) => String(v).replace(".", ",")).join(" | ").replace(/( \| )+$/, ""))
     .join("\n");
 }

@@ -6,7 +6,7 @@ import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr, fullName } from "@/lib/format";
 import { LAB_STATUS } from "@/lib/labels";
-import { flag, paramsOf, range } from "@/lib/lab";
+import { critical, flag, paramsOf, range } from "@/lib/lab";
 import { BILLING, LAB_ROLES } from "@/lib/types";
 import { cancelOrder, markCollected, saveResults } from "../actions";
 
@@ -35,6 +35,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         subtitle={`${patient.file_number} · demandé le ${dateTimeFr(o.created_at)} par ${(o.doctor as unknown as { full_name: string } | null)?.full_name ?? "—"}`}
         actions={<>
           <Badge tone={LAB_STATUS[o.status]?.tone}>{LAB_STATUS[o.status]?.label}</Badge>
+          <LinkButton variant="secondary" href={`/labo/${id}/etiquettes`}>Étiquettes des tubes</LinkButton>
           {o.status === "demandee" && <form action={markCollected.bind(null, id)}><Submit variant="secondary" pendingText="…">Prélèvement fait</Submit></form>}
           {(o.status === "validee" || o.status === "resultats") && <LinkButton variant="secondary" href={`/labo/${id}/imprimer`}>Compte-rendu</LinkButton>}
           {can(staff, BILLING) && <LinkButton variant="secondary" href={`/factures/nouvelle?patient=${patient.id}&labo=${id}`}>Facturer</LinkButton>}
@@ -54,6 +55,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 {paramsOf(it.parameters).map((p) => {
                   const val = results[it.id]?.[p.name] ?? "";
                   const fl = flag(val, p);
+                  const cr = critical(val, p);
                   return (
                     <tr key={p.name}>
                       <td className="py-2 pr-3 font-medium">{p.name}</td>
@@ -65,6 +67,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                           <span className={cx(fl && "font-bold text-danger")}>{val || "—"}</span>
                         )}
                         {fl && <span className="ml-2 text-xs font-bold text-danger">{fl === "haut" ? "↑ élevé" : "↓ bas"}</span>}
+                        {cr && <span className="ml-2"><Badge tone="danger">VALEUR CRITIQUE</Badge></span>}
                       </td>
                       <td className="py-2 pr-3 text-muted">{p.unit ?? ""}</td>
                       <td className="py-2 text-muted">{range(p)}</td>

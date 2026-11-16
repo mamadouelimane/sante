@@ -8,9 +8,14 @@ export const getStaff = cache(async (): Promise<Staff> => {
   const supabase = await createClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/connexion");
+  // second facteur : vérifié s'il existe, obligatoire si l'établissement l'exige
+  const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+  if (aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") redirect("/connexion/verification");
+  const { data: sec } = await supabase.rpc("session_security");
+  if (sec?.require_mfa && aal?.currentLevel !== "aal2") redirect("/compte/securite?obligatoire=1");
   const { data } = await supabase
     .from("profiles")
-    .select("id, clinic_id, full_name, email, role, active, clinic:clinics(id, name, address, phone, email, logo_url)")
+    .select("id, clinic_id, full_name, email, role, active, clinic:clinics(id, name, address, phone, email, logo_url, require_mfa, idle_minutes)")
     .eq("id", user.id)
     .maybeSingle();
   if (!data) redirect("/inscription?etape=clinique");

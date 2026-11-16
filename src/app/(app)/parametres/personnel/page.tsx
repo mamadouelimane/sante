@@ -58,7 +58,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <form action={createStaff} className="flex flex-col gap-3">
           <Field label="Nom complet"><Input name="full_name" required placeholder="Dr Moussa Diop" /></Field>
           <Field label="Email (identifiant)"><Input name="email" type="email" required /></Field>
-          <Field label="Mot de passe provisoire" hint="8 caractères minimum, à communiquer à la personne"><Input name="password" type="text" minLength={8} required /></Field>
+          <Field label="Mot de passe provisoire" hint="10 caractères minimum avec lettres et chiffres, à communiquer à la personne"><Input name="password" type="text" minLength={10} required /></Field>
           <Field label="Rôle"><RoleSelect /></Field>
           <Field label="Département"><DepSelect /></Field>
           <Field label="Téléphone"><Input name="phone" type="tel" /></Field>

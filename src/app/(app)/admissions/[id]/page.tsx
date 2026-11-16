@@ -4,6 +4,7 @@ import { Badge, Card, Field, Input, LinkButton, Notice, PageHeader, Select, Text
 import { Submit } from "@/components/submit";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
+import { logAccess } from "@/lib/refs";
 import { dateFr, dateTimeFr, days, fcfa, fullName } from "@/lib/format";
 import { ADM_SOURCE, ADM_STATUS } from "@/lib/labels";
 import { rightsState } from "@/lib/refs";
@@ -40,6 +41,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     supabase.from("profiles").select("id, full_name").eq("role", "medecin").eq("active", true).order("full_name"),
   ]);
 
+  await logAccess(p.id, "sejour", id);
   return (
     <>
       <PageHeader
@@ -47,6 +49,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         subtitle={`${ward.name}${bed ? ` · lit ${bed.number}${bed.room ? ` (${bed.room})` : ""}` : ""} · entré le ${dateTimeFr(a.admitted_at)}${a.discharged_at ? ` · sorti le ${dateTimeFr(a.discharged_at)}` : ""}`}
         actions={<>
           <LinkButton variant="secondary" href={`/patients/${p.id}`}>Dossier patient</LinkButton>
+          {can(staff, ["admin", "medecin", "infirmier"]) && <LinkButton variant="secondary" href={`/admissions/${id}/soins`}>Dossier de soins</LinkButton>}
           {!open && <LinkButton variant="secondary" href={`/admissions/${id}/sortie`}>Imprimer le bulletin de sortie</LinkButton>}
           {open && can(staff, ["admin", "medecin"]) && <LinkButton variant="secondary" href={`/prescriptions/nouvelle?patient=${p.id}&sejour=${id}`}>Prescrire</LinkButton>}
           {can(staff, BILLING) && <form action={billStay.bind(null, id)}><Submit>Facturer le séjour</Submit></form>}

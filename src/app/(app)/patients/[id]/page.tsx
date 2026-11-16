@@ -6,13 +6,14 @@ import { can, getStaff } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { age, dateFr, dateTimeFr, fcfa, fullName } from "@/lib/format";
 import { ADM_STATUS, APPT_STATUS, ER_STATUS, RX_STATUS, INVOICE_STATUS, LAB_STATUS, OPD_STATUS, TRIAGE } from "@/lib/labels";
-import { getPayers, rightsState } from "@/lib/refs";
+import { getPayers, logAccess, rightsState } from "@/lib/refs";
+import { BreakGlass } from "./break-glass";
 import { BILLING, CLINICAL, FRONT, LAB_ROLES, WARD_ROLES } from "@/lib/types";
 import { updatePatient } from "../actions";
 import { PatientFields } from "../patient-form";
 import { addToQueue } from "../../opd/actions";
 
-const OK: Record<string, string> = { cree: "Patient enregistré.", modifie: "Dossier mis à jour.", rdv: "Rendez-vous créé." };
+const OK: Record<string, string> = { cree: "Patient enregistré.", modifie: "Dossier mis à jour.", rdv: "Rendez-vous créé.", urgence: "Accès d'urgence ouvert pour 4 heures : il est enregistré et sera revu par l'administration." };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const { id } = await params;
@@ -20,7 +21,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const staff = await getStaff();
   const supabase = await createClient();
   const { data: p } = await supabase.from("patients").select("*").eq("id", id).maybeSingle();
-  if (!p) notFound();
+  if (!p) {
+    const { data: prot } = await supabase.rpc("protected_patient", { p_patient: id });
+    if (prot?.confidential) return <BreakGlass id={id} fileNumber={prot.file_number} error={sp.erreur} />;
+    notFound();
+  }
+  await logAccess(id, "dossier");
+  const accessLog = can(staff, ["admin", "direction"])
+    ? (await supabase.from("access_log").select("id, at, resource, emergency, reason, user:profiles!access_log_user_fk(full_name)").eq("patient_id", id).order("at", { ascending: false }).limit(15)).data ?? []
+    : [];
 
   const [appts, visits, labs, invoices, adms, ers, payers, payer, rxs] = await Promise.all([
     supabase.from("appointments").select("id, start_at, status, reason, doctor:profiles(full_name)").eq("patient_id", id).order("start_at", { ascending: false }).limit(20),
@@ -165,6 +174,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             </Table>
           </Card>
         </div>
+        <div className="flex h-fit flex-col gap-6">
         <Card title="Informations" className="h-fit">
           {can(staff, FRONT) ? (
             <form action={update} className="flex flex-col gap-4">
@@ -178,8 +188,18 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               <div><dt className="text-muted">Assurance</dt><dd>{p.insurance ?? "—"}</dd></div>
             </dl>
           )}
-          <p className="mt-4 text-xs text-muted">Créé le {dateFr(p.created_at)}</p>
+          <p className="mt-4 text-xs text-muted">Créé le {dateFr(p.created_at)}{p.confidential ? " · dossier protégé" : ""}</p>
         </Card>
+        {accessLog.length > 0 && (
+          <Card title="Qui a consulté ce dossier">
+            <ul className="flex flex-col gap-1 text-xs">
+              {(accessLog as unknown as { id: number; at: string; resource: string; emergency: boolean; reason: string | null; user: { full_name: string } | null }[]).map((l) => (
+                <li key={l.id} className={l.emergency ? "font-semibold text-danger" : ""}>{dateTimeFr(l.at)} · {l.user?.full_name ?? "?"} · {l.emergency ? `accès d'urgence : ${l.reason}` : l.resource}</li>
+              ))}
+            </ul>
+          </Card>
+        )}
+        </div>
       </div>
     </>
   );

@@ -6,7 +6,7 @@ import { paramsOf, paramsToText, range } from "@/lib/lab";
 import { saveLabTest } from "../actions";
 
 export const metadata = { title: "Examens de laboratoire" };
-const HINT = "Une ligne par paramètre : Nom | unité | min | max. Ex. : Hémoglobine | g/dL | 12 | 16";
+const HINT = "Une ligne par paramètre : Nom | unité | min | max | critique bas | critique haut. Ex. : Hémoglobine | g/dL | 12 | 16 | 7 | 20";
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;

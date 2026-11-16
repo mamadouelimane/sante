@@ -34,7 +34,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <PageHeader title="Tableau des lits" subtitle="Occupation en temps réel, par unité"
-        actions={<><LinkButton variant="secondary" href="/admissions">Hospitalisations</LinkButton>{writable && <LinkButton href="/admissions/nouvelle">+ Admission</LinkButton>}</>} />
+        actions={<><LinkButton variant="secondary" href="/secours">Fiche de secours</LinkButton><LinkButton variant="secondary" href="/admissions">Hospitalisations</LinkButton>{writable && <LinkButton href="/admissions/nouvelle">+ Admission</LinkButton>}</>} />
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <div className="mb-6 grid gap-4 sm:grid-cols-4">
         <Stat label="Occupés" value={count("occupe")} hint={all.length ? `${Math.round((count("occupe") * 100) / all.length)} % d'occupation` : undefined} />

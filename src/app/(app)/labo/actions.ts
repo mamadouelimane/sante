@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/session";
 import { str } from "@/lib/format";
 import { LAB_ROLES } from "@/lib/types";
+import { critical, paramsOf } from "@/lib/lab";
 
 export async function markCollected(id: string) {
   await requireRole(LAB_ROLES);
@@ -29,6 +30,16 @@ export async function saveResults(id: string, f: FormData) {
   });
   if (error) redirect(`/labo/${id}?erreur=${encodeURIComponent(error.message)}`);
   await supabase.from("lab_orders").update({ status: validate ? "validee" : "resultats" }).eq("id", id);
+  if (validate) {
+    // valeurs critiques : alerte immédiate au prescripteur
+    const { data: items } = await supabase.from("lab_order_items").select("id, test_name, parameters").eq("order_id", id);
+    const crit: string[] = [];
+    for (const it of items ?? []) for (const p of paramsOf(it.parameters)) {
+      const v = results[it.id]?.[p.name];
+      if (critical(v, p)) crit.push(`${it.test_name} — ${p.name} : ${v}${p.unit ? " " + p.unit : ""}`);
+    }
+    if (crit.length) await supabase.rpc("notify_critical", { p_order: id, p_text: crit.join(" ; ") });
+  }
   revalidatePath(`/labo/${id}`);
   redirect(`/labo/${id}?ok=${validate ? "valide" : "enregistre"}`);
 }

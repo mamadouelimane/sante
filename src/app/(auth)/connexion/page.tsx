@@ -7,6 +7,7 @@ export const metadata = { title: "Connexion" };
 const ERR: Record<string, string> = {
   identifiants: "Email ou mot de passe incorrect.",
   "compte-desactive": "Ce compte a été désactivé. Contactez l'administrateur de la clinique.",
+  inactivite: "Session fermée après une période d'inactivité, pour protéger les dossiers patients.",
 };
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {

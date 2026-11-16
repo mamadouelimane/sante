@@ -4,6 +4,7 @@ import { Badge, Card, Field, Input, LinkButton, Notice, PageHeader, Textarea } f
 import { Submit } from "@/components/submit";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
+import { logAccess } from "@/lib/refs";
 import { age, dateFr, fcfa, fullName } from "@/lib/format";
 import { LAB_STATUS, OPD_STATUS } from "@/lib/labels";
 import { CLINICAL } from "@/lib/types";
@@ -37,6 +38,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const save = saveConsultation.bind(null, id);
   const done = v.status === "terminee";
 
+  await logAccess(patient.id, "consultation", id);
   return (
     <>
       <PageHeader

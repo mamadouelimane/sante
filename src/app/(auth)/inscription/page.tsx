@@ -12,7 +12,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       <h1 className="mb-1 text-lg font-bold">{clinicOnly ? "Votre clinique" : "Créer votre clinique"}</h1>
       <p className="mb-4 text-sm text-muted">Vous serez l&apos;administrateur. Vous ajouterez ensuite votre personnel.</p>
       {sp.erreur && (
-        <Notice tone="danger">{sp.erreur === "mot-de-passe" ? "Le mot de passe doit faire au moins 8 caractères." : sp.erreur}</Notice>
+        <Notice tone="danger">{sp.erreur === "mot-de-passe" ? "Le mot de passe doit faire au moins 10 caractères." : sp.erreur}</Notice>
       )}
       <form action={clinicOnly ? createClinic : signUp} className="flex flex-col gap-4">
         <Field label="Nom de la clinique"><Input name="clinic" required placeholder="Clinique Sainte-Marie" /></Field>
@@ -21,7 +21,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         {!clinicOnly && (
           <>
             <Field label="Email"><Input name="email" type="email" required autoComplete="email" /></Field>
-            <Field label="Mot de passe" hint="8 caractères minimum"><Input name="password" type="password" required minLength={8} autoComplete="new-password" /></Field>
+            <Field label="Mot de passe" hint="10 caractères minimum, avec lettres et chiffres"><Input name="password" type="password" required minLength={10} autoComplete="new-password" /></Field>
           </>
         )}
         <Button type="submit">{clinicOnly ? "Créer la clinique" : "Créer mon compte"}</Button>

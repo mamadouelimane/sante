@@ -6,6 +6,7 @@ import { requireRole } from "@/lib/session";
 import { str, toInt } from "@/lib/format";
 import { ALL_ROLES, type Role } from "@/lib/types";
 import { parseParams } from "@/lib/lab";
+import { passwordProblem } from "@/lib/password";
 
 const ROLES: Role[] = ALL_ROLES;
 function back(path: string, err?: string | null): never {
@@ -106,7 +107,9 @@ export async function createStaff(f: FormData) {
   const email = str(f.get("email"));
   const password = String(f.get("password") ?? "");
   const role = String(f.get("role")) as Role;
-  if (!email || password.length < 8 || !ROLES.includes(role)) back("/parametres/personnel", "Email, mot de passe (8 caractères min.) et rôle obligatoires.");
+  if (!email || !ROLES.includes(role)) back("/parametres/personnel", "Email et rôle obligatoires.");
+  const problem = passwordProblem(password);
+  if (problem) back("/parametres/personnel", problem);
   let admin;
   try { admin = createServiceClient(); } catch (e) { back("/parametres/personnel", (e as Error).message); }
   const { data, error } = await admin.auth.admin.createUser({ email, password, email_confirm: true });
@@ -183,4 +186,47 @@ export async function deleteBed(f: FormData) {
   if (b!.status === "occupe") back("/parametres/unites", "Impossible de supprimer un lit occupé.");
   const { error } = await supabase.from("beds").delete().eq("id", id!);
   back("/parametres/unites", error ? "Ce lit a un historique de séjours : bloquez-le plutôt que de le supprimer." : null);
+}
+
+// ---- interopérabilité : clés d'API FHIR, code DHIS2
+export async function createApiKey(f: FormData) {
+  const staff = await requireRole(["admin"]);
+  const supabase = await createClient();
+  const name = str(f.get("name"));
+  if (!name) back("/parametres/interoperabilite", "Nommez le système qui utilisera la clé.");
+  const { randomBytes, createHash } = await import("node:crypto");
+  const key = `gs_${randomBytes(24).toString("base64url")}`;
+  const { error } = await supabase.from("api_clients").insert({
+    clinic_id: staff.clinic_id, name, key_prefix: key.slice(0, 10), key_hash: createHash("sha256").update(key).digest("hex"), created_by: staff.id,
+  });
+  if (error) back("/parametres/interoperabilite", error.message);
+  redirect(`/parametres/interoperabilite?cle=${encodeURIComponent(key)}`);
+}
+
+export async function revokeApiKey(id: string) {
+  await requireRole(["admin"]);
+  const supabase = await createClient();
+  await supabase.from("api_clients").update({ active: false }).eq("id", id);
+  back("/parametres/interoperabilite");
+}
+
+export async function saveDhis2(f: FormData) {
+  const staff = await requireRole(["admin"]);
+  const supabase = await createClient();
+  await supabase.from("clinics").update({ dhis2_org_unit: str(f.get("org_unit")), facility_code: str(f.get("facility_code")) }).eq("id", staff.clinic_id);
+  const rows: { clinic_id: string; indicator: string; data_element: string; category_option_combo: string | null }[] = [];
+  const empty: string[] = [];
+  for (const [k, v] of f.entries()) {
+    const m = /^de_(.+)$/.exec(k);
+    if (!m) continue;
+    const de = String(v).trim();
+    if (de) rows.push({ clinic_id: staff.clinic_id, indicator: m[1], data_element: de, category_option_combo: str(f.get(`coc_${m[1]}`)) });
+    else empty.push(m[1]);
+  }
+  if (rows.length) {
+    const { error } = await supabase.from("dhis2_mappings").upsert(rows);
+    if (error) back("/parametres/interoperabilite", error.message);
+  }
+  if (empty.length) await supabase.from("dhis2_mappings").delete().in("indicator", empty);
+  back("/parametres/interoperabilite");
 }

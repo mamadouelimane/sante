@@ -13,3 +13,9 @@ export function rightsState(p: { payer_id: string | null; rights_until: string |
   if (p.rights_until && p.rights_until < new Date().toISOString().slice(0, 10)) return "expires" as const;
   return "ouverts" as const;
 }
+
+/** Trace la consultation d'un dossier (journal des accès, une ligne par 10 minutes). */
+export async function logAccess(patientId: string, resource: string, resourceId?: string) {
+  const supabase = await createClient();
+  await supabase.rpc("log_access", { p_patient: patientId, p_resource: resource, p_resource_id: resourceId ?? null });
+}

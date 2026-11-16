@@ -4,6 +4,7 @@ import { Badge, Card, LinkButton, Notice, PageHeader, Table, Td } from "@/compon
 import { Submit } from "@/components/submit";
 import { can, getStaff } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
+import { logAccess } from "@/lib/refs";
 import { dateTimeFr, fcfa, fullName } from "@/lib/format";
 import { RX_STATUS } from "@/lib/labels";
 import { cancelPrescription, dispense } from "../actions";
@@ -32,6 +33,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const pharma = can(staff, ["admin", "pharmacie"]) && rx.status !== "annulee" && rx.status !== "dispensee";
   const total = items.reduce((s, i) => s + i.dispensed * i.drug.price, 0);
 
+  await logAccess(p.id, "ordonnance", id);
   return (
     <>
       <PageHeader title={`Ordonnance n° ${rx.number}`} subtitle={`${fullName(p)} · ${p.file_number} · ${dateTimeFr(rx.created_at)} · ${(rx.prescriber as { full_name: string } | null)?.full_name ?? ""}`}
