@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { DbActivite, DbComparaison, DbObjectifs } from "./deep7";
 import { DbLive } from "./deep9";
+import { DbRapport } from "./deep10";
 import Link from "next/link";
 import { MONTHS, SERIES, SERVICES } from "../data";
 import { ModuleHead } from "../shell";
@@ -107,8 +108,8 @@ export function Dashboard() {
   return (
     <>
       <ModuleHead id="tableau-de-bord" actions={<Link href="/demo/vue-nationale" className="rounded-lg bg-primary px-3.5 py-2 text-sm font-semibold text-white">Vue nationale →</Link>} />
-      <Tabs value={tab} onChange={setTab} tabs={[{ id: "main", label: "Vue d'ensemble" }, { id: "live", label: "En direct" }, { id: "act", label: "Activité par service" }, { id: "comp", label: "Comparaison" }, { id: "obj", label: "Objectifs" }]} />
-      <div className="mt-5">{tab === "live" ? <DbLive /> : tab === "act" ? <DbActivite /> : tab === "comp" ? <DbComparaison /> : tab === "obj" ? <DbObjectifs /> : <DashboardMain />}</div>
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: "main", label: "Vue d'ensemble" }, { id: "live", label: "En direct" }, { id: "act", label: "Activité par service" }, { id: "comp", label: "Comparaison" }, { id: "obj", label: "Objectifs" }, { id: "rapport", label: "Rapport mensuel" }]} />
+      <div className="mt-5">{tab === "rapport" ? <DbRapport /> : tab === "live" ? <DbLive /> : tab === "act" ? <DbActivite /> : tab === "comp" ? <DbComparaison /> : tab === "obj" ? <DbObjectifs /> : <DashboardMain />}</div>
     </>
   );
 }

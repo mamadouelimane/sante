@@ -85,6 +85,7 @@ export const MODULES: Mod[] = [
   { id: "vue-nationale", domain: "plateforme", name: "Vue nationale (ministère)", phase: 1, pitch: "Le ministère voit l'activité de tous les hôpitaux équipés, région par région.", points: ["Indicateurs par région", "Occupation des lits du pays", "Alertes épidémiques"] },
   { id: "interoperabilite", domain: "plateforme", name: "Interopérabilité et hors ligne", phase: 1, pitch: "Chaque saisie alimente le DPI, DHIS2, la CSU et les IPM ; le service continue sans Internet.", points: ["Journal des échanges FHIR", "Mode hors ligne testable en direct", "Synchronisation automatique"] },
   { id: "securite", domain: "plateforme", name: "Sécurité et confidentialité", phase: 1, pitch: "Qui voit quoi, et la trace de chaque accès au dossier.", points: ["Droits par rôle", "Journal des accès", "Accès d'urgence tracé"] },
+  { id: "deploiement", domain: "plateforme", name: "Déploiement national", phase: 1, pitch: "La feuille de route pour équiper les hôpitaux du pays en trois vagues, avec la formation et la gouvernance.", points: ["Calendrier sur 3 ans", "Vagues pilotes, régionales, généralisation", "Formation par métier en français et en wolof", "Données propriété de l'État, hébergées au Sénégal"] },
 ];
 
 export const CORE = MODULES.filter((m) => m.domain !== "plateforme");

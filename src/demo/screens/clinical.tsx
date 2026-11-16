@@ -1,5 +1,6 @@
 "use client";
 import { DossierSuivi, DossierVaccins } from "./deep9";
+import { AppSoignant } from "./deep10";
 import { ConsultStats, DocsMedicaux, MedRisque, Perfusions } from "./deep8";
 import { UrgStats, UrgTri } from "./deep6";
 import Link from "next/link";
@@ -284,8 +285,8 @@ export function Hospitalisation() {
   return (
     <>
       <ModuleHead id="hospitalisation" actions={<Select value={svc} onChange={(e) => setSvc(e.target.value as ServiceId)} className="w-auto">{SERVICES.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</Select>} />
-      <Tabs value={tab} onChange={setTab} tabs={[{ id: "soins", label: "Plan de soins et transmissions" }, { id: "mouvements", label: "Mouvements du jour" }, { id: "sortie", label: "Préparer une sortie" }]} />
-      <div className="mt-5">{tab === "soins" ? <HospSoins svc={svc} /> : tab === "mouvements" ? <HospMouvements svc={svc} /> : <HospSortie svc={svc} />}</div>
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: "soins", label: "Plan de soins et transmissions" }, { id: "mouvements", label: "Mouvements du jour" }, { id: "sortie", label: "Préparer une sortie" }, { id: "app", label: "Application mobile des soignants" }]} />
+      <div className="mt-5">{tab === "soins" ? <HospSoins svc={svc} /> : tab === "mouvements" ? <HospMouvements svc={svc} /> : tab === "app" ? <AppSoignant /> : <HospSortie svc={svc} />}</div>
     </>
   );
 }

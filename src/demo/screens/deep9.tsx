@@ -24,12 +24,18 @@ export const TOUR_STEPS: { href: string; title: string; say: string; do: string 
 export function TourCard() {
   const { tour, setTour } = useDemo();
   const router = useRouter();
+  const go = (n: number) => { setTour(n); router.push(TOUR_STEPS[n].href); };
+  useEffect(() => {
+    if (tour === null) return;
+    const k = (e: KeyboardEvent) => { const el = e.target as HTMLElement; if (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT") return; if (e.key === "ArrowRight" && tour < TOUR_STEPS.length - 1) go(tour + 1); if (e.key === "ArrowLeft" && tour > 0) go(tour - 1); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  });
   if (tour === null) return null;
   const s = TOUR_STEPS[tour];
-  const go = (n: number) => { setTour(n); router.push(TOUR_STEPS[n].href); };
   return (
     <div className="fixed bottom-4 left-4 z-[60] w-[min(420px,calc(100vw-2rem))] overflow-hidden rounded-2xl border border-primary/30 bg-surface shadow-2xl">
-      <div className="flex items-center justify-between bg-primary px-4 py-2 text-white"><b className="text-sm">★ Visite guidée · étape {tour + 1} / {TOUR_STEPS.length}</b><button onClick={() => setTour(null)} className="text-white/80 hover:text-white" aria-label="Fermer la visite">✕</button></div>
+      <div className="flex items-center justify-between bg-primary px-4 py-2 text-white"><b className="text-sm">★ Visite guidée · étape {tour + 1} / {TOUR_STEPS.length} <span className="font-normal opacity-70">(flèches ← →)</span></b><button onClick={() => setTour(null)} className="text-white/80 hover:text-white" aria-label="Fermer la visite">✕</button></div>
       <div className="h-1 bg-primary-soft"><div className="h-1 bg-accent transition-all" style={{ width: `${((tour + 1) / TOUR_STEPS.length) * 100}%` }} /></div>
       <div className="p-4">
         <div className="text-base font-bold">{s.title}</div>
