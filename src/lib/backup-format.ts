@@ -11,7 +11,8 @@ export const BACKUP_TABLES = ["clinics", "departments", "profiles", "services", 
   "wards", "beds", "theatres", "drugs", "imaging_exams", "counters", "patients", "appointments", "opd_visits", "opd_notes", "vitals", "nursing_notes",
   "diagnoses", "lab_orders", "lab_order_items", "lab_results", "imaging_orders", "admissions", "er_visits", "pregnancies", "anc_visits", "deliveries",
   "newborns", "surgeries", "prescriptions", "prescription_items", "med_admins", "stock_lots", "stock_moves", "invoices", "invoice_items", "payments",
-  "payment_requests", "cash_sessions", "claim_batches", "dhis2_mappings", "patient_merges", "duplicate_dismissals", "backup_runs", "access_log", "audit_log"] as const;
+  "payment_requests", "cash_sessions", "claim_batches", "dhis2_mappings", "patient_merges", "duplicate_dismissals", "backup_runs",
+  "maintenance_contracts", "equipment", "equipment_status_log", "maintenance_plans", "spare_parts", "work_orders", "work_order_parts", "access_log", "audit_log"] as const;
 
 export type Payload = { format: string; clinic: { id: string; name: string }; created_at: string; manifest: Record<string, number>; sha256: string; tables: Record<string, Record<string, unknown>[]> };
 
@@ -51,4 +52,5 @@ export const LINKS: [string, string, string][] = [
   ["diagnoses", "patient_id", "patients"], ["er_visits", "patient_id", "patients"], ["pregnancies", "patient_id", "patients"],
   ["invoice_items", "invoice_id", "invoices"], ["payments", "invoice_id", "invoices"], ["lab_order_items", "order_id", "lab_orders"],
   ["prescription_items", "prescription_id", "prescriptions"], ["beds", "ward_id", "wards"], ["stock_lots", "drug_id", "drugs"],
+  ["work_orders", "equipment_id", "equipment"], ["maintenance_plans", "equipment_id", "equipment"],
 ];

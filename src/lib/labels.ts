@@ -10,6 +10,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   pharmacie: "Pharmacie",
   direction: "Direction",
   imagerie: "Imagerie (manipulateur)",
+  technique: "Technique et maintenance",
 };
 
 export const APPT_STATUS: Record<string, { label: string; tone: "neutral" | "ok" | "warn" | "danger" | "info" | "primary" }> = {
@@ -115,3 +116,24 @@ export const IMAGING_STATUS: Record<string, { label: string; tone: "neutral" | "
 export const MODALITY: Record<string, string> = {
   radiographie: "Radiographie", echographie: "Échographie", scanner: "Scanner", irm: "IRM", mammographie: "Mammographie", autre: "Autre",
 };
+
+type WT = "neutral" | "ok" | "warn" | "danger" | "info" | "primary";
+export const WO_STATUS: Record<string, { label: string; tone: WT }> = {
+  ouvert: { label: "Ouvert", tone: "warn" }, pris_en_charge: { label: "En cours", tone: "info" }, attente_piece: { label: "Attente de pièce", tone: "primary" },
+  termine: { label: "Terminé", tone: "ok" }, cloture: { label: "Clôturé", tone: "neutral" }, annule: { label: "Annulé", tone: "neutral" },
+};
+export const WO_PRIORITY: Record<string, { label: string; tone: WT }> = {
+  urgente: { label: "Urgente", tone: "danger" }, haute: { label: "Haute", tone: "warn" }, normale: { label: "Normale", tone: "neutral" }, basse: { label: "Basse", tone: "neutral" },
+};
+export const WO_KIND: Record<string, string> = { corrective: "Panne", preventive: "Préventive", controle: "Contrôle / étalonnage" };
+export const EQ_STATUS: Record<string, { label: string; tone: WT }> = {
+  en_service: { label: "En service", tone: "ok" }, en_panne: { label: "En panne", tone: "danger" }, en_maintenance: { label: "En maintenance", tone: "warn" },
+  hors_service: { label: "Hors service", tone: "danger" }, reforme: { label: "Réformé", tone: "neutral" },
+};
+export const EQ_CATEGORY: Record<string, string> = {
+  biomedical: "Biomédical", laboratoire: "Laboratoire", imagerie: "Imagerie", froid: "Froid (frigos, chambre froide)", energie: "Énergie (groupe, onduleur, solaire)",
+  batiment: "Bâtiment", informatique: "Informatique", vehicule: "Véhicule / ambulance", autre: "Autre",
+};
+export const CRITICALITY: Record<number, string> = { 1: "Vital", 2: "Important", 3: "Courant" };
+export const PLAN_KIND: Record<string, string> = { preventive: "Maintenance préventive", controle_qualite: "Contrôle qualité", etalonnage: "Étalonnage", reglementaire: "Contrôle réglementaire" };
+export const CONTRACT_KIND: Record<string, string> = { garantie: "Garantie", preventive: "Maintenance préventive", tous_risques: "Tous risques", controle_qualite: "Contrôle qualité", autre: "Autre" };
