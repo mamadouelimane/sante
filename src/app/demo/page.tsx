@@ -31,6 +31,7 @@ export default function DemoHome() {
           <div className="mt-6 flex flex-wrap gap-3">
             <button onClick={() => { setTour(0); router.push(TOUR_STEPS[0].href); }} className="rounded-xl bg-white px-5 py-3 font-bold text-primary shadow">▶ Démarrer la visite guidée</button>
             <Link href="/demo/tableau-de-bord" className="rounded-xl border border-white/40 px-5 py-3 font-semibold text-white hover:bg-white/10">Tableau de bord de la direction</Link>
+            <a href="/portail-patient" target="_blank" rel="noreferrer" className="rounded-xl border border-white/40 px-5 py-3 font-semibold text-white hover:bg-white/10">Portail patient ↗</a>
             <button onClick={reset} className="rounded-xl px-4 py-3 text-sm text-white/80 hover:text-white">↺ Remettre la démonstration à zéro</button>
           </div>
         </div>

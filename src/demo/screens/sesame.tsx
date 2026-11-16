@@ -12,7 +12,7 @@ const PAYER = "État — Plan Sésame";
 const COST = [9.1, 8.7, 8.4, 8.9, 9.3, 9.6, 10.2, 10.8, 11.4, 11.1, 10.9, 11.2]; // M FCFA / mois
 const cardNo = (p: Patient) => `SES-${p.ipp.slice(4).replace("-", "")}-${(p.age * 7) % 97}`;
 
-function SesameCard({ p }: { p: Patient }) {
+export function SesameCard({ p }: { p: Patient }) {
   return (
     <div className="demo-doc mx-auto w-full max-w-md overflow-hidden rounded-2xl text-white shadow-xl" style={{ background: "linear-gradient(135deg,#0b6b55,#13866b 55%,#c9822b)" }}>
       <div className="flex items-center justify-between px-5 pt-4 text-[11px] uppercase tracking-widest text-white/80"><span>République du Sénégal</span><span>Agence de la CSU</span></div>

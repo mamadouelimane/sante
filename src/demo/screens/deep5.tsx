@@ -159,7 +159,7 @@ export function Portail() {
   const [m, setM] = useState("");
   return (
     <>
-      <ModuleHead id="portail" />
+      <ModuleHead id="portail" actions={<a href="/portail-patient" target="_blank" rel="noreferrer" className="rounded-lg bg-primary px-3.5 py-2 text-sm font-semibold text-white">Ouvrir le portail patient web ↗</a>} />
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-5">
         <Kpi label="Comptes patients actifs" value="41 200" delta="+3 100 ce mois" tone="ok" />
         <Kpi label="Rendez-vous pris en ligne" value="38 %" />

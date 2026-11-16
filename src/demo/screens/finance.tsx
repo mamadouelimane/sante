@@ -17,7 +17,7 @@ export const printDoc = () => { document.body.classList.add("print-doc"); window
 const METHODS = ["Espèces", "Wave", "Orange Money", "Carte bancaire"];
 const MCOL: Record<string, string> = { Espèces: "#0b6b55", Wave: "#1d9bf0", "Orange Money": "#f28c28", "Carte bancaire": "#7a5bc4", Caution: "#8a6d3b", Virement: "#5b6862" };
 
-function QR({ seed }: { seed: string }) {
+export function QR({ seed }: { seed: string }) {
   let h = 0; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0;
   const N = 21, cells: [number, number][] = [];
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { h = (h * 1103515245 + 12345) >>> 0; const finder = (x < 7 && y < 7) || (x > 13 && y < 7) || (x < 7 && y > 13); if (!finder && (h >> 16) % 2) cells.push([x, y]); }
@@ -61,7 +61,7 @@ export function InvoiceDoc({ inv }: { inv: Invoice }) {
   if (!p) return null;
   return <DocSheet title={inv.status === "Annulée" ? "Facture annulée" : "Facture"} number={String(inv.number)} date={dateOf(inv.ago)} p={p} lines={inv.lines} total={inv.total} covered={inv.covered} due={inv.due} paid={inv.paid} payer={inv.payer} discount={inv.discount} discountReason={inv.discountReason} />;
 }
-function ReceiptDoc({ pay }: { pay: Payment }) {
+export function ReceiptDoc({ pay }: { pay: Payment }) {
   const { invoices, patient } = useDemo();
   const inv = invoices.find((i) => i.id === pay.invoiceId);
   const p = inv ? patient(inv.patientId) : undefined;
