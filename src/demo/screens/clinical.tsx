@@ -1,4 +1,5 @@
 "use client";
+import { DossierSuivi, DossierVaccins } from "./deep9";
 import { ConsultStats, DocsMedicaux, MedRisque, Perfusions } from "./deep8";
 import { UrgStats, UrgTri } from "./deep6";
 import Link from "next/link";
@@ -36,7 +37,7 @@ export function Dossier() {
       <ModuleHead id="dossier" actions={<Link href={`/demo/consultations?p=${pid}`} className="rounded-lg bg-primary px-3.5 py-2 text-sm font-semibold text-white">+ Nouvelle consultation</Link>} />
       <div className="mb-4 max-w-xl"><PatientPicker onPick={(x) => setPid(x.id)} placeholder="Ouvrir un autre dossier…" /></div>
       <PatientBanner p={p} link={false} />
-      <div className="mt-5"><Tabs value={tab} onChange={setTab} tabs={[{ id: "synthese", label: "Synthèse" }, { id: "chrono", label: "Chronologie", count: pv.length }, { id: "resultats", label: "Résultats", count: pl.length }, { id: "ordonnances", label: "Ordonnances", count: pr.length }, { id: "imagerie", label: "Imagerie", count: 2 }, { id: "documents", label: "Documents", count: 4 }, { id: "factures", label: "Factures", count: pi.length }, { id: "acces", label: "Accès au dossier" }]} /></div>
+      <div className="mt-5"><Tabs value={tab} onChange={setTab} tabs={[{ id: "synthese", label: "Synthèse" }, { id: "chrono", label: "Chronologie", count: pv.length }, { id: "resultats", label: "Résultats", count: pl.length }, { id: "ordonnances", label: "Ordonnances", count: pr.length }, { id: "imagerie", label: "Imagerie", count: 2 }, { id: "documents", label: "Documents", count: 4 }, { id: "factures", label: "Factures", count: pi.length }, { id: "vaccins", label: "Vaccinations" }, { id: "suivi", label: "Courbes de suivi" }, { id: "acces", label: "Accès au dossier" }]} /></div>
       <div className="mt-5">
         {tab === "synthese" && (
           <div className="grid gap-5 xl:grid-cols-3">
@@ -69,6 +70,8 @@ export function Dossier() {
         {tab === "imagerie" && <div className="grid gap-4 md:grid-cols-2">{[["Radiographie thoracique", "Pas d'opacité. Silhouette cardiaque normale.", 12], ["Échographie abdominale", "Splénomégalie modérée. Pas d'épanchement.", 41]].map(([t, c, d]) => <Panel key={t as string} title={t as string} sub={`il y a ${d} j · Dr Mbaye Sarr, radiologue`}><div className="mb-3 grid h-40 place-items-center rounded-xl bg-[#111] text-xs text-white/60">Image DICOM — visionneuse intégrée</div><p className="text-sm">{c as string}</p></Panel>)}</div>}
         {tab === "documents" && <Panel pad={false}><ul className="divide-y divide-line">{["Compte rendu de consultation", "Certificat médical", "Consentement aux soins (signé sur tablette)", "Carte de mutuelle (scan)"].map((d, i) => <li key={d} className="flex items-center justify-between px-5 py-3 text-sm"><span>📄 {d}</span><span className="text-xs text-muted">il y a {(i + 1) * 9} j</span></li>)}</ul></Panel>}
         {tab === "factures" && <Panel pad={false}><Table rows={pi} cols={[{ key: "number", label: "N°" }, { key: "total", label: "Total", render: (i) => fcfa(i.total), align: "right" }, { key: "covered", label: "Part assurée", render: (i) => fcfa(i.covered), align: "right" }, { key: "due", label: "Part patient", render: (i) => fcfa(i.due), align: "right" }, { key: "status", label: "Statut", render: (i) => <Status s={i.status} /> }]} empty="Aucune facture." /></Panel>}
+        {tab === "vaccins" && <DossierVaccins p={p} />}
+        {tab === "suivi" && <DossierSuivi p={p} />}
         {tab === "acces" && <Panel title="Qui a consulté ce dossier" sub="Journal infalsifiable — exigence de la CDP" pad={false}><Table dense rows={[{ id: "1", who: "Dr Cheikh Fall", role: "Médecin", what: "Lecture et modification", when: "il y a 12 min", why: "Consultation" }, { id: "2", who: "Khady Diouf", role: "Infirmière", what: "Saisie des constantes", when: "il y a 25 min", why: "Soins" }, { id: "3", who: "Moussa Ndiaye", role: "Accueil", what: "Identité seulement", when: "il y a 40 min", why: "Admission" }, { id: "4", who: "Dr Awa Seck", role: "Biologiste", what: "Résultats de laboratoire", when: "il y a 12 j", why: "Validation" }, { id: "5", who: "Dr Ibrahima Kane", role: "Médecin (urgences)", what: "Accès d'urgence — bris de glace", when: "il y a 41 j", why: "Patient inconscient, justifié" }]} cols={[{ key: "who", label: "Personne" }, { key: "role", label: "Rôle" }, { key: "what", label: "Accès" }, { key: "why", label: "Motif", render: (r) => r.why.includes("justifié") ? <Badge tone="warn">{r.why}</Badge> : r.why }, { key: "when", label: "Quand" }]} /></Panel>}
       </div>
     </>

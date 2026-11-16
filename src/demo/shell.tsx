@@ -1,4 +1,5 @@
 "use client";
+import { TourCard } from "./screens/deep9";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -111,6 +112,7 @@ export function Shell({ children }: { children: ReactNode }) {
           </div>
         </div>
       )}
+      <TourCard />
       <Toasts />
     </div>
   );

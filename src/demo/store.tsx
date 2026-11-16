@@ -44,6 +44,7 @@ type State = {
   patients: Patient[]; visits: Visit[]; er: ErCase[]; beds: Bed[]; appointments: Appointment[];
   labs: LabOrder[]; rx: Prescription[]; invoices: Invoice[]; claims: Claim[]; surgeries: Surgery[];
   labour: Labour[]; stock: Drug[]; messages: Msg[]; toasts: Toast[];
+  tour: number | null;
   payments: Payment[]; credits: Credit[]; deposits: Deposit[]; quotes: Quote[]; cash: CashSession; closings: Closing[]; plans: Plan[]; remits: Remit[]; batches: Batch[];
 };
 
@@ -188,7 +189,7 @@ function seed(): State {
   });
 
   const deposits: Deposit[] = beds.filter((b) => b.status === "Occupé" && b.patientId).slice(0, 60).filter((_, k) => k % 3 === 0).map((b, k) => ({ id: `CA${k}`, patientId: b.patientId!, amount: [25000, 50000, 100000][k % 3], method: pick(["Espèces", "Wave", "Orange Money"], rf), ago: (b.days ?? 1) * 1440, status: "Disponible" }));
-  return { role: "direction", online: true, seq: 1000, patients, visits, er, beds, appointments, labs, rx, invoices, claims, surgeries, labour, stock: DRUGS.map((d) => ({ ...d })), messages, toasts: [],
+  return { tour: null, role: "direction", online: true, seq: 1000, patients, visits, er, beds, appointments, labs, rx, invoices, claims, surgeries, labour, stock: DRUGS.map((d) => ({ ...d })), messages, toasts: [],
     payments, credits, deposits, quotes, cash: { open: true, cashier: "Fatou BA", float: 50000, openedAgo: 6 * 60 + 12 }, closings, plans, remits, batches };
 }
 
@@ -196,6 +197,7 @@ function seed(): State {
 type Ctx = State & {
   patient: (id: string) => Patient | undefined;
   setRole: (r: Role) => void;
+  setTour: (n: number | null) => void;
   toast: (text: string, tone?: Toast["tone"]) => void;
   dismiss: (id: number) => void;
   setOnline: (v: boolean) => void;
@@ -269,6 +271,7 @@ export function DemoProvider({ children }: { children: ReactNode }) {
   const api = useMemo<Omit<Ctx, keyof State>>(() => ({
     patient: () => undefined,
     setRole: (role) => up(() => ({ role })),
+    setTour: (tour) => up(() => ({ tour })),
     toast,
     dismiss: (id) => up((d) => ({ toasts: d.toasts.filter((t) => t.id !== id) })),
     setOnline: (online) => { up(() => ({ online })); toast(online ? "Connexion rétablie : synchronisation en cours" : "Mode hors ligne : le service continue, les envois sont mis en file d'attente", online ? "ok" : "warn"); if (online) setTimeout(() => up((d) => ({ messages: d.messages.map((m) => (m.status === "En attente" ? { ...m, status: "Envoyé" } : m)) })), 1200); },

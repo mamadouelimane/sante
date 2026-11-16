@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { TOUR_STEPS } from "@/demo/screens/deep9";
 import { CORE, DOMAINS, MODULES } from "@/demo/modules";
 import { useDemo } from "@/demo/store";
 import { Badge, cx } from "@/demo/ui";
@@ -17,7 +19,8 @@ const TOUR = [
 ];
 
 export default function DemoHome() {
-  const { reset } = useDemo();
+  const { reset, setTour } = useDemo();
+  const router = useRouter();
   return (
     <div className="flex flex-col gap-8">
       <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-[#0a3f33] via-[#0b6b55] to-[#13866b] p-8 text-white shadow-lg md:p-10">
@@ -26,7 +29,7 @@ export default function DemoHome() {
           <h1 className="mt-4 text-3xl font-black leading-tight md:text-4xl">Gravity Santé, le système d&apos;information hospitalier de référence pour le Sénégal</h1>
           <p className="mt-4 text-lg text-white/85">{CORE.length} modules hospitaliers et {MODULES.length - CORE.length} modules nationaux couvrent tout le système de santé, du guichet d&apos;accueil au tableau de bord du Ministère. Une seule saisie, un seul dossier par patient, relié au DPI national, à DHIS2 et à la CSU.</p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <Link href={TOUR[0].href} className="rounded-xl bg-white px-5 py-3 font-bold text-primary shadow">▶ Démarrer la visite guidée</Link>
+            <button onClick={() => { setTour(0); router.push(TOUR_STEPS[0].href); }} className="rounded-xl bg-white px-5 py-3 font-bold text-primary shadow">▶ Démarrer la visite guidée</button>
             <Link href="/demo/tableau-de-bord" className="rounded-xl border border-white/40 px-5 py-3 font-semibold text-white hover:bg-white/10">Tableau de bord de la direction</Link>
             <button onClick={reset} className="rounded-xl px-4 py-3 text-sm text-white/80 hover:text-white">↺ Remettre la démonstration à zéro</button>
           </div>
