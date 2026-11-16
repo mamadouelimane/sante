@@ -71,6 +71,13 @@ export async function saveConsultation(visitId: string, f: FormData) {
   }
 
   if (f.get("finish") === "1") {
+    const [{ count }, { data: clinic }] = await Promise.all([
+      supabase.from("diagnoses").select("id", { count: "exact", head: true }).eq("visit_id", visitId).eq("rank", "principal").neq("status", "errone"),
+      supabase.from("clinics").select("require_icd").eq("id", staff.clinic_id).maybeSingle(),
+    ]);
+    if (clinic?.require_icd !== false && !count) {
+      redirect(`/opd/${visitId}?erreur=${encodeURIComponent("Consultation enregistrée. Pour la terminer, ajoutez le diagnostic principal codé (CIM-10).")}`);
+    }
     const { data: v } = await supabase.from("opd_visits")
       .update({ status: "terminee", ended_at: new Date().toISOString() }).eq("id", visitId)
       .select("appointment_id").single();

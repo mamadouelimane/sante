@@ -4,6 +4,7 @@ import { requireRole } from "@/lib/session";
 import { FRONT } from "@/lib/types";
 import { createPatient } from "../actions";
 import { PatientFields } from "../patient-form";
+import { DuplicateCheck } from "../duplicate-check";
 import { getPayers } from "@/lib/refs";
 
 export const metadata = { title: "Nouveau patient" };
@@ -19,6 +20,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       <Card>
         <form action={createPatient} className="flex flex-col gap-6">
           <PatientFields payers={payers} />
+          <DuplicateCheck />
           <div className="rounded-lg border border-line bg-bg/60 p-4">
             <label className="flex items-center gap-2 text-sm font-medium">
               <input type="checkbox" name="next" value="file" className="h-4 w-4 accent-[var(--color-primary)]" />

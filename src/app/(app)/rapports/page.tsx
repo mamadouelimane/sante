@@ -26,7 +26,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
   return (
     <>
-      <PageHeader title="Rapports" subtitle={`Du ${dateFr(p.du)} au ${dateFr(p.au)}`} actions={<LinkButton variant="secondary" href={`/rapports/dhis2?mois=${p.au.slice(0, 7)}`}>Rapport mensuel DHIS2</LinkButton>} />
+      <PageHeader title="Rapports" subtitle={`Du ${dateFr(p.du)} au ${dateFr(p.au)}`} actions={<>
+        <LinkButton variant="secondary" href={`/rapports/morbidite?du=${p.du}&au=${p.au}`}>Morbidité CIM-10</LinkButton>
+        <LinkButton variant="secondary" href="/rapports/surveillance">Déclaration obligatoire</LinkButton>
+        <LinkButton variant="secondary" href={`/rapports/dhis2?mois=${p.au.slice(0, 7)}`}>Rapport mensuel DHIS2</LinkButton>
+      </>} />
       <form className="mb-6 flex flex-wrap items-end gap-2">
         <Input type="date" name="du" defaultValue={p.du} className="w-auto" aria-label="Du" />
         <Input type="date" name="au" defaultValue={p.au} className="w-auto" aria-label="Au" />

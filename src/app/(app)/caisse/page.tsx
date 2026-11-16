@@ -28,7 +28,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
   return (
     <>
-      <PageHeader title="Caisse" subtitle={open ? `Caisse ouverte depuis ${timeFr(open.opened_at)}${open.auto_opened ? " (ouverte automatiquement au premier encaissement)" : ""}` : "Ouvrez votre caisse en début de poste, clôturez-la en fin de poste"} />
+      <PageHeader title="Caisse" subtitle={open ? `Caisse ouverte depuis ${timeFr(open.opened_at)}${open.auto_opened ? " (ouverte automatiquement au premier encaissement)" : ""}` : "Ouvrez votre caisse en début de poste, clôturez-la en fin de poste"} actions={<Link className="text-sm font-semibold text-primary" href="/caisse/mobile">Paiements Wave et Orange Money →</Link>} />
       {sp.ok && <Notice tone="ok">Enregistré.</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
 

@@ -53,6 +53,11 @@ export async function createPatient(f: FormData) {
     const { data: dup } = await supabase.from("patients").select("id, file_number").eq("nin", fields.nin).maybeSingle();
     if (dup) redirect(`/patients/${dup.id}?erreur=${encodeURIComponent(`Ce NIN existe déjà (dossier ${dup.file_number}) : dossier existant ouvert, aucun doublon créé.`)}`);
   }
+  if (f.get("confirm_new") !== "1") {
+    const { data: cands } = await supabase.rpc("find_duplicates", { p_first: fields.first_name, p_last: fields.last_name, p_birth: fields.birth_date, p_phone: fields.phone, p_nin: fields.nin, p_exclude: null });
+    const top = ((cands ?? []) as { id: string; file_number: string; score: number }[]).find((c) => c.score >= 80);
+    if (top) redirect(`/patients/nouveau?erreur=${encodeURIComponent(`Doublon probable avec le dossier ${top.file_number} : vérifiez puis cochez la confirmation pour créer un nouveau dossier.`)}`);
+  }
   const { data, error } = await supabase
     .from("patients")
     .insert({ ...fields, clinic_id: staff.clinic_id, created_by: staff.id, file_number: "" })

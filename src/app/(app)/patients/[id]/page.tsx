@@ -12,8 +12,9 @@ import { BILLING, CLINICAL, FRONT, LAB_ROLES, WARD_ROLES } from "@/lib/types";
 import { updatePatient } from "../actions";
 import { PatientFields } from "../patient-form";
 import { addToQueue } from "../../opd/actions";
+import { ProblemList } from "@/components/diagnoses-panel";
 
-const OK: Record<string, string> = { cree: "Patient enregistré.", modifie: "Dossier mis à jour.", rdv: "Rendez-vous créé.", urgence: "Accès d'urgence ouvert pour 4 heures : il est enregistré et sera revu par l'administration." };
+const OK: Record<string, string> = { cree: "Patient enregistré.", modifie: "Dossier mis à jour.", rdv: "Rendez-vous créé.", urgence: "Accès d'urgence ouvert pour 4 heures : il est enregistré et sera revu par l'administration.", diagnostic_maj: "Liste des problèmes mise à jour.", fusionne: "Dossiers fusionnés : toutes les données sont maintenant sur ce dossier." };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const { id } = await params;
@@ -84,6 +85,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="flex flex-col gap-6 lg:col-span-2">
+          {can(staff, ["admin", "medecin", "infirmier", "direction"]) && <ProblemList patientId={id} back={`/patients/${id}`} editable={can(staff, CLINICAL)} />}
           {(admList.length > 0 || (ers.data ?? []).length > 0) && (
             <Card title="Hospitalisations et urgences">
               <Table head={["Date", "Type", "Détail", "Statut"]}>
@@ -115,7 +117,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                   <tr key={r.id}>
                     <Td><Link className="text-primary" href={`/prescriptions/${r.id}`}>{r.number}</Link></Td>
                     <Td>{dateFr(r.created_at)}</Td>
-                    <Td className="text-muted">{r.items.map((i) => i.drug.dci).join(", ")}</Td>
+                    <Td className="text-muted">{r.items.map((i) => i.drug.dci).sort((x, y) => x.localeCompare(y, "fr")).join(", ")}</Td>
                     <Td><Badge tone={RX_STATUS[r.status]?.tone}>{RX_STATUS[r.status]?.label}</Badge></Td>
                   </tr>
                 ))}
@@ -188,7 +190,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               <div><dt className="text-muted">Assurance</dt><dd>{p.insurance ?? "—"}</dd></div>
             </dl>
           )}
-          <p className="mt-4 text-xs text-muted">Créé le {dateFr(p.created_at)}{p.confidential ? " · dossier protégé" : ""}</p>
+          <p className="mt-4 text-xs text-muted">Créé le {dateFr(p.created_at)}{p.legacy_number ? ` · ancien n° ${p.legacy_number}` : ""}{p.confidential ? " · dossier protégé" : ""}</p>
         </Card>
         {accessLog.length > 0 && (
           <Card title="Qui a consulté ce dossier">

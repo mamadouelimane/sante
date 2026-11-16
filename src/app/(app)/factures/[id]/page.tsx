@@ -8,8 +8,10 @@ import { dateTimeFr, fcfa, fullName } from "@/lib/format";
 import { INVOICE_STATUS, PAYER_STATUS, PAY_METHOD } from "@/lib/labels";
 import { BILLING } from "@/lib/types";
 import { addPayment, cancelInvoice, resubmit, toggleCoverage } from "../actions";
+import { MobilePaymentCard } from "./mobile-card";
+import { AutoRefresh } from "@/components/auto-refresh";
 
-const OK: Record<string, string> = { creee: "Facture créée.", paiement: "Paiement enregistré.", annulee: "Facture annulée.", couverture: "Prise en charge mise à jour.", renvoyee: "Facture remise dans les envois à l'organisme." };
+const OK: Record<string, string> = { creee: "Facture créée.", paiement: "Paiement enregistré.", annulee: "Facture annulée.", couverture: "Prise en charge mise à jour.", renvoyee: "Facture remise dans les envois à l'organisme.", lien: "Lien de paiement créé : le patient peut payer.", attente: "Pas encore de confirmation de l'opérateur.", lien_annule: "Demande de paiement annulée." };
 const ERR: Record<string, string> = { montant: "Indiquez un montant valide.", motif: "Indiquez le motif de l'annulation." };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
@@ -18,10 +20,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const sp = await searchParams;
   const supabase = await createClient();
   const { data: inv } = await supabase.from("invoices")
-    .select("*, payer:payers(name), patient:patients(id, first_name, last_name, file_number), items:invoice_items(id, label, quantity, unit_price, kind), payments(id, amount, method, reference, paid_at, receiver:profiles(full_name))")
+    .select("*, payer:payers(name), patient:patients(id, first_name, last_name, file_number, phone), items:invoice_items(id, label, quantity, unit_price, kind), payments(id, amount, method, reference, paid_at, receiver:profiles(full_name))")
     .eq("id", id).maybeSingle();
   if (!inv) notFound();
-  const patient = inv.patient as { id: string; first_name: string; last_name: string; file_number: string };
+  const patient = inv.patient as { id: string; first_name: string; last_name: string; file_number: string; phone: string | null };
+  const { count: pendingMobile } = await supabase.from("payment_requests").select("id", { count: "exact", head: true }).eq("invoice_id", id).eq("status", "en_attente").gt("expires_at", new Date().toISOString());
   const items = inv.items as { id: string; label: string; quantity: number; unit_price: number }[];
   const payments = inv.payments as { id: string; amount: number; method: string; reference: string | null; paid_at: string; receiver: { full_name: string } | null }[];
   const remaining = inv.patient_amount - inv.paid;
@@ -78,6 +81,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               </form>
             </Card>
           )}
+          {(open || payments.length > 0) && <MobilePaymentCard invoiceId={id} remaining={remaining} open={open} phone={patient.phone} patientFirstName={patient.first_name} clinicName={staff.clinic.name} />}
+          {(pendingMobile ?? 0) > 0 && <AutoRefresh seconds={5} />}
           {(inv.payer_id || inv.no_coverage) && inv.status !== "annulee" && (
             <Card title="Tiers payant">
               <div className="flex flex-col gap-3 text-sm">

@@ -6,6 +6,7 @@ const TABS = [
   ["/parametres", "Clinique"], ["/parametres/personnel", "Personnel"], ["/parametres/departements", "Départements"],
   ["/parametres/services", "Services"], ["/parametres/forfaits", "Forfaits"], ["/parametres/examens", "Examens labo"],
   ["/parametres/payeurs", "Organismes payeurs"], ["/parametres/unites", "Unités et lits"], ["/parametres/interoperabilite", "Interopérabilité"],
+  ["/parametres/paiements", "Paiement mobile"], ["/parametres/import", "Reprise de données"],
 ];
 export function SettingsNav() {
   const path = usePathname();

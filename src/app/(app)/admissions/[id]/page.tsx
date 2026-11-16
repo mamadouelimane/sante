@@ -10,10 +10,12 @@ import { ADM_SOURCE, ADM_STATUS } from "@/lib/labels";
 import { rightsState } from "@/lib/refs";
 import { BILLING, WARD_ROLES } from "@/lib/types";
 import { dischargePatient, transferBed, updateStay } from "../actions";
+import { CLINICAL } from "@/lib/types";
+import { DiagnosesPanel, IcdDatalist } from "@/components/diagnoses-panel";
 import { billStay } from "../../factures/actions";
 
 export const metadata = { title: "Séjour" };
-const OK: Record<string, string> = { admis: "Patient admis : le lit est maintenant occupé.", transfere: "Transfert effectué : l'ancien lit passe en nettoyage.", sorti: "Sortie enregistrée : le lit passe en nettoyage.", modifie: "Séjour mis à jour." };
+const OK: Record<string, string> = { admis: "Patient admis : le lit est maintenant occupé.", transfere: "Transfert effectué : l'ancien lit passe en nettoyage.", sorti: "Sortie enregistrée : le lit passe en nettoyage.", modifie: "Séjour mis à jour.", diagnostic: "Diagnostic ajouté.", diagnostic_maj: "Diagnostic mis à jour.", mdo: "Diagnostic ajouté. Maladie à déclaration obligatoire : la direction est alertée." };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const { id } = await params;
@@ -100,6 +102,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             </Card>
           )}
 
+          {can(staff, ["admin", "medecin", "infirmier", "direction"]) && (
+            <>
+              <IcdDatalist />
+              <DiagnosesPanel patientId={p.id} admissionId={id} back={`/admissions/${id}`} editable={open && can(staff, CLINICAL)} title="Diagnostics du séjour (CIM-10)" />
+            </>
+          )}
           {open && writable && (
             <Card title="Sortie du patient">
               <form action={dischargePatient.bind(null, id)} className="grid gap-4 sm:grid-cols-2">
@@ -110,7 +118,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                     <option value="decede">Décès</option>
                   </Select>
                 </Field>
-                <Field label="Diagnostic de sortie"><Input name="diagnosis" defaultValue={a.diagnosis ?? ""} /></Field>
+                <Field label="Diagnostic de sortie en clair" hint="Le diagnostic principal codé CIM-10 est obligatoire (cadre ci-dessus)."><Input name="diagnosis" defaultValue={a.diagnosis ?? ""} /></Field>
                 <Field label="Compte rendu de sortie *" className="sm:col-span-2">
                   <Textarea name="discharge_summary" required placeholder="Évolution, traitement de sortie, rendez-vous de contrôle…" />
                 </Field>

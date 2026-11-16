@@ -9,12 +9,13 @@ import { age, dateFr, fcfa, fullName } from "@/lib/format";
 import { LAB_STATUS, OPD_STATUS } from "@/lib/labels";
 import { CLINICAL } from "@/lib/types";
 import { saveConsultation } from "../actions";
+import { DiagnosesPanel, IcdDatalist } from "@/components/diagnoses-panel";
 
 const VITALS: [string, string, string][] = [
   ["ta", "Tension (mmHg)", "120/80"], ["temperature", "Température (°C)", "37,2"], ["pouls", "Pouls (bpm)", "72"],
   ["spo2", "SpO₂ (%)", "98"], ["poids", "Poids (kg)", "70"], ["taille", "Taille (cm)", "170"], ["glycemie", "Glycémie (g/L)", "1,0"],
 ];
-const OK: Record<string, string> = { enregistre: "Consultation enregistrée.", examens: "Consultation enregistrée et examens demandés au laboratoire." };
+const OK: Record<string, string> = { enregistre: "Consultation enregistrée.", examens: "Consultation enregistrée et examens demandés au laboratoire.", diagnostic: "Diagnostic ajouté.", diagnostic_maj: "Diagnostic mis à jour.", mdo: "Diagnostic ajouté. Maladie à déclaration obligatoire : la direction est alertée pour la notification au district." };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const staff = await requireRole(CLINICAL);
@@ -55,6 +56,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       {v.reason && <Notice tone="info">Motif : {v.reason}</Notice>}
 
+      <IcdDatalist />
+      <div className="mb-6 grid gap-6 lg:grid-cols-3">
+        <div className="lg:col-span-2"><DiagnosesPanel patientId={patient.id} visitId={id} back={`/opd/${id}`} /></div>
+      </div>
       <form action={save} className="grid gap-6 lg:grid-cols-3">
         <div className="flex flex-col gap-6 lg:col-span-2">
           <Card title="Constantes">
@@ -67,7 +72,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <Card title="Examen clinique">
             <div className="flex flex-col gap-4">
               <Field label="Observations"><Textarea name="notes" defaultValue={note?.notes ?? ""} rows={5} /></Field>
-              <Field label="Diagnostic"><Input name="diagnosis" defaultValue={note?.diagnosis ?? ""} /></Field>
+              <Field label="Diagnostic en clair (complément)" hint="Le diagnostic codé CIM-10 se saisit dans le cadre ci-dessus."><Input name="diagnosis" defaultValue={note?.diagnosis ?? ""} /></Field>
               <Field label="Ordonnance" hint="Un médicament par ligne : nom, dosage, posologie, durée"><Textarea name="prescription" defaultValue={note?.prescription ?? ""} rows={5} /></Field>
             </div>
           </Card>
