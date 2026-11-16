@@ -1,4 +1,5 @@
 "use client";
+import { UrgStats, UrgTri } from "./deep6";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
@@ -223,7 +224,7 @@ export function Prescription() {
 }
 
 /* ================================================================ Urgences */
-export function Urgences() {
+function UrgencesMain() {
   const { er, patient, erMove, erAdd, toast } = useDemo();
   const [nouveau, setNouveau] = useState(false);
   const [np, setNp] = useState<string | null>(null);
@@ -234,7 +235,7 @@ export function Urgences() {
   const targetMin: Record<number, number> = { 1: 0, 2: 10, 3: 30, 4: 60, 5: 120 };
   return (
     <>
-      <ModuleHead id="urgences" actions={<Btn onClick={() => setNouveau(true)}>+ Nouvelle arrivée</Btn>} />
+      <div className="mb-4 flex justify-end"><Btn onClick={() => setNouveau(true)}>+ Nouvelle arrivée</Btn></div>
       <div className="mb-5 flex flex-wrap gap-2">{[1, 2, 3, 4, 5].map((t) => <span key={t} className="flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-xs"><span className="h-3 w-3 rounded-full" style={{ background: triageInfo[t].color }} />{triageInfo[t].label} · délai {triageInfo[t].max}</span>)}</div>
       <div className="grid gap-4 lg:grid-cols-4">
         {cols.map((c) => {
@@ -354,6 +355,17 @@ export function Administration() {
           <li className="rounded-xl border border-line p-3">3. Administration tracée avec l&apos;heure et le nom de l&apos;infirmier</li>
         </ol>}
       </Modal>
+    </>
+  );
+}
+
+export function Urgences() {
+  const [tab, setTab] = useState("main");
+  return (
+    <>
+      <ModuleHead id="urgences" />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: "main", label: "Tableau des urgences" }, { id: "tri", label: "Fiche de tri" }, { id: "stats", label: "Statistiques" }]} />
+      <div className="mt-5">{tab === "tri" ? <UrgTri /> : tab === "stats" ? <UrgStats /> : <UrgencesMain />}</div>
     </>
   );
 }

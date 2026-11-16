@@ -1,4 +1,5 @@
 "use client";
+import { BlocConso, BlocProgramme, BlocSSPI, LabAuto, LabQC, MatCPN, MatNN } from "./deep6";
 import Link from "next/link";
 import { useState } from "react";
 import { DRUGS, LAB_TESTS, fullName } from "../data";
@@ -10,7 +11,7 @@ import { ResultTable } from "./clinical";
 
 /* ================================================================ Bloc opératoire */
 const CHECK = ["Avant l'anesthésie : identité, site opératoire, consentement, allergies", "Avant l'incision : équipe présentée, antibioprophylaxie, imagerie affichée", "Avant la sortie de salle : compte des compresses et instruments, prélèvements étiquetés"];
-export function Bloc() {
+function BlocMain() {
   const { surgeries, patient, surgeryCheck, surgeryStatus, toast } = useDemo();
   const [sel, setSel] = useState<string | null>(null);
   const rooms = Array.from(new Set(surgeries.map((s) => s.room))).sort();
@@ -19,7 +20,7 @@ export function Bloc() {
   const H0 = 8, H1 = 18;
   return (
     <>
-      <ModuleHead id="bloc" />
+      
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Kpi label="Interventions du jour" value={surgeries.length} />
         <Kpi label="Taux d'occupation des salles" value="82 %" tone="ok" />
@@ -87,7 +88,7 @@ function Partogramme({ t }: { t: Labour }) {
     </div>
   );
 }
-export function Maternite() {
+function MaterniteMain() {
   const { labour, patient, partoAdd, partoDeliver, toast } = useDemo();
   const [sel, setSel] = useState(labour[1]?.id ?? labour[0]?.id);
   const [d, setD] = useState("7");
@@ -96,7 +97,7 @@ export function Maternite() {
   const p = patient(t.patientId);
   return (
     <>
-      <ModuleHead id="maternite" />
+      
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Kpi label="Femmes en travail" value={labour.filter((x) => x.status === "Travail").length} />
         <Kpi label="Accouchements ce mois" value="312" />
@@ -127,7 +128,7 @@ export function Maternite() {
 }
 
 /* ================================================================ Laboratoire */
-export function Laboratoire() {
+function LaboratoireMain() {
   const { labs, patient, labAdvance, labValidate, toast } = useDemo();
   const [tab, setTab] = useState("travail");
   const [sel, setSel] = useState<LabOrder | null>(null);
@@ -138,7 +139,7 @@ export function Laboratoire() {
   const fill = () => { if (!s) return; const v: Record<string, Record<string, string>> = {}; for (const c of s.tests) { const t = LAB_TESTS.find((x) => x.code === c)!; v[c] = {}; for (const pp of t.params) v[c][pp.name] = String(pp.min !== undefined && pp.max !== undefined ? +((pp.min + pp.max) / 2).toFixed(1) : pp.max ?? 0); } if (s.tests.includes("K")) v.K.Potassium = "6.8"; setVals(v); };
   return (
     <>
-      <ModuleHead id="laboratoire" />
+      
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Kpi label="Demandes en cours" value={labs.filter((l) => l.status !== "Validé").length} />
         <Kpi label="Urgences" value={labs.filter((l) => l.urgent && l.status !== "Validé").length} tone="danger" />
@@ -289,3 +290,36 @@ export function Telemedecine() {
   );
 }
 export const _m = Modal;
+
+export function Bloc() {
+  const [tab, setTab] = useState("main");
+  return (
+    <>
+      <ModuleHead id="bloc" />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: "main", label: "Planning et check-list" }, { id: "prog", label: "Programmation" }, { id: "sspi", label: "Salle de réveil" }, { id: "conso", label: "Consommables et implants" }]} />
+      <div className="mt-5">{tab === "prog" ? <BlocProgramme /> : tab === "sspi" ? <BlocSSPI /> : tab === "conso" ? <BlocConso /> : <BlocMain />}</div>
+    </>
+  );
+}
+
+export function Maternite() {
+  const [tab, setTab] = useState("main");
+  return (
+    <>
+      <ModuleHead id="maternite" />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: "main", label: "Salle de naissance" }, { id: "cpn", label: "Suivi prénatal" }, { id: "nn", label: "Nouveau-nés" }]} />
+      <div className="mt-5">{tab === "cpn" ? <MatCPN /> : tab === "nn" ? <MatNN /> : <MaterniteMain />}</div>
+    </>
+  );
+}
+
+export function Laboratoire() {
+  const [tab, setTab] = useState("main");
+  return (
+    <>
+      <ModuleHead id="laboratoire" />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: "main", label: "Demandes et résultats" }, { id: "qc", label: "Contrôle qualité" }, { id: "auto", label: "Automates" }]} />
+      <div className="mt-5">{tab === "qc" ? <LabQC /> : tab === "auto" ? <LabAuto /> : <LaboratoireMain />}</div>
+    </>
+  );
+}

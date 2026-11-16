@@ -1,4 +1,5 @@
 "use client";
+import { IdDoublons, IdQualite, RdvSemaine, RdvStats } from "./deep6";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { QUARTIERS, REGIONS, SERVICES, fullName, type Coverage, type Patient, type ServiceId } from "../data";
@@ -9,7 +10,7 @@ import { PatientBanner, PatientPicker } from "./common";
 import { AttenteStats, Borne } from "./deep4";
 
 /* ================================================================ Identité */
-export function Identite() {
+function IdentiteMain() {
   const { patients, addPatient, toast } = useDemo();
   const [open, setOpen] = useState(false);
   const [sel, setSel] = useState<Patient | null>(null);
@@ -26,7 +27,7 @@ export function Identite() {
   const withNin = patients.filter((p) => p.nin).length;
   return (
     <>
-      <ModuleHead id="identite" actions={<Btn onClick={() => setOpen(true)}>+ Nouveau patient</Btn>} />
+      <div className="mb-4 flex justify-end"><Btn onClick={() => setOpen(true)}>+ Nouveau patient</Btn></div>
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Kpi label="Patients enregistrés" value={patients.length.toLocaleString("fr-FR")} hint="dans cet établissement" />
         <Kpi label="Rattachés au NIN" value={`${Math.round((withNin / patients.length) * 100)} %`} hint="numéro d'identification national" tone="ok" />
@@ -133,7 +134,7 @@ export function Admission() {
 }
 
 /* ================================================================ Rendez-vous */
-export function RendezVous() {
+function RendezVousMain() {
   const { appointments, patient, arriveAppointment, toast } = useDemo();
   const [svc, setSvc] = useState("");
   const [nouveau, setNouveau] = useState(false);
@@ -141,7 +142,7 @@ export function RendezVous() {
   const absent = appointments.filter((a) => a.status === "Absent").length;
   return (
     <>
-      <ModuleHead id="rendez-vous" actions={<Btn onClick={() => setNouveau(true)}>+ Rendez-vous</Btn>} />
+      <div className="mb-4 flex justify-end"><Btn onClick={() => setNouveau(true)}>+ Rendez-vous</Btn></div>
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Kpi label="Rendez-vous du jour" value={appointments.length} />
         <Kpi label="Patients arrivés" value={appointments.filter((a) => a.status === "Arrivé").length} />
@@ -283,3 +284,25 @@ export function Lits() {
 }
 
 export const _unused = REGIONS;
+
+export function RendezVous() {
+  const [tab, setTab] = useState("main");
+  return (
+    <>
+      <ModuleHead id="rendez-vous" />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: "main", label: "Agenda du jour" }, { id: "semaine", label: "Semaine par médecin" }, { id: "stats", label: "Statistiques" }]} />
+      <div className="mt-5">{tab === "semaine" ? <RdvSemaine /> : tab === "stats" ? <RdvStats /> : <RendezVousMain />}</div>
+    </>
+  );
+}
+
+export function Identite() {
+  const [tab, setTab] = useState("main");
+  return (
+    <>
+      <ModuleHead id="identite" />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: "main", label: "Patients" }, { id: "doublons", label: "Doublons à traiter" }, { id: "qualite", label: "Qualité des identités" }]} />
+      <div className="mt-5">{tab === "doublons" ? <IdDoublons /> : tab === "qualite" ? <IdQualite /> : <IdentiteMain />}</div>
+    </>
+  );
+}
