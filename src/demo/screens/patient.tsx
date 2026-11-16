@@ -1,4 +1,5 @@
 "use client";
+import { Bracelet, DemandesLits, Nettoyage, PreAdmissions, PrevisionsLits } from "./deep7";
 import { IdDoublons, IdQualite, RdvSemaine, RdvStats } from "./deep6";
 import Link from "next/link";
 import { useMemo, useState } from "react";
@@ -80,7 +81,7 @@ function IdentiteMain() {
 }
 
 /* ================================================================ Admission */
-export function Admission() {
+function AdmissionMain() {
   const { checkRights, admit, beds, patient, toast, visits } = useDemo();
   const [pid, setPid] = useState("p1");
   const [rights, setRights] = useState<{ ok: boolean; text: string } | null>(null);
@@ -91,7 +92,7 @@ export function Admission() {
   const recent = visits.filter((v) => v.type === "Hospitalisation" && v.ago < 60 * 24).slice(0, 8);
   return (
     <>
-      <ModuleHead id="admission" />
+      
       <div className="grid gap-6 xl:grid-cols-[1fr_380px]">
         <div className="flex flex-col gap-5">
           <Panel title="1. Identifier le patient"><PatientPicker onPick={(x) => { setPid(x.id); setRights(null); setDone(null); }} />{p && <div className="mt-4"><PatientBanner p={p} /></div>}</Panel>
@@ -225,7 +226,7 @@ function FileAppel() {
 }
 
 /* ================================================================ Lits */
-export function Lits() {
+function LitsMain() {
   const { beds, patient, discharge, setBed, toast } = useDemo();
   const [svc, setSvc] = useState<string>("");
   const [sel, setSel] = useState<Bed | null>(null);
@@ -236,7 +237,7 @@ export function Lits() {
   const p = s?.patientId ? patient(s.patientId) : undefined;
   return (
     <>
-      <ModuleHead id="lits" />
+      
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-5">
         <Kpi label="Occupés" value={count("Occupé")} hint={`${Math.round((count("Occupé") / beds.length) * 100)} % des lits`} />
         <Kpi label="Libres" value={count("Libre")} tone="ok" />
@@ -303,6 +304,28 @@ export function Identite() {
       <ModuleHead id="identite" />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "main", label: "Patients" }, { id: "doublons", label: "Doublons à traiter" }, { id: "qualite", label: "Qualité des identités" }]} />
       <div className="mt-5">{tab === "doublons" ? <IdDoublons /> : tab === "qualite" ? <IdQualite /> : <IdentiteMain />}</div>
+    </>
+  );
+}
+
+export function Admission() {
+  const [tab, setTab] = useState("main");
+  return (
+    <>
+      <ModuleHead id="admission" />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: "main", label: "Admission" }, { id: "pre", label: "Pré-admissions" }, { id: "bracelet", label: "Bracelet et étiquettes" }]} />
+      <div className="mt-5">{tab === "pre" ? <PreAdmissions /> : tab === "bracelet" ? <Bracelet /> : <AdmissionMain />}</div>
+    </>
+  );
+}
+
+export function Lits() {
+  const [tab, setTab] = useState("main");
+  return (
+    <>
+      <ModuleHead id="lits" />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: "main", label: "Plan des lits" }, { id: "demandes", label: "Demandes de lit" }, { id: "nettoyage", label: "Nettoyage" }, { id: "prev", label: "Prévisions" }]} />
+      <div className="mt-5">{tab === "demandes" ? <DemandesLits /> : tab === "nettoyage" ? <Nettoyage /> : tab === "prev" ? <PrevisionsLits /> : <LitsMain />}</div>
     </>
   );
 }

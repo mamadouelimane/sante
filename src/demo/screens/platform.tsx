@@ -1,4 +1,5 @@
 "use client";
+import { Capacites, Continuite, DroitsPatients, Epidemies, RupturesNat, Sessions } from "./deep7";
 import Link from "next/link";
 import { useState } from "react";
 import { DRUGS, MONTHS, REGIONS, SERIES, fullName } from "../data";
@@ -11,14 +12,14 @@ import { PatientBanner, PatientPicker } from "./common";
 const REG = REGIONS.map((r, i) => ({ id: r, region: r, hopitaux: [9, 4, 3, 2, 3, 2, 2, 3, 2, 3, 1, 2, 2, 3][i], equipes: [9, 4, 2, 2, 3, 1, 2, 3, 1, 2, 1, 1, 1, 2][i], occupation: [91, 78, 74, 66, 81, 63, 70, 77, 59, 72, 55, 68, 61, 75][i], palu: [4, 9, 12, 14, 22, 26, 8, 6, 18, 41, 63, 52, 47, 33][i], ruptures: [1, 2, 3, 2, 4, 5, 2, 1, 4, 6, 7, 5, 4, 3][i], deces: [1.9, 2.4, 2.6, 2.2, 3.1, 3.4, 2.7, 2.3, 3.6, 3.9, 4.4, 4.1, 3.8, 3.2][i] }));
 // grille simplifiée de la carte du Sénégal (col, ligne)
 const POS: Record<string, [number, number]> = { "Saint-Louis": [2, 0], Louga: [1, 1], Matam: [4, 1], Dakar: [0, 2], Thiès: [1, 2], Diourbel: [2, 2], Fatick: [1, 3], Kaolack: [2, 3], Kaffrine: [3, 3], Tambacounda: [4, 3], Ziguinchor: [1, 4], Sédhiou: [2, 4], Kolda: [3, 4], Kédougou: [5, 4] };
-export function VueNationale() {
+function VueNationaleMain() {
   const [ind, setInd] = useState<"palu" | "occupation" | "ruptures" | "deces">("palu");
   const labels = { palu: "Cas de paludisme / 1000 hab.", occupation: "Occupation des lits (%)", ruptures: "Ruptures de médicaments", deces: "Mortalité hospitalière (%)" };
   const max = Math.max(...REG.map((r) => r[ind]));
   const shade = (v: number) => `color-mix(in srgb, ${ind === "occupation" ? "#1d5fa8" : "#c0392b"} ${Math.round(15 + (v / max) * 75)}%, white)`;
   return (
     <>
-      <ModuleHead id="vue-nationale" />
+      
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-5">
         <Kpi label="Hôpitaux connectés" value={`${REG.reduce((a, r) => a + r.equipes, 0)} / ${REG.reduce((a, r) => a + r.hopitaux, 0)}`} hint="déploiement en cours" />
         <Kpi label="Patients avec dossier national" value="3,8 M" delta="+210 000 ce mois" tone="ok" />
@@ -134,13 +135,16 @@ export function Securite() {
         <Kpi label="Accès d'urgence (bris de glace)" value="3" hint="ce mois, tous justifiés" tone="warn" />
         <Kpi label="Sauvegardes vérifiées" value="ce matin 03:00" tone="ok" />
       </div>
-      <Tabs value={tab} onChange={setTab} tabs={[{ id: "roles", label: "Rôles et droits" }, { id: "journal", label: "Journal d'audit" }, { id: "donnees", label: "Protection des données" }]} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: "roles", label: "Rôles et droits" }, { id: "journal", label: "Journal d'audit" }, { id: "donnees", label: "Protection des données" }, { id: "sessions", label: "Sessions ouvertes" }, { id: "continuite", label: "Sauvegardes et continuité" }, { id: "droits", label: "Droits des patients" }]} />
       <div className="mt-4">
         {tab === "roles" && <Panel title="Matrice des droits" sub="L = lecture, E = écriture, * = limité à ses patients. Changez de rôle en haut de l'écran pour voir l'effet." pad={false}>
           <div className="overflow-x-auto"><table className="w-full text-sm"><thead className="bg-bg/70 text-[11px] uppercase text-muted"><tr><th className="px-4 py-2 text-left">Rôle</th>{perms.map((p) => <th key={p} className="px-2 py-2">{p}</th>)}</tr></thead>
             <tbody className="divide-y divide-line">{ROLES.map((r) => <tr key={r.id} className={cx(role === r.id && "bg-primary-soft/50")}><td className="px-4 py-2"><button onClick={() => setRole(r.id)} className="text-left font-semibold hover:text-primary">{r.label}</button><div className="text-xs text-muted">{r.who}</div></td>{M[r.id].map((v, i) => <td key={i} className="px-2 py-2 text-center"><span className={cx("rounded px-1.5 py-0.5 text-xs font-bold", v === "—" ? "text-muted" : v.startsWith("LE") ? "bg-primary text-white" : "bg-info-soft text-info")}>{v}</span></td>)}</tr>)}</tbody></table></div>
         </Panel>}
         {tab === "journal" && <Panel pad={false}><Table dense pageSize={12} rows={[["Dr Cheikh Fall", "Ouverture du dossier", "Aminata DIOP", "10:24", "192.168.4.21", "ok"], ["Khady Diouf", "Saisie des constantes", "Aminata DIOP", "10:21", "Tablette IDE-07", "ok"], ["Moussa Ndiaye", "Tentative d'ouverture du dossier médical", "Fatou SARR", "10:12", "Accueil-02", "refus"], ["Dr Ibrahima Kane", "Bris de glace — accès d'urgence", "Patient inconnu, box 1", "09:58", "Urgences-01", "alerte"], ["Dr Awa Seck", "Validation de résultats", "12 patients", "09:40", "Labo-03", "ok"], ["admin.si", "Création de compte", "Ndèye Sy (IDE)", "09:02", "SI-01", "ok"], ["inconnu", "5 échecs de connexion", "compte f.diallo", "03:14", "41.82.x.x", "alerte"]].map((r, i) => ({ id: String(i), who: r[0], what: r[1], target: r[2], t: r[3], src: r[4], st: r[5] }))} cols={[{ key: "t", label: "Heure" }, { key: "who", label: "Utilisateur" }, { key: "what", label: "Action" }, { key: "target", label: "Cible" }, { key: "src", label: "Poste" }, { key: "st", label: "", render: (r) => <Badge tone={r.st === "ok" ? "ok" : r.st === "refus" ? "warn" : "danger"}>{r.st === "ok" ? "autorisé" : r.st === "refus" ? "refusé" : "alerte"}</Badge> }]} /></Panel>}
+        {tab === "sessions" && <Sessions />}
+        {tab === "continuite" && <Continuite />}
+        {tab === "droits" && <DroitsPatients />}
         {tab === "donnees" && <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{[["Hébergement souverain", "Données hébergées au Sénégal (datacenter national de Diamniadio), copie chiffrée dans un second site."], ["Chiffrement", "Chiffrement des échanges (TLS 1.3) et des données stockées (AES-256)."], ["Conformité CDP", "Déclaration à la Commission de protection des données personnelles, registre des traitements tenu à jour."], ["Consentement", "Consentement du patient au partage de son dossier, révocable depuis le portail."], ["Traçabilité", "Chaque lecture et modification est journalisée et conservée 10 ans."], ["Continuité", "Fonctionnement hors ligne, sauvegarde quotidienne testée, reprise en moins de 4 heures."]].map(([t, d]) => <Panel key={t} title={t}><p className="text-sm text-muted">{d}</p></Panel>)}</div>}
       </div>
     </>
@@ -239,3 +243,14 @@ export function Stocks() {
   );
 }
 export const _p = [Link, Input, Lines, DRUGS];
+
+export function VueNationale() {
+  const [tab, setTab] = useState("main");
+  return (
+    <>
+      <ModuleHead id="vue-nationale" />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: "main", label: "Carte et comparaison" }, { id: "epi", label: "Épidémies" }, { id: "cap", label: "Capacités" }, { id: "rup", label: "Ruptures" }]} />
+      <div className="mt-5">{tab === "epi" ? <Epidemies /> : tab === "cap" ? <Capacites /> : tab === "rup" ? <RupturesNat /> : <VueNationaleMain />}</div>
+    </>
+  );
+}

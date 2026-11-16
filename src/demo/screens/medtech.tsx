@@ -1,4 +1,5 @@
 "use client";
+import { Pharmacovigilance, Preparations, VenteExterne } from "./deep7";
 import { BlocConso, BlocProgramme, BlocSSPI, LabAuto, LabQC, MatCPN, MatNN } from "./deep6";
 import Link from "next/link";
 import { useState } from "react";
@@ -191,7 +192,7 @@ export function Pharmacie() {
         <Kpi label="Péremption avant 3 mois" value={soon.length} tone="warn" />
         <Kpi label="Valeur du stock" value={fcfa(stock.reduce((a, d) => a + d.stock * d.price, 0))} />
       </div>
-      <Tabs value={tab} onChange={setTab} tabs={[{ id: "ordonnances", label: "Ordonnances", count: rx.filter((r) => r.status === "À dispenser").length }, { id: "stock", label: "Stock" }, { id: "stupefiants", label: "Registre des stupéfiants" }]} />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: "ordonnances", label: "Ordonnances", count: rx.filter((r) => r.status === "À dispenser").length }, { id: "stock", label: "Stock" }, { id: "stupefiants", label: "Registre des stupéfiants" }, { id: "preparations", label: "Préparations" }, { id: "externe", label: "Vente externe" }, { id: "pv", label: "Pharmacovigilance" }]} />
       <div className="mt-4">
         {tab === "ordonnances" && <Panel pad={false}><Table rows={rx} cols={[
           { key: "id", label: "N°", render: (r) => <span className="font-mono text-xs">{r.id}</span> },
@@ -210,6 +211,9 @@ export function Pharmacie() {
           { key: "stock", label: "Stock", render: (d) => <div className="w-32"><div className="flex justify-between text-xs"><b className={cx(d.stock <= d.min && "text-danger")}>{d.stock}</b><span className="text-muted">min {d.min}</span></div><Progress value={Math.min(100, (d.stock / (d.min * 3)) * 100)} tone={d.stock <= d.min ? "danger" : "ok"} /></div>, value: (d) => d.stock },
           { key: "a", label: "", render: (d) => d.stock <= d.min ? <Btn sm v="soft" onClick={(e) => { e.stopPropagation(); restock(d.code, d.min * 3); toast(`Commande envoyée à la SEN-PNA et réceptionnée : ${d.name}`); }}>Commander à la PNA</Btn> : null },
         ]} /></Panel>}
+        {tab === "preparations" && <Preparations />}
+        {tab === "externe" && <VenteExterne />}
+        {tab === "pv" && <Pharmacovigilance />}
         {tab === "stupefiants" && <Panel pad={false}><Table dense rows={[{ id: "1", d: "Morphine 10 mg/1 ml", mvt: "Sortie", q: 2, who: "Ousmane Faye, IDE réanimation", pat: "Lit R2", t: "il y a 1 h" }, { id: "2", d: "Morphine 10 mg/1 ml", mvt: "Entrée", q: 50, who: "Dr Sophie Ndiaye, pharmacienne", pat: "Livraison PNA", t: "il y a 2 j" }, { id: "3", d: "Kétamine 50 mg/ml", mvt: "Sortie", q: 1, who: "Dr Ibrahima Kane, anesthésiste", pat: "Bloc 2", t: "il y a 3 h" }, { id: "4", d: "Diazépam 10 mg", mvt: "Sortie", q: 1, who: "Khady Diouf, IDE", pat: "Urgences box 3", t: "il y a 5 h" }]} cols={[{ key: "d", label: "Produit" }, { key: "mvt", label: "Mouvement", render: (r) => <Badge tone={r.mvt === "Entrée" ? "ok" : "info"}>{r.mvt}</Badge> }, { key: "q", label: "Qté", align: "right" }, { key: "pat", label: "Destination" }, { key: "who", label: "Responsable (double signature)" }, { key: "t", label: "Quand" }]} /></Panel>}
       </div>
     </>
