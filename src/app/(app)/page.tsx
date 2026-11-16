@@ -40,6 +40,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const seen = q.filter((v) => v.status === "terminee").length;
   const cash = ((pays.data ?? []) as { amount: number }[]).reduce((s, p) => s + p.amount, 0);
 
+  const lastBackup = staff.role === "admin"
+    ? (await supabase.from("backup_runs").select("created_at").eq("kind", "sauvegarde").eq("ok", true).order("created_at", { ascending: false }).limit(1).maybeSingle()).data
+    : undefined;
+  const backupLate = staff.role === "admin" && (!lastBackup || Date.now() - new Date(lastBackup.created_at).getTime() > 7 * 86_400_000);
+
   return (
     <>
       <PageHeader
@@ -53,6 +58,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         )}
       />
       {sp.erreur === "acces-refuse" && <Notice tone="danger">Votre rôle ne donne pas accès à cette page.</Notice>}
+      {backupLate && <Notice tone="warn">{lastBackup ? "Aucune sauvegarde depuis plus de 7 jours." : "Aucune sauvegarde n'a encore été faite."} <Link className="font-semibold text-primary" href="/parametres/sauvegardes">Sauvegarder maintenant</Link></Notice>}
 
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {can(staff, FRONT) && <Stat label="RDV aujourd'hui" value={apptList.length} />}

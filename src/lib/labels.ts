@@ -9,6 +9,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   caisse: "Caisse",
   pharmacie: "Pharmacie",
   direction: "Direction",
+  imagerie: "Imagerie (manipulateur)",
 };
 
 export const APPT_STATUS: Record<string, { label: string; tone: "neutral" | "ok" | "warn" | "danger" | "info" | "primary" }> = {
@@ -102,4 +103,15 @@ export const BATCH_STATUS: Record<string, { label: string; tone: T }> = {
   envoyee: { label: "Envoyé", tone: "info" },
   partielle: { label: "Réglé en partie", tone: "warn" },
   payee: { label: "Réglé", tone: "ok" },
+};
+
+export const IMAGING_STATUS: Record<string, { label: string; tone: "neutral" | "ok" | "warn" | "danger" | "info" | "primary" }> = {
+  demandee: { label: "Demandée", tone: "warn" },
+  planifiee: { label: "Planifiée", tone: "info" },
+  realisee: { label: "Réalisée, à interpréter", tone: "primary" },
+  validee: { label: "Compte rendu validé", tone: "ok" },
+  annulee: { label: "Annulée", tone: "neutral" },
+};
+export const MODALITY: Record<string, string> = {
+  radiographie: "Radiographie", echographie: "Échographie", scanner: "Scanner", irm: "IRM", mammographie: "Mammographie", autre: "Autre",
 };

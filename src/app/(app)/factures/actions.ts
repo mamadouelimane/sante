@@ -28,7 +28,7 @@ export async function createInvoice(f: FormData) {
   const { data: inv, error } = await supabase.from("invoices").insert({
     clinic_id: staff.clinic_id, patient_id: patient, created_by: staff.id,
     discount: Math.max(0, toInt(f.get("discount"))),
-    visit_id: str(f.get("visit_id")), lab_order_id: str(f.get("lab_order_id")),
+    visit_id: str(f.get("visit_id")), lab_order_id: str(f.get("lab_order_id")), imaging_order_id: str(f.get("imaging_order_id")),
   }).select("id").single();
   if (error) redirect(`/factures/nouvelle?patient=${patient}&erreur=${encodeURIComponent(error.message)}`);
 

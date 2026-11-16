@@ -62,7 +62,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
   // pré-remplissage : examens d'une demande labo, ou consultation du jour
   const initial: { kind: string; ref_id: string | null; label: string; quantity: number; unit_price: number }[] = [];
-  if (sp.labo) {
+  const { data: unbilled } = await supabase.rpc("imaging_unbilled", { p_patient: sp.patient });
+  if (sp.imagerie) {
+    const { data: img } = await supabase.rpc("imaging_billing", { p_order: sp.imagerie });
+    ((img ?? []) as { exam_id: string | null; exam_name: string; price: number }[]).forEach((i) =>
+      initial.push({ kind: "examen", ref_id: i.exam_id, label: `Imagerie — ${i.exam_name}`, quantity: 1, unit_price: i.price }));
+  } else if (sp.labo) {
     const { data: items } = await supabase.from("lab_order_items").select("test_id, test_name, price").eq("order_id", sp.labo);
     (items ?? []).forEach((i) => initial.push({ kind: "examen", ref_id: i.test_id, label: i.test_name, quantity: 1, unit_price: i.price }));
   } else if (visit?.doctor_id) {
@@ -74,12 +79,21 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <>
       <PageHeader title="Nouvelle facture" subtitle={`${fullName(patient)} · ${patient?.file_number}${patient?.insurance ? ` · ${patient.insurance}` : ""}`} />
       {sp.erreur && <Notice tone="danger">{sp.erreur === "lignes" ? "Ajoutez au moins une ligne à la facture." : sp.erreur}</Notice>}
+      {!sp.imagerie && ((unbilled ?? []) as { id: string; number: string; exam_name: string }[]).length > 0 && (
+        <Notice tone="warn">
+          Examens d&apos;imagerie non facturés :{" "}
+          {((unbilled ?? []) as { id: string; number: string; exam_name: string }[]).map((u, i) => (
+            <span key={u.id}>{i > 0 && " · "}<Link className="font-semibold text-primary" href={`?patient=${sp.patient}&imagerie=${u.id}`}>{u.exam_name} ({u.number})</Link></span>
+          ))}
+        </Notice>
+      )}
       <Card>
         <form action={createInvoice} className="flex flex-col gap-6">
           <input type="hidden" name="patient_id" value={sp.patient} />
           {visit && <input type="hidden" name="visit_id" value={visit.id} />}
           {sp.labo && <input type="hidden" name="lab_order_id" value={sp.labo} />}
-          <InvoiceForm catalog={catalog} initial={initial} coverage={coverage} />
+          {sp.imagerie && <input type="hidden" name="imaging_order_id" value={sp.imagerie} />}
+          <InvoiceForm key={sp.imagerie ?? sp.labo ?? "nouvelle"} catalog={catalog} initial={initial} coverage={coverage} />
           <div><Submit>Créer la facture</Submit></div>
         </form>
       </Card>

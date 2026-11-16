@@ -6,7 +6,7 @@ import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { logAccess } from "@/lib/refs";
 import { age, dateFr, fcfa, fullName } from "@/lib/format";
-import { LAB_STATUS, OPD_STATUS } from "@/lib/labels";
+import { IMAGING_STATUS, LAB_STATUS, OPD_STATUS } from "@/lib/labels";
 import { CLINICAL } from "@/lib/types";
 import { saveConsultation } from "../actions";
 import { DiagnosesPanel, IcdDatalist } from "@/components/diagnoses-panel";
@@ -29,10 +29,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   type P = { id: string; first_name: string; last_name: string; file_number: string; sex: string | null; birth_date: string | null; phone: string | null };
   const patient = v.patient as unknown as P;
   const doctor = v.doctor as unknown as { full_name: string } | null;
-  const [{ data: note }, { data: tests }, { data: orders }, { data: history }] = await Promise.all([
+  const [{ data: note }, { data: tests }, { data: orders }, { data: imaging }, { data: history }] = await Promise.all([
     supabase.from("opd_notes").select("*").eq("visit_id", id).maybeSingle(),
     supabase.from("lab_tests").select("id, name, price").eq("active", true).order("name"),
     supabase.from("lab_orders").select("id, status, items:lab_order_items(test_name)").eq("visit_id", id),
+    supabase.from("imaging_orders").select("id, exam_name, status").eq("visit_id", id).order("created_at"),
     supabase.from("opd_visits").select("id, visit_date, notes:opd_notes(diagnosis)").eq("patient_id", patient.id).neq("id", id).eq("status", "terminee").order("visit_date", { ascending: false }).limit(5),
   ]);
   const vit = (note?.vitals ?? {}) as Record<string, string>;
@@ -101,6 +102,19 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                   <li key={o.id} className="flex items-center justify-between gap-2">
                     <Link className="text-primary" href={`/labo/${o.id}`}>{o.items.map((i) => i.test_name).join(", ")}</Link>
                     <Badge tone={LAB_STATUS[o.status]?.tone}>{LAB_STATUS[o.status]?.label}</Badge>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </Card>
+          <Card title="Imagerie">
+            <Link className="text-sm font-semibold text-primary" href={`/imagerie/nouvelle?patient=${patient.id}&visit=${id}`}>+ Demander une radio, une échographie, un scanner…</Link>
+            {(imaging ?? []).length > 0 && (
+              <ul className="mt-3 flex flex-col gap-2 border-t border-line pt-3 text-sm">
+                {(imaging ?? []).map((o) => (
+                  <li key={o.id} className="flex items-center justify-between gap-2">
+                    <Link className="text-primary" href={`/imagerie/${o.id}`}>{o.exam_name}</Link>
+                    <Badge tone={IMAGING_STATUS[o.status]?.tone}>{IMAGING_STATUS[o.status]?.label}</Badge>
                   </li>
                 ))}
               </ul>

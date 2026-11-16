@@ -5,7 +5,7 @@ import { Submit } from "@/components/submit";
 import { can, getStaff } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { age, dateFr, dateTimeFr, fcfa, fullName } from "@/lib/format";
-import { ADM_STATUS, APPT_STATUS, ER_STATUS, RX_STATUS, INVOICE_STATUS, LAB_STATUS, OPD_STATUS, TRIAGE } from "@/lib/labels";
+import { ADM_STATUS, APPT_STATUS, ER_STATUS, RX_STATUS, INVOICE_STATUS, IMAGING_STATUS, LAB_STATUS, OPD_STATUS, TRIAGE } from "@/lib/labels";
 import { getPayers, logAccess, rightsState } from "@/lib/refs";
 import { BreakGlass } from "./break-glass";
 import { BILLING, CLINICAL, FRONT, LAB_ROLES, WARD_ROLES } from "@/lib/types";
@@ -43,6 +43,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     p.payer_id ? supabase.from("payers").select("name, kind").eq("id", p.payer_id).maybeSingle() : Promise.resolve({ data: null }),
     can(staff, ["admin", "medecin", "infirmier", "pharmacie"]) ? supabase.from("prescriptions").select("id, number, created_at, status, items:prescription_items(drug:drugs(dci))").eq("patient_id", id).order("created_at", { ascending: false }).limit(20) : Promise.resolve({ data: [] }),
   ]);
+  const IMG_ROLES = ["admin", "medecin", "infirmier", "imagerie", "direction"] as const;
+  const imgs = can(staff, [...IMG_ROLES]) ? (await supabase.from("imaging_orders").select("id, number, exam_name, status, created_at, conclusion, critical").eq("patient_id", id).order("created_at", { ascending: false }).limit(20)).data ?? [] : [];
   type Rx = { id: string; number: number; created_at: string; status: string; items: { drug: { dci: string } }[] };
   type Adm = { id: string; number: number; admitted_at: string; discharged_at: string | null; status: string; diagnosis: string | null; ward: { name: string } | null; bed: { number: string } | null };
   const admList = (adms.data ?? []) as unknown as Adm[];
@@ -145,6 +147,20 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                     <Td><Link className="text-primary" href={`/labo/${l.id}`}>{dateFr(l.created_at)}</Link></Td>
                     <Td>{l.items.map((i) => i.test_name).join(", ")}</Td>
                     <Td><Badge tone={LAB_STATUS[l.status]?.tone}>{LAB_STATUS[l.status]?.label}</Badge></Td>
+                  </tr>
+                ))}
+              </Table>
+            </Card>
+          )}
+          {can(staff, [...IMG_ROLES]) && (
+            <Card title="Imagerie" actions={can(staff, ["admin", "medecin", "infirmier"]) ? <Link className="text-sm font-semibold text-primary" href={`/imagerie/nouvelle?patient=${id}`}>+ Demande</Link> : undefined}>
+              <Table head={["Date", "Examen", "Conclusion", "Statut"]} empty="Aucun examen d'imagerie.">
+                {imgs.map((o) => (
+                  <tr key={o.id}>
+                    <Td><Link className="text-primary" href={`/imagerie/${o.id}`}>{dateFr(o.created_at)}</Link></Td>
+                    <Td>{o.exam_name}</Td>
+                    <Td className="max-w-xs truncate">{o.status === "validee" ? o.conclusion : "—"}</Td>
+                    <Td><Badge tone={IMAGING_STATUS[o.status]?.tone}>{IMAGING_STATUS[o.status]?.label}</Badge>{o.critical && <> <Badge tone="danger">Critique</Badge></>}</Td>
                   </tr>
                 ))}
               </Table>
