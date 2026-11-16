@@ -70,7 +70,7 @@ export async function saveEquipment(f: FormData) {
   const row = {
     inventory_number: str(f.get("inventory_number")), name: str(f.get("name")), category: String(f.get("category") ?? "biomedical"),
     criticality: Math.min(3, Math.max(1, toInt(f.get("criticality"), 2))), brand: str(f.get("brand")), model: str(f.get("model")),
-    serial_number: str(f.get("serial_number")), location: str(f.get("location")), ward_id: str(f.get("ward_id")), supplier: str(f.get("supplier")),
+    serial_number: str(f.get("serial_number")), location: str(f.get("location")), ward_id: str(f.get("ward_id")), department_id: str(f.get("department_id")), supplier: str(f.get("supplier")),
     acquired_on: date(f.get("acquired_on")), purchase_price: f.get("purchase_price") ? Math.max(0, toInt(f.get("purchase_price"))) : null,
     warranty_until: date(f.get("warranty_until")), lifetime_years: f.get("lifetime_years") ? toInt(f.get("lifetime_years")) : null,
     contract_id: str(f.get("contract_id")), notes: str(f.get("notes")),

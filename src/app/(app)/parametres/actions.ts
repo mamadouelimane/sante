@@ -74,18 +74,18 @@ export async function seedCatalog() {
   const staff = await requireRole(["admin"]);
   const supabase = await createClient();
   const c = staff.clinic_id;
-  const { data: deps } = await supabase.from("departments").upsert(
-    ["Médecine générale", "Pédiatrie", "Gynécologie-obstétrique", "Laboratoire", "Soins infirmiers"].map((name) => ({ clinic_id: c, name })),
-    { onConflict: "clinic_id,name" }).select("id, name");
-  const dep = (n: string) => deps?.find((d) => d.name === n)?.id ?? null;
-  await supabase.from("services").insert([
-    { name: "Pansement simple", price: 3000, department_id: dep("Soins infirmiers") },
-    { name: "Injection", price: 1500, department_id: dep("Soins infirmiers") },
-    { name: "Perfusion", price: 5000, department_id: dep("Soins infirmiers") },
-    { name: "Échographie obstétricale", price: 15000, department_id: dep("Gynécologie-obstétrique") },
-    { name: "Consultation prénatale (CPN)", price: 5000, department_id: dep("Gynécologie-obstétrique") },
-    { name: "Électrocardiogramme (ECG)", price: 10000, department_id: dep("Médecine générale") },
-  ].map((s) => ({ ...s, clinic_id: c })));
+  // les services hospitaliers et leurs actes sont créés avec l'établissement : on complète les soins courants
+  const { data: deps } = await supabase.from("departments").select("id, code").in("code", ["CEX", "GYN"]);
+  const dep = (code: string) => deps?.find((d) => d.code === code)?.id ?? null;
+  const { data: existing } = await supabase.from("services").select("name");
+  const have = new Set((existing ?? []).map((x) => x.name));
+  const acts = [
+    { name: "Pansement simple", price: 3000, department_id: dep("CEX") },
+    { name: "Injection", price: 1500, department_id: dep("CEX") },
+    { name: "Perfusion", price: 5000, department_id: dep("CEX") },
+    { name: "Échographie obstétricale", price: 15000, department_id: dep("GYN") },
+  ].filter((a) => !have.has(a.name));
+  if (acts.length) await supabase.from("services").insert(acts.map((a) => ({ ...a, clinic_id: c })));
   await supabase.from("lab_tests").insert([
     { name: "Numération formule sanguine (NFS)", price: 6000, parameters: parseParams("Globules blancs | 10³/µL | 4 | 10\nGlobules rouges | 10⁶/µL | 4 | 5,5\nHémoglobine | g/dL | 12 | 16\nHématocrite | % | 36 | 46\nPlaquettes | 10³/µL | 150 | 400") },
     { name: "Goutte épaisse (paludisme)", price: 2000, parameters: parseParams("Résultat\nDensité parasitaire | /µL") },

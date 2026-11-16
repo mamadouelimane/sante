@@ -17,10 +17,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const supabase = await createClient();
   const today = todayISO();
   const { data } = await supabase.from("opd_visits")
-    .select("id, queue_number, status, reason, created_at, started_at, patient:patients(id, first_name, last_name, file_number), doctor:profiles(full_name)")
+    .select("id, queue_number, status, reason, created_at, started_at, department_id, patient:patients(id, first_name, last_name, file_number), doctor:profiles(full_name), department:departments(name)")
     .eq("visit_date", today).neq("status", "annulee").order("queue_number");
-  type V = { id: string; queue_number: number; status: string; reason: string | null; created_at: string; started_at: string | null; patient: { id: string; first_name: string; last_name: string; file_number: string } | null; doctor: { full_name: string } | null };
-  const visits = (data ?? []) as unknown as V[];
+  const { data: depts } = await supabase.from("departments").select("id, name").eq("active", true).not("kind", "in", "(soutien,administration,medico_technique)").order("name");
+  type V = { id: string; queue_number: number; status: string; reason: string | null; created_at: string; started_at: string | null; patient: { id: string; first_name: string; last_name: string; file_number: string } | null; doctor: { full_name: string } | null; department_id: string | null; department: { name: string } | null };
+  const visits = ((data ?? []) as unknown as V[]).filter((v) => !sp.service || v.department_id === sp.service);
 
   const q = (sp.q ?? "").trim();
   let matches: { id: string; first_name: string; last_name: string; file_number: string; phone: string | null }[] = [];
@@ -51,6 +52,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
                 <span><b>{fullName(m)}</b> <span className="text-muted">· {m.file_number}{m.phone ? ` · ${m.phone}` : ""}</span></span>
                 <form action={addToQueue.bind(null, m.id)} className="flex items-center gap-2">
+                  <select name="department_id" className="rounded-lg border border-line px-2 py-1 text-sm" defaultValue={sp.service ?? ""}>
+                    <option value="">Service : celui du médecin</option>
+                    {(depts ?? []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+                  </select>
                   <select name="doctor_id" className="rounded-lg border border-line px-2 py-1 text-sm">
                     <option value="">Médecin : au premier libre</option>
                     {(doctors ?? []).map((d) => <option key={d.id} value={d.id}>{d.full_name}</option>)}
@@ -64,6 +69,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         )}
       </Card>
 
+      <form className="mb-3 flex items-center gap-2 text-sm">
+        <select name="service" defaultValue={sp.service ?? ""} className="rounded-lg border border-line bg-white px-2 py-1">
+          <option value="">Tous les services</option>
+          {(depts ?? []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+        </select>
+        <button className="rounded-lg border border-line bg-white px-3 py-1 font-semibold">Filtrer</button>
+      </form>
       <Table head={["N°", "Patient", "Arrivée", "Motif", "Médecin", "Statut", ""]} empty="Personne en salle d'attente pour l'instant.">
         {visits.map((v) => (
           <tr key={v.id} className={v.status === "terminee" ? "opacity-60" : ""}>
@@ -71,7 +83,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             <Td>{v.patient ? <Link className="font-semibold text-primary" href={`/patients/${v.patient.id}`}>{fullName(v.patient)}</Link> : "—"}<div className="text-xs text-muted">{v.patient?.file_number}</div></Td>
             <Td className="tabular-nums">{timeFr(v.created_at)}</Td>
             <Td className="text-muted">{v.reason ?? "—"}</Td>
-            <Td>{v.doctor?.full_name ?? "—"}</Td>
+            <Td>{v.doctor?.full_name ?? "—"}{v.department && <div className="text-xs text-muted">{v.department.name}</div>}</Td>
             <Td><Badge tone={OPD_STATUS[v.status]?.tone}>{OPD_STATUS[v.status]?.label}</Badge></Td>
             <Td className="text-right">
               <div className="flex justify-end gap-2">

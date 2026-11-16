@@ -16,6 +16,7 @@ export async function addToQueue(patientId: string, f?: FormData) {
     clinic_id: staff.clinic_id,
     patient_id: patientId,
     doctor_id: str(f?.get("doctor_id") ?? null),
+    department_id: str(f?.get("department_id") ?? null),
     reason: str(f?.get("reason") ?? null),
   });
   if (error) redirect(`/opd?erreur=${encodeURIComponent(error.message)}`);

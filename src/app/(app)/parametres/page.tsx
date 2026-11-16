@@ -49,9 +49,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             ))}
           </ol>
         </Card>
-        {(nServices ?? 0) === 0 && (nTests ?? 0) === 0 && (
+        {(nTests ?? 0) === 0 && (
           <Card title="Catalogue de départ">
-            <p className="mb-3 text-sm text-muted">Ajoute 5 départements, 6 actes courants et 10 examens (NFS, goutte épaisse, glycémie…) avec des prix indicatifs en FCFA, modifiables ensuite.</p>
+            <p className="mb-3 text-sm text-muted">Ajoute 10 examens de laboratoire courants (NFS, goutte épaisse, glycémie…) et les soins infirmiers de base, avec des prix indicatifs en FCFA, modifiables ensuite. Les 60 services de l&apos;hôpital et leurs actes sont déjà installés.</p>
             <form action={seedCatalog}><Submit variant="secondary">Charger le catalogue</Submit></form>
           </Card>
         )}

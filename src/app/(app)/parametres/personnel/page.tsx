@@ -14,7 +14,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const me = await getStaff();
   const supabase = await createClient();
   const [{ data }, { data: deps }] = await Promise.all([
-    supabase.from("profiles").select("*, department:departments(name)").order("role").order("full_name"),
+    supabase.from("profiles").select("*, department:departments!profiles_department_id_fkey(name)").order("role").order("full_name"),
     supabase.from("departments").select("id, name").eq("active", true).order("name"),
   ]);
   const RoleSelect = ({ value = "accueil" }: { value?: string }) => (

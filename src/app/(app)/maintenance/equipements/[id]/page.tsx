@@ -20,11 +20,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { data: e } = await supabase.from("equipment").select("*, ward:wards(name), contract:maintenance_contracts(provider, ends_on, response_hours, contact)").eq("id", id).maybeSingle();
   if (!e) notFound();
   const year = new Date(Date.now() - 365 * 86_400_000).toISOString();
-  const [{ data: plans }, { data: orders }, { data: avail }, { data: wards }, { data: contracts }] = await Promise.all([
+  const [{ data: plans }, { data: orders }, { data: avail }, { data: wards }, { data: departments }, { data: contracts }] = await Promise.all([
     supabase.from("maintenance_plans").select("*").eq("equipment_id", id).order("next_due_on"),
     supabase.from("work_orders").select("id, number, kind, title, status, reported_at, finished_at, parts_cost, external_cost").eq("equipment_id", id).order("reported_at", { ascending: false }).limit(50),
     supabase.rpc("equipment_availability", { p_equipment: id, p_from: year, p_to: new Date().toISOString() }),
     supabase.from("wards").select("id, name").order("name"),
+    supabase.from("departments").select("id, name").eq("active", true).order("name"),
     supabase.from("maintenance_contracts").select("id, provider, ends_on").order("ends_on", { ascending: false }),
   ]);
   const wos = orders ?? [];
@@ -91,7 +92,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <Card title="Modifier la fiche">
               <form action={saveEquipment} className="flex flex-col gap-4">
                 <input type="hidden" name="id" value={id} />
-                <EquipmentFields e={e} wards={wards ?? []} contracts={contracts ?? []} />
+                <EquipmentFields e={e} wards={wards ?? []} contracts={contracts ?? []} departments={departments ?? []} />
                 <div><Submit variant="secondary">Enregistrer</Submit></div>
               </form>
             </Card>
