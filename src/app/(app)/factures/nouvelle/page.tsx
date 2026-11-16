@@ -42,7 +42,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   }
 
   const [{ data: patient }, { data: services }, { data: packages }, { data: tests }, { data: doctors }, { data: visit }] = await Promise.all([
-    supabase.from("patients").select("id, first_name, last_name, file_number, insurance").eq("id", sp.patient).single(),
+    supabase.from("patients").select("id, first_name, last_name, file_number, insurance, payer_id, coverage_rate, rights_until, payer:payers(name, active)").eq("id", sp.patient).single(),
     supabase.from("services").select("id, name, price").eq("active", true).order("name"),
     supabase.from("packages").select("id, name, price").eq("active", true).order("name"),
     supabase.from("lab_tests").select("id, name, price").eq("active", true).order("name"),
@@ -50,6 +50,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     supabase.from("opd_visits").select("id, doctor_id").eq("patient_id", sp.patient).eq("visit_date", todayISO()).neq("status", "annulee").order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
 
+  const py = patient?.payer as unknown as { name: string; active: boolean } | null;
+  const coverage = patient?.payer_id && py?.active && patient.coverage_rate > 0 && (!patient.rights_until || patient.rights_until >= todayISO())
+    ? { name: py.name, rate: patient.coverage_rate } : null;
   const catalog: CatalogItem[] = [
     ...(doctors ?? []).map((d) => ({ kind: "consultation" as const, ref_id: d.id, label: `Consultation — ${d.full_name}`, price: d.consultation_fee })),
     ...(services ?? []).map((s) => ({ kind: "service" as const, ref_id: s.id, label: s.name, price: s.price })),
@@ -76,7 +79,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           <input type="hidden" name="patient_id" value={sp.patient} />
           {visit && <input type="hidden" name="visit_id" value={visit.id} />}
           {sp.labo && <input type="hidden" name="lab_order_id" value={sp.labo} />}
-          <InvoiceForm catalog={catalog} initial={initial} />
+          <InvoiceForm catalog={catalog} initial={initial} coverage={coverage} />
           <div><Submit>Créer la facture</Submit></div>
         </form>
       </Card>

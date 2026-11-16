@@ -7,7 +7,7 @@ import { str, toInt } from "@/lib/format";
 import { BILLING } from "@/lib/types";
 
 type Line = { kind: string; ref_id: string | null; label: string; quantity: number; unit_price: number };
-const KINDS = new Set(["consultation", "service", "forfait", "examen", "autre"]);
+const KINDS = new Set(["consultation", "service", "forfait", "examen", "autre", "medicament", "sejour", "acte"]);
 const METHODS = new Set(["especes", "wave", "orange_money", "carte", "assurance", "autre"]);
 
 export async function createInvoice(f: FormData) {
@@ -68,4 +68,92 @@ export async function cancelInvoice(invoiceId: string, f: FormData) {
   await supabase.from("invoices").update({ status: "annulee", cancel_reason: reason }).eq("id", invoiceId);
   revalidatePath(`/factures/${invoiceId}`);
   redirect(`/factures/${invoiceId}?ok=annulee`);
+}
+
+const enc = encodeURIComponent;
+
+/** Quantités déjà facturées (hors factures annulées) pour des références données. */
+async function billedQty(supabase: Awaited<ReturnType<typeof createClient>>, refIds: string[]) {
+  const m = new Map<string, number>();
+  if (!refIds.length) return m;
+  const { data } = await supabase.from("invoice_items").select("ref_id, quantity, invoice:invoices!inner(status)").in("ref_id", refIds).neq("invoice.status", "annulee");
+  for (const r of data ?? []) m.set(r.ref_id!, (m.get(r.ref_id!) ?? 0) + r.quantity);
+  return m;
+}
+
+async function insertInvoice(supabase: Awaited<ReturnType<typeof createClient>>, staffId: string, clinicId: string, patientId: string,
+  lines: Line[], extra: Record<string, string | null>) {
+  const { data: inv, error } = await supabase.from("invoices").insert({ clinic_id: clinicId, patient_id: patientId, created_by: staffId, ...extra }).select("id").single();
+  if (error) return { error: error.message };
+  const { error: e2 } = await supabase.from("invoice_items").insert(lines.map((l) => ({ ...l, invoice_id: inv.id, clinic_id: clinicId })));
+  if (e2) { await supabase.from("invoices").delete().eq("id", inv.id); return { error: e2.message }; }
+  return { id: inv.id as string };
+}
+
+/** Facture le séjour : journées non encore facturées + médicaments délivrés pendant le séjour. */
+export async function billStay(admissionId: string) {
+  const staff = await requireRole(BILLING);
+  const supabase = await createClient();
+  const { data: a } = await supabase.from("admissions").select("id, patient_id, admitted_at, discharged_at, ward:wards(name, daily_rate)").eq("id", admissionId).single();
+  if (!a) redirect(`/admissions/${admissionId}?erreur=${enc("Séjour introuvable.")}`);
+  const ward = a.ward as unknown as { name: string; daily_rate: number };
+  const days = Math.max(1, Math.ceil((new Date(a.discharged_at ?? Date.now()).getTime() - new Date(a.admitted_at).getTime()) / 86_400_000));
+  const { data: rxItems } = await supabase.from("prescription_items")
+    .select("id, dispensed, drug:drugs(dci, form, strength, price), prescription:prescriptions!inner(admission_id, status)")
+    .eq("prescription.admission_id", admissionId).gt("dispensed", 0);
+  const items = (rxItems ?? []) as unknown as { id: string; dispensed: number; drug: { dci: string; form: string; strength: string | null; price: number } }[];
+  const billed = await billedQty(supabase, [admissionId, ...items.map((i) => i.id)]);
+  const lines: Line[] = [];
+  const dayLeft = days - (billed.get(admissionId) ?? 0);
+  if (dayLeft > 0) lines.push({ kind: "sejour", ref_id: admissionId, label: `Journées d'hospitalisation — ${ward.name}`, quantity: dayLeft, unit_price: ward.daily_rate });
+  for (const i of items) {
+    const left = i.dispensed - (billed.get(i.id) ?? 0);
+    if (left > 0) lines.push({ kind: "medicament", ref_id: i.id, label: `${i.drug.dci} ${i.drug.form} ${i.drug.strength ?? ""}`.trim(), quantity: left, unit_price: i.drug.price });
+  }
+  if (!lines.length) redirect(`/admissions/${admissionId}?erreur=${enc("Tout est déjà facturé pour ce séjour.")}`);
+  const r = await insertInvoice(supabase, staff.id, staff.clinic_id, a.patient_id, lines, { admission_id: admissionId });
+  if (r.error) redirect(`/admissions/${admissionId}?erreur=${enc(r.error)}`);
+  redirect(`/factures/${r.id}?ok=creee`);
+}
+
+/** Facture les médicaments délivrés d'une ordonnance (ambulatoire). */
+export async function billPrescription(rxId: string) {
+  const staff = await requireRole(BILLING);
+  const supabase = await createClient();
+  const { data: rx } = await supabase.from("prescriptions").select("id, patient_id, number, items:prescription_items(id, dispensed, drug:drugs(dci, form, strength, price))").eq("id", rxId).single();
+  if (!rx) redirect(`/prescriptions/${rxId}?erreur=${enc("Ordonnance introuvable.")}`);
+  const items = rx.items as unknown as { id: string; dispensed: number; drug: { dci: string; form: string; strength: string | null; price: number } }[];
+  const billed = await billedQty(supabase, items.map((i) => i.id));
+  const lines: Line[] = items.filter((i) => i.dispensed - (billed.get(i.id) ?? 0) > 0).map((i) => ({
+    kind: "medicament", ref_id: i.id, label: `${i.drug.dci} ${i.drug.form} ${i.drug.strength ?? ""}`.trim(), quantity: i.dispensed - (billed.get(i.id) ?? 0), unit_price: i.drug.price,
+  }));
+  if (!lines.length) redirect(`/prescriptions/${rxId}?erreur=${enc("Rien à facturer : aucun médicament délivré non facturé.")}`);
+  const r = await insertInvoice(supabase, staff.id, staff.clinic_id, rx.patient_id, lines, { prescription_id: rxId });
+  if (r.error) redirect(`/prescriptions/${rxId}?erreur=${enc(r.error)}`);
+  redirect(`/factures/${r.id}?ok=creee`);
+}
+
+/** Retire ou rétablit la prise en charge d'une facture tant qu'elle n'est pas transmise. */
+export async function toggleCoverage(invoiceId: string) {
+  await requireRole(["admin", "caisse"]);
+  const supabase = await createClient();
+  const { data: inv } = await supabase.from("invoices").select("id, patient_id, payer_id, payer_status, paid").eq("id", invoiceId).single();
+  if (!inv || !["na", "a_envoyer"].includes(inv.payer_status)) redirect(`/factures/${invoiceId}?erreur=${enc("Facture déjà transmise à l'organisme.")}`);
+  if (inv.payer_id) {
+    await supabase.from("invoices").update({ payer_id: null, coverage_rate: 0, payer_status: "na", no_coverage: true }).eq("id", invoiceId);
+  } else {
+    const { data: p } = await supabase.from("patients").select("payer_id, coverage_rate, rights_until").eq("id", inv.patient_id).single();
+    const ok = p?.payer_id && p.coverage_rate > 0 && (!p.rights_until || p.rights_until >= new Date().toISOString().slice(0, 10));
+    if (!ok) redirect(`/factures/${invoiceId}?erreur=${enc("Le patient n'a pas de droits ouverts.")}`);
+    await supabase.from("invoices").update({ payer_id: p!.payer_id, coverage_rate: p!.coverage_rate, payer_status: "a_envoyer", no_coverage: false }).eq("id", invoiceId);
+  }
+  revalidatePath(`/factures/${invoiceId}`);
+  redirect(`/factures/${invoiceId}?ok=couverture`);
+}
+
+export async function resubmit(invoiceId: string) {
+  await requireRole(["admin", "caisse"]);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("resubmit_invoice", { p_invoice: invoiceId });
+  redirect(`/factures/${invoiceId}${error ? `?erreur=${enc(error.message)}` : "?ok=renvoyee"}`);
 }

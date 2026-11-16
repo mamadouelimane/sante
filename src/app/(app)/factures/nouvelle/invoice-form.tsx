@@ -9,13 +9,15 @@ type Line = { kind: string; ref_id: string | null; label: string; quantity: numb
 
 const GROUP: Record<string, string> = { consultation: "Consultations", service: "Actes et services", forfait: "Forfaits", examen: "Examens de laboratoire" };
 
-export function InvoiceForm({ catalog, initial }: { catalog: CatalogItem[]; initial: Line[] }) {
+export function InvoiceForm({ catalog, initial, coverage }: { catalog: CatalogItem[]; initial: Line[]; coverage?: { name: string; rate: number } | null }) {
   const [lines, setLines] = useState<Line[]>(initial);
   const [pick, setPick] = useState("");
   const [discount, setDiscount] = useState(0);
   const [pay, setPay] = useState<number | "">("");
   const subtotal = useMemo(() => lines.reduce((s, l) => s + l.quantity * l.unit_price, 0), [lines]);
   const total = Math.max(0, subtotal - discount);
+  const payerPart = coverage ? Math.round((total * coverage.rate) / 100) : 0;
+  const due = total - payerPart;
 
   function add() {
     const c = catalog.find((x) => `${x.kind}:${x.ref_id}` === pick);
@@ -70,7 +72,7 @@ export function InvoiceForm({ catalog, initial }: { catalog: CatalogItem[]; init
           <div className="text-sm font-semibold">Encaisser maintenant (facultatif)</div>
           <div className="grid grid-cols-2 gap-3">
             <Field label="Montant reçu">
-              <Input name="pay_amount" type="number" min={0} max={total} value={pay} onChange={(e) => setPay(e.target.value === "" ? "" : Math.max(0, parseInt(e.target.value) || 0))} />
+              <Input name="pay_amount" type="number" min={0} max={due} value={pay} onChange={(e) => setPay(e.target.value === "" ? "" : Math.max(0, parseInt(e.target.value) || 0))} />
             </Field>
             <Field label="Mode">
               <Select name="pay_method" defaultValue="especes">
@@ -79,7 +81,7 @@ export function InvoiceForm({ catalog, initial }: { catalog: CatalogItem[]; init
             </Field>
           </div>
           <Field label="Référence (n° de transaction, IPM…)"><Input name="pay_reference" /></Field>
-          <button type="button" className="self-start text-sm font-semibold text-primary" onClick={() => setPay(total)}>Tout encaisser ({fcfa(total)})</button>
+          <button type="button" className="self-start text-sm font-semibold text-primary" onClick={() => setPay(due)}>Tout encaisser ({fcfa(due)})</button>
         </div>
         <div className="flex flex-col gap-2 rounded-lg bg-bg p-4 text-sm">
           <div className="flex justify-between"><span>Sous-total</span><span className="tabular-nums">{fcfa(subtotal)}</span></div>
@@ -88,7 +90,9 @@ export function InvoiceForm({ catalog, initial }: { catalog: CatalogItem[]; init
             <Input name="discount" type="number" min={0} max={subtotal} step={50} value={discount} onChange={(e) => setDiscount(Math.min(subtotal, Math.max(0, parseInt(e.target.value) || 0)))} className="w-32 text-right" />
           </div>
           <div className="mt-2 flex justify-between border-t border-line pt-3 text-lg font-bold"><span>Total</span><span className="tabular-nums">{fcfa(total)}</span></div>
-          {pay !== "" && pay > 0 && <div className="flex justify-between text-muted"><span>Reste à payer</span><span className="tabular-nums">{fcfa(Math.max(0, total - pay))}</span></div>}
+          {coverage && <div className="flex justify-between text-info"><span>Part {coverage.name} ({coverage.rate} %)</span><span className="tabular-nums">− {fcfa(payerPart)}</span></div>}
+          {coverage && <div className="flex justify-between font-semibold"><span>Part patient</span><span className="tabular-nums">{fcfa(due)}</span></div>}
+          {pay !== "" && pay > 0 && <div className="flex justify-between text-muted"><span>Reste à payer</span><span className="tabular-nums">{fcfa(Math.max(0, due - pay))}</span></div>}
         </div>
       </div>
     </div>

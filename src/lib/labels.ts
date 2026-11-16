@@ -83,3 +83,23 @@ export const ER_ORIENT: Record<string, string> = {
   domicile: "Retour à domicile", hospitalisation: "Hospitalisation", transfert: "Transfert", decede: "Décès", parti_sans_soins: "Parti sans soins",
 };
 export const PAYER_KIND: Record<string, string> = { csu: "Mutuelle CSU", ipm: "IPM", assurance: "Assurance", etat: "État" };
+export const RX_STATUS: Record<string, { label: string; tone: T }> = {
+  a_dispenser: { label: "À délivrer", tone: "warn" },
+  partielle: { label: "Délivrée en partie", tone: "info" },
+  dispensee: { label: "Délivrée", tone: "ok" },
+  annulee: { label: "Annulée", tone: "neutral" },
+};
+export const MOVE_KIND: Record<string, string> = { entree: "Entrée", dispensation: "Délivrance", ajustement: "Ajustement", perime: "Périmé retiré", retour: "Retour" };
+export const PAYER_STATUS: Record<string, { label: string; tone: T }> = {
+  na: { label: "Sans tiers payant", tone: "neutral" },
+  a_envoyer: { label: "À transmettre", tone: "warn" },
+  envoyee: { label: "Transmise", tone: "info" },
+  payee: { label: "Réglée par l'organisme", tone: "ok" },
+  rejetee: { label: "Rejetée", tone: "danger" },
+};
+export const BATCH_STATUS: Record<string, { label: string; tone: T }> = {
+  preparee: { label: "Préparé", tone: "warn" },
+  envoyee: { label: "Envoyé", tone: "info" },
+  partielle: { label: "Réglé en partie", tone: "warn" },
+  payee: { label: "Réglé", tone: "ok" },
+};

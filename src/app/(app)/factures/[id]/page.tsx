@@ -5,11 +5,11 @@ import { Submit } from "@/components/submit";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr, fcfa, fullName } from "@/lib/format";
-import { INVOICE_STATUS, PAY_METHOD } from "@/lib/labels";
+import { INVOICE_STATUS, PAYER_STATUS, PAY_METHOD } from "@/lib/labels";
 import { BILLING } from "@/lib/types";
-import { addPayment, cancelInvoice } from "../actions";
+import { addPayment, cancelInvoice, resubmit, toggleCoverage } from "../actions";
 
-const OK: Record<string, string> = { creee: "Facture créée.", paiement: "Paiement enregistré.", annulee: "Facture annulée." };
+const OK: Record<string, string> = { creee: "Facture créée.", paiement: "Paiement enregistré.", annulee: "Facture annulée.", couverture: "Prise en charge mise à jour.", renvoyee: "Facture remise dans les envois à l'organisme." };
 const ERR: Record<string, string> = { montant: "Indiquez un montant valide.", motif: "Indiquez le motif de l'annulation." };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
@@ -18,13 +18,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const sp = await searchParams;
   const supabase = await createClient();
   const { data: inv } = await supabase.from("invoices")
-    .select("*, patient:patients(id, first_name, last_name, file_number), items:invoice_items(id, label, quantity, unit_price, kind), payments(id, amount, method, reference, paid_at, receiver:profiles(full_name))")
+    .select("*, payer:payers(name), patient:patients(id, first_name, last_name, file_number), items:invoice_items(id, label, quantity, unit_price, kind), payments(id, amount, method, reference, paid_at, receiver:profiles(full_name))")
     .eq("id", id).maybeSingle();
   if (!inv) notFound();
   const patient = inv.patient as { id: string; first_name: string; last_name: string; file_number: string };
   const items = inv.items as { id: string; label: string; quantity: number; unit_price: number }[];
   const payments = inv.payments as { id: string; amount: number; method: string; reference: string | null; paid_at: string; receiver: { full_name: string } | null }[];
-  const remaining = inv.total - inv.paid;
+  const remaining = inv.patient_amount - inv.paid;
+  const payer = inv.payer as { name: string } | null;
   const open = inv.status !== "annulee" && remaining > 0;
 
   return (
@@ -61,8 +62,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               <div className="flex justify-between"><dt>Sous-total</dt><dd className="tabular-nums">{fcfa(inv.subtotal)}</dd></div>
               {inv.discount > 0 && <div className="flex justify-between"><dt>Remise</dt><dd className="tabular-nums">− {fcfa(inv.discount)}</dd></div>}
               <div className="flex justify-between border-t border-line pt-2 text-base font-bold"><dt>Total</dt><dd className="tabular-nums">{fcfa(inv.total)}</dd></div>
+              {inv.payer_id && <div className="flex justify-between text-info"><dt>Part {payer?.name} ({inv.coverage_rate} %)</dt><dd className="tabular-nums">− {fcfa(inv.payer_amount)}</dd></div>}
+              {inv.payer_id && <div className="flex justify-between font-semibold"><dt>Part patient</dt><dd className="tabular-nums">{fcfa(inv.patient_amount)}</dd></div>}
               <div className="flex justify-between"><dt>Payé</dt><dd className="tabular-nums">{fcfa(inv.paid)}</dd></div>
-              <div className="flex justify-between font-semibold text-danger"><dt>Reste à payer</dt><dd className="tabular-nums">{fcfa(inv.status === "annulee" ? 0 : remaining)}</dd></div>
+              <div className="flex justify-between font-semibold text-danger"><dt>Reste à payer par le patient</dt><dd className="tabular-nums">{fcfa(inv.status === "annulee" ? 0 : remaining)}</dd></div>
             </dl>
           </Card>
           {open && (
@@ -73,6 +76,21 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 <Field label="Référence"><Input name="reference" placeholder="n° de transaction Wave, OM…" /></Field>
                 <Submit>Enregistrer le paiement</Submit>
               </form>
+            </Card>
+          )}
+          {(inv.payer_id || inv.no_coverage) && inv.status !== "annulee" && (
+            <Card title="Tiers payant">
+              <div className="flex flex-col gap-3 text-sm">
+                <div><Badge tone={PAYER_STATUS[inv.payer_status]?.tone}>{PAYER_STATUS[inv.payer_status]?.label}</Badge></div>
+                {inv.rejection_reason && <p className="text-danger">Motif du rejet : {inv.rejection_reason}</p>}
+                {inv.batch_id && <Link className="text-primary" href={`/tiers-payant/${inv.batch_id}`}>Voir le bordereau</Link>}
+                {["admin", "caisse"].includes(staff.role) && ["na", "a_envoyer"].includes(inv.payer_status) && inv.paid === 0 && (
+                  <form action={toggleCoverage.bind(null, id)}><Submit variant="secondary">{inv.payer_id ? "Retirer la prise en charge" : "Appliquer la prise en charge"}</Submit></form>
+                )}
+                {["admin", "caisse"].includes(staff.role) && inv.payer_status === "rejetee" && (
+                  <form action={resubmit.bind(null, id)}><Submit variant="secondary">Corrigée : renvoyer à l&apos;organisme</Submit></form>
+                )}
+              </div>
             </Card>
           )}
           {staff.role === "admin" && inv.status !== "annulee" && (

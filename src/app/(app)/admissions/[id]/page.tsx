@@ -9,6 +9,7 @@ import { ADM_SOURCE, ADM_STATUS } from "@/lib/labels";
 import { rightsState } from "@/lib/refs";
 import { BILLING, WARD_ROLES } from "@/lib/types";
 import { dischargePatient, transferBed, updateStay } from "../actions";
+import { billStay } from "../../factures/actions";
 
 export const metadata = { title: "Séjour" };
 const OK: Record<string, string> = { admis: "Patient admis : le lit est maintenant occupé.", transfere: "Transfert effectué : l'ancien lit passe en nettoyage.", sorti: "Sortie enregistrée : le lit passe en nettoyage.", modifie: "Séjour mis à jour." };
@@ -47,7 +48,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         actions={<>
           <LinkButton variant="secondary" href={`/patients/${p.id}`}>Dossier patient</LinkButton>
           {!open && <LinkButton variant="secondary" href={`/admissions/${id}/sortie`}>Imprimer le bulletin de sortie</LinkButton>}
-          {can(staff, BILLING) && <LinkButton href={`/factures/nouvelle?patient=${p.id}&sejour=${id}`}>Facturer le séjour</LinkButton>}
+          {open && can(staff, ["admin", "medecin"]) && <LinkButton variant="secondary" href={`/prescriptions/nouvelle?patient=${p.id}&sejour=${id}`}>Prescrire</LinkButton>}
+          {can(staff, BILLING) && <form action={billStay.bind(null, id)}><Submit>Facturer le séjour</Submit></form>}
         </>}
       />
       {sp.ok && <Notice tone="ok">{OK[sp.ok] ?? "Enregistré."}</Notice>}
@@ -131,7 +133,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               <div className="flex justify-between"><dt>Part {p.payer?.name ?? "organisme"} ({rights === "ouverts" ? p.coverage_rate : 0} %)</dt><dd className="tabular-nums">− {fcfa(share)}</dd></div>
               <div className="flex justify-between border-t border-line pt-2 font-bold"><dt>Reste à charge patient</dt><dd className="tabular-nums">{fcfa(cost - share)}</dd></div>
             </dl>
-            <p className="mt-3 text-xs text-muted">Hors actes, examens et médicaments, facturés séparément.</p>
+            <p className="mt-3 text-xs text-muted">« Facturer le séjour » ajoute les journées et les médicaments délivrés non encore facturés ; la part de l&apos;organisme est appliquée automatiquement.</p>
           </Card>
         </div>
       </div>

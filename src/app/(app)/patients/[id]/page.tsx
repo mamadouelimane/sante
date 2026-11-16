@@ -5,7 +5,7 @@ import { Submit } from "@/components/submit";
 import { can, getStaff } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { age, dateFr, dateTimeFr, fcfa, fullName } from "@/lib/format";
-import { ADM_STATUS, APPT_STATUS, ER_STATUS, INVOICE_STATUS, LAB_STATUS, OPD_STATUS, TRIAGE } from "@/lib/labels";
+import { ADM_STATUS, APPT_STATUS, ER_STATUS, RX_STATUS, INVOICE_STATUS, LAB_STATUS, OPD_STATUS, TRIAGE } from "@/lib/labels";
 import { getPayers, rightsState } from "@/lib/refs";
 import { BILLING, CLINICAL, FRONT, LAB_ROLES, WARD_ROLES } from "@/lib/types";
 import { updatePatient } from "../actions";
@@ -22,7 +22,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { data: p } = await supabase.from("patients").select("*").eq("id", id).maybeSingle();
   if (!p) notFound();
 
-  const [appts, visits, labs, invoices, adms, ers, payers, payer] = await Promise.all([
+  const [appts, visits, labs, invoices, adms, ers, payers, payer, rxs] = await Promise.all([
     supabase.from("appointments").select("id, start_at, status, reason, doctor:profiles(full_name)").eq("patient_id", id).order("start_at", { ascending: false }).limit(20),
     supabase.from("opd_visits").select("id, visit_date, status, reason, doctor:profiles(full_name), notes:opd_notes(diagnosis)").eq("patient_id", id).order("created_at", { ascending: false }).limit(20),
     can(staff, LAB_ROLES) ? supabase.from("lab_orders").select("id, created_at, status, items:lab_order_items(test_name)").eq("patient_id", id).order("created_at", { ascending: false }).limit(20) : Promise.resolve({ data: [] }),
@@ -31,7 +31,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     supabase.from("er_visits").select("id, arrived_at, triage, complaint, status, orientation").eq("patient_id", id).order("arrived_at", { ascending: false }).limit(20),
     getPayers(),
     p.payer_id ? supabase.from("payers").select("name, kind").eq("id", p.payer_id).maybeSingle() : Promise.resolve({ data: null }),
+    can(staff, ["admin", "medecin", "infirmier", "pharmacie"]) ? supabase.from("prescriptions").select("id, number, created_at, status, items:prescription_items(drug:drugs(dci))").eq("patient_id", id).order("created_at", { ascending: false }).limit(20) : Promise.resolve({ data: [] }),
   ]);
+  type Rx = { id: string; number: number; created_at: string; status: string; items: { drug: { dci: string } }[] };
   type Adm = { id: string; number: number; admitted_at: string; discharged_at: string | null; status: string; diagnosis: string | null; ward: { name: string } | null; bed: { number: string } | null };
   const admList = (adms.data ?? []) as unknown as Adm[];
   const current = admList.find((x) => x.status === "en_cours");
@@ -54,6 +56,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             {can(staff, FRONT) && <LinkButton variant="secondary" href={`/rendez-vous?nouveau=1&patient=${id}`}>+ Rendez-vous</LinkButton>}
             {can(staff, WARD_ROLES) && !current && <LinkButton variant="secondary" href={`/admissions/nouvelle?patient=${id}`}>Hospitaliser</LinkButton>}
             {can(staff, WARD_ROLES) && <LinkButton variant="secondary" href={`/urgences?patient=${id}`}>Urgences</LinkButton>}
+            {can(staff, ["admin", "medecin"]) && <LinkButton variant="secondary" href={`/prescriptions/nouvelle?patient=${id}`}>Prescrire</LinkButton>}
             {can(staff, BILLING) && <LinkButton href={`/factures/nouvelle?patient=${id}`}>+ Facture</LinkButton>}
           </>
         }
@@ -93,6 +96,20 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                     </tr>
                   )),
                 ]}
+              </Table>
+            </Card>
+          )}
+          {((rxs.data ?? []) as unknown as Rx[]).length > 0 && (
+            <Card title="Ordonnances">
+              <Table head={["N°", "Date", "Médicaments", "Statut"]}>
+                {((rxs.data ?? []) as unknown as Rx[]).map((r) => (
+                  <tr key={r.id}>
+                    <Td><Link className="text-primary" href={`/prescriptions/${r.id}`}>{r.number}</Link></Td>
+                    <Td>{dateFr(r.created_at)}</Td>
+                    <Td className="text-muted">{r.items.map((i) => i.drug.dci).join(", ")}</Td>
+                    <Td><Badge tone={RX_STATUS[r.status]?.tone}>{RX_STATUS[r.status]?.label}</Badge></Td>
+                  </tr>
+                ))}
               </Table>
             </Card>
           )}
