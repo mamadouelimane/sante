@@ -18,7 +18,7 @@ function RowsTable({ rows, money = true, unit = "Nombre" }: { rows: { label: str
 }
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
-  await requireRole(["admin"]);
+  await requireRole(["admin", "direction"]);
   const p = period(await searchParams);
   const supabase = await createClient();
   const r = await buildReports(supabase, p);

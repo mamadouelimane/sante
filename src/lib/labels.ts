@@ -7,6 +7,8 @@ export const ROLE_LABEL: Record<Role, string> = {
   accueil: "Accueil",
   labo: "Laboratoire",
   caisse: "Caisse",
+  pharmacie: "Pharmacie",
+  direction: "Direction",
 };
 
 export const APPT_STATUS: Record<string, { label: string; tone: "neutral" | "ok" | "warn" | "danger" | "info" | "primary" }> = {
@@ -47,3 +49,37 @@ export const PAY_METHOD: Record<string, string> = {
   assurance: "Assurance / IPM",
   autre: "Autre",
 };
+
+type T = "neutral" | "ok" | "warn" | "danger" | "info" | "primary";
+export const BED_STATUS: Record<string, { label: string; tone: T }> = {
+  libre: { label: "Libre", tone: "ok" },
+  occupe: { label: "Occupé", tone: "primary" },
+  nettoyage: { label: "Nettoyage", tone: "warn" },
+  bloque: { label: "Bloqué", tone: "danger" },
+};
+export const ADM_STATUS: Record<string, { label: string; tone: T }> = {
+  en_cours: { label: "Hospitalisé", tone: "primary" },
+  sortie: { label: "Sorti", tone: "ok" },
+  transfere: { label: "Transféré", tone: "info" },
+  decede: { label: "Décédé", tone: "neutral" },
+};
+export const ADM_SOURCE: Record<string, string> = {
+  consultation: "Consultation", urgences: "Urgences", programmee: "Programmée", reference: "Référence", autre: "Autre",
+};
+export const TRIAGE: Record<number, { label: string; tone: T; delay: number }> = {
+  1: { label: "N1 · Immédiat", tone: "danger", delay: 0 },
+  2: { label: "N2 · Très urgent", tone: "danger", delay: 10 },
+  3: { label: "N3 · Urgent", tone: "warn", delay: 30 },
+  4: { label: "N4 · Peu urgent", tone: "info", delay: 60 },
+  5: { label: "N5 · Non urgent", tone: "neutral", delay: 120 },
+};
+export const ER_STATUS: Record<string, { label: string; tone: T }> = {
+  attente: { label: "En attente", tone: "warn" },
+  en_soins: { label: "En soins", tone: "primary" },
+  observation: { label: "Observation", tone: "info" },
+  sorti: { label: "Sorti", tone: "neutral" },
+};
+export const ER_ORIENT: Record<string, string> = {
+  domicile: "Retour à domicile", hospitalisation: "Hospitalisation", transfert: "Transfert", decede: "Décès", parti_sans_soins: "Parti sans soins",
+};
+export const PAYER_KIND: Record<string, string> = { csu: "Mutuelle CSU", ipm: "IPM", assurance: "Assurance", etat: "État" };

@@ -1,0 +1,140 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Badge, Card, Field, Input, LinkButton, Notice, PageHeader, Select, Textarea } from "@/components/ui";
+import { Submit } from "@/components/submit";
+import { can, requireRole } from "@/lib/session";
+import { createClient } from "@/lib/supabase/server";
+import { dateFr, dateTimeFr, days, fcfa, fullName } from "@/lib/format";
+import { ADM_SOURCE, ADM_STATUS } from "@/lib/labels";
+import { rightsState } from "@/lib/refs";
+import { BILLING, WARD_ROLES } from "@/lib/types";
+import { dischargePatient, transferBed, updateStay } from "../actions";
+
+export const metadata = { title: "Séjour" };
+const OK: Record<string, string> = { admis: "Patient admis : le lit est maintenant occupé.", transfere: "Transfert effectué : l'ancien lit passe en nettoyage.", sorti: "Sortie enregistrée : le lit passe en nettoyage.", modifie: "Séjour mis à jour." };
+
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
+  const { id } = await params;
+  const sp = await searchParams;
+  const staff = await requireRole([...WARD_ROLES, "direction"]);
+  const supabase = await createClient();
+  const { data: a } = await supabase.from("admissions")
+    .select("*, patient:patients(id, first_name, last_name, file_number, birth_date, sex, phone, allergies, conditions, blood_group, payer_id, coverage_rate, rights_until, payer:payers(name)), ward:wards(id, name, daily_rate), bed:beds(id, number, room), doctor:profiles!admissions_doctor_id_fkey(id, full_name)")
+    .eq("id", id).maybeSingle();
+  if (!a) notFound();
+  type P = { id: string; first_name: string; last_name: string; file_number: string; birth_date: string | null; sex: string | null; phone: string | null; allergies: string[]; conditions: string[]; blood_group: string | null; payer_id: string | null; coverage_rate: number; rights_until: string | null; payer: { name: string } | null };
+  const p = a.patient as P;
+  const ward = a.ward as { id: string; name: string; daily_rate: number };
+  const bed = a.bed as { id: string; number: string; room: string | null } | null;
+  const doctor = a.doctor as { id: string; full_name: string } | null;
+  const open = a.status === "en_cours";
+  const writable = can(staff, WARD_ROLES);
+  const n = days(a.admitted_at, a.discharged_at);
+  const cost = n * ward.daily_rate;
+  const rights = rightsState(p);
+  const share = rights === "ouverts" ? Math.round((cost * p.coverage_rate) / 100) : 0;
+
+  const [{ data: freeBeds }, { data: doctors }] = await Promise.all([
+    open ? supabase.from("beds").select("id, number, ward:wards(name)").eq("status", "libre").order("number") : Promise.resolve({ data: [] }),
+    supabase.from("profiles").select("id, full_name").eq("role", "medecin").eq("active", true).order("full_name"),
+  ]);
+
+  return (
+    <>
+      <PageHeader
+        title={`Séjour n° ${a.number} — ${fullName(p)}`}
+        subtitle={`${ward.name}${bed ? ` · lit ${bed.number}${bed.room ? ` (${bed.room})` : ""}` : ""} · entré le ${dateTimeFr(a.admitted_at)}${a.discharged_at ? ` · sorti le ${dateTimeFr(a.discharged_at)}` : ""}`}
+        actions={<>
+          <LinkButton variant="secondary" href={`/patients/${p.id}`}>Dossier patient</LinkButton>
+          {!open && <LinkButton variant="secondary" href={`/admissions/${id}/sortie`}>Imprimer le bulletin de sortie</LinkButton>}
+          {can(staff, BILLING) && <LinkButton href={`/factures/nouvelle?patient=${p.id}&sejour=${id}`}>Facturer le séjour</LinkButton>}
+        </>}
+      />
+      {sp.ok && <Notice tone="ok">{OK[sp.ok] ?? "Enregistré."}</Notice>}
+      {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
+      {(p.allergies ?? []).length > 0 && <Notice tone="danger"><b>Allergies :</b> {p.allergies.join(", ")}</Notice>}
+      {open && !a.rights_checked && rights !== "aucun" && <Notice tone="warn">Les droits de prise en charge n&apos;ont pas encore été vérifiés pour ce séjour.</Notice>}
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        <div className="flex flex-col gap-6 lg:col-span-2">
+          <Card title="Séjour">
+            <dl className="grid gap-3 text-sm sm:grid-cols-3">
+              <div><dt className="text-muted">Statut</dt><dd><Badge tone={ADM_STATUS[a.status]?.tone}>{ADM_STATUS[a.status]?.label}</Badge></dd></div>
+              <div><dt className="text-muted">Provenance</dt><dd>{ADM_SOURCE[a.source] ?? a.source}</dd></div>
+              <div><dt className="text-muted">Durée</dt><dd className="font-semibold">{n} jour(s)</dd></div>
+              <div><dt className="text-muted">Motif</dt><dd>{a.reason ?? "—"}</dd></div>
+              <div><dt className="text-muted">Diagnostic</dt><dd>{a.diagnosis ?? "—"}</dd></div>
+              <div><dt className="text-muted">Médecin</dt><dd>{doctor?.full_name ?? "—"}</dd></div>
+            </dl>
+            {a.discharge_summary && <div className="mt-4 rounded-lg bg-bg p-3 text-sm"><b>Compte rendu de sortie :</b><p className="mt-1 whitespace-pre-wrap">{a.discharge_summary}</p></div>}
+            {open && writable && (
+              <form action={updateStay.bind(null, id)} className="mt-5 grid gap-3 border-t border-line pt-4 sm:grid-cols-3">
+                <Field label="Diagnostic"><Input name="diagnosis" defaultValue={a.diagnosis ?? ""} /></Field>
+                <Field label="Médecin responsable">
+                  <Select name="doctor_id" defaultValue={doctor?.id ?? ""}><option value="">—</option>{(doctors ?? []).map((d) => <option key={d.id} value={d.id}>{d.full_name}</option>)}</Select>
+                </Field>
+                <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" name="rights_checked" value="1" defaultChecked={a.rights_checked} className="h-4 w-4" /> Droits vérifiés</label>
+                <div className="sm:col-span-3"><Submit variant="secondary">Mettre à jour</Submit></div>
+              </form>
+            )}
+          </Card>
+
+          {open && writable && (
+            <Card title="Transfert de lit">
+              {(freeBeds ?? []).length === 0 ? <p className="text-sm text-muted">Aucun lit libre.</p> : (
+                <form action={transferBed.bind(null, id)} className="flex flex-wrap items-end gap-3">
+                  <Field label="Nouveau lit" className="min-w-64 flex-1">
+                    <Select name="bed_id" required defaultValue="">
+                      <option value="" disabled>— Choisir —</option>
+                      {((freeBeds ?? []) as unknown as { id: string; number: string; ward: { name: string } }[]).map((b) => <option key={b.id} value={b.id}>{b.ward.name} — lit {b.number}</option>)}
+                    </Select>
+                  </Field>
+                  <Submit variant="secondary">Transférer</Submit>
+                </form>
+              )}
+            </Card>
+          )}
+
+          {open && writable && (
+            <Card title="Sortie du patient">
+              <form action={dischargePatient.bind(null, id)} className="grid gap-4 sm:grid-cols-2">
+                <Field label="Mode de sortie">
+                  <Select name="status" defaultValue="sortie">
+                    <option value="sortie">Retour à domicile</option>
+                    <option value="transfere">Transfert vers un autre établissement</option>
+                    <option value="decede">Décès</option>
+                  </Select>
+                </Field>
+                <Field label="Diagnostic de sortie"><Input name="diagnosis" defaultValue={a.diagnosis ?? ""} /></Field>
+                <Field label="Compte rendu de sortie *" className="sm:col-span-2">
+                  <Textarea name="discharge_summary" required placeholder="Évolution, traitement de sortie, rendez-vous de contrôle…" />
+                </Field>
+                <div className="sm:col-span-2"><Submit variant="danger">Enregistrer la sortie</Submit></div>
+              </form>
+            </Card>
+          )}
+        </div>
+
+        <div className="flex flex-col gap-6">
+          <Card title="Patient">
+            <dl className="grid gap-2 text-sm">
+              <div><dt className="text-muted">Dossier</dt><dd><Link className="text-primary" href={`/patients/${p.id}`}>{p.file_number}</Link></dd></div>
+              <div><dt className="text-muted">Naissance</dt><dd>{dateFr(p.birth_date)} · {p.sex === "F" ? "Femme" : p.sex === "M" ? "Homme" : "—"}</dd></div>
+              <div><dt className="text-muted">Téléphone</dt><dd>{p.phone ?? "—"}</dd></div>
+              <div><dt className="text-muted">Groupe sanguin</dt><dd>{p.blood_group ?? "—"}</dd></div>
+              <div><dt className="text-muted">Antécédents</dt><dd>{(p.conditions ?? []).join(", ") || "—"}</dd></div>
+            </dl>
+          </Card>
+          <Card title="Estimation des frais de séjour">
+            <dl className="grid gap-2 text-sm">
+              <div className="flex justify-between"><dt>{n} j × {fcfa(ward.daily_rate)}</dt><dd className="font-semibold tabular-nums">{fcfa(cost)}</dd></div>
+              <div className="flex justify-between"><dt>Part {p.payer?.name ?? "organisme"} ({rights === "ouverts" ? p.coverage_rate : 0} %)</dt><dd className="tabular-nums">− {fcfa(share)}</dd></div>
+              <div className="flex justify-between border-t border-line pt-2 font-bold"><dt>Reste à charge patient</dt><dd className="tabular-nums">{fcfa(cost - share)}</dd></div>
+            </dl>
+            <p className="mt-3 text-xs text-muted">Hors actes, examens et médicaments, facturés séparément.</p>
+          </Card>
+        </div>
+      </div>
+    </>
+  );
+}

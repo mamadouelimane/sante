@@ -1,0 +1,15 @@
+import { createClient } from "./supabase/server";
+import type { PayerOpt } from "@/app/(app)/patients/patient-form";
+
+export async function getPayers(): Promise<PayerOpt[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("payers").select("id, name, kind, rate").eq("active", true).order("name");
+  return data ?? [];
+}
+
+/** Droits du patient : couverts, expirés ou absents. */
+export function rightsState(p: { payer_id: string | null; rights_until: string | null }) {
+  if (!p.payer_id) return "aucun" as const;
+  if (p.rights_until && p.rights_until < new Date().toISOString().slice(0, 10)) return "expires" as const;
+  return "ouverts" as const;
+}

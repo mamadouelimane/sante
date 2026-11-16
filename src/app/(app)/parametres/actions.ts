@@ -4,10 +4,10 @@ import { revalidatePath } from "next/cache";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/session";
 import { str, toInt } from "@/lib/format";
-import type { Role } from "@/lib/types";
+import { ALL_ROLES, type Role } from "@/lib/types";
 import { parseParams } from "@/lib/lab";
 
-const ROLES: Role[] = ["admin", "medecin", "infirmier", "accueil", "labo", "caisse"];
+const ROLES: Role[] = ALL_ROLES;
 function back(path: string, err?: string | null): never {
   revalidatePath(path);
   redirect(err ? `${path}?erreur=${encodeURIComponent(err)}` : `${path}?ok=1`);
@@ -131,4 +131,56 @@ export async function updateStaff(f: FormData) {
     department_id: str(f.get("department_id")), consultation_fee: Math.max(0, toInt(f.get("consultation_fee"))), active: f.get("active") !== "0",
   }).eq("id", id);
   back("/parametres/personnel", error?.message);
+}
+
+// ---- organismes payeurs
+export async function savePayer(f: FormData) {
+  const staff = await requireRole(["admin"]);
+  const supabase = await createClient();
+  const id = str(f.get("id"));
+  const kind = str(f.get("kind")) ?? "csu";
+  const row = {
+    clinic_id: staff.clinic_id, name: str(f.get("name")) ?? "", kind: ["csu", "ipm", "assurance", "etat"].includes(kind) ? kind : "csu",
+    rate: Math.max(0, Math.min(100, toInt(f.get("rate"), 80))), delay_days: Math.max(0, toInt(f.get("delay_days"), 60)), active: f.get("active") !== "0",
+  };
+  const { error } = id ? await supabase.from("payers").update(row).eq("id", id) : await supabase.from("payers").insert(row);
+  back("/parametres/payeurs", error?.code === "23505" ? "Cet organisme existe déjà." : error?.message);
+}
+
+// ---- unités et lits
+export async function saveWard(f: FormData) {
+  const staff = await requireRole(["admin"]);
+  const supabase = await createClient();
+  const id = str(f.get("id"));
+  const row = {
+    clinic_id: staff.clinic_id, name: str(f.get("name")) ?? "", kind: str(f.get("kind")) ?? "medecine",
+    daily_rate: Math.max(0, toInt(f.get("daily_rate"), 10000)), active: f.get("active") !== "0",
+  };
+  const { data, error } = id ? await supabase.from("wards").update(row).eq("id", id).select("id").single() : await supabase.from("wards").insert(row).select("id").single();
+  if (error) back("/parametres/unites", error.code === "23505" ? "Cette unité existe déjà." : error.message);
+  const add = Math.min(60, Math.max(0, toInt(f.get("add_beds"), 0)));
+  if (add > 0) {
+    const prefix = (str(f.get("prefix")) ?? row.name.slice(0, 1)).toUpperCase().slice(0, 3);
+    const { data: existing } = await supabase.from("beds").select("number").eq("ward_id", data!.id);
+    const taken = new Set((existing ?? []).map((b) => b.number));
+    const rows = [];
+    for (let i = 1; rows.length < add && i < 500; i++) {
+      const n = prefix + String(i).padStart(2, "0");
+      if (!taken.has(n)) rows.push({ clinic_id: staff.clinic_id, ward_id: data!.id, number: n, room: `Salle ${Math.floor((i - 1) / 4) + 1}` });
+    }
+    const { error: e2 } = await supabase.from("beds").insert(rows);
+    if (e2) back("/parametres/unites", e2.message);
+  }
+  back("/parametres/unites");
+}
+
+export async function deleteBed(f: FormData) {
+  await requireRole(["admin"]);
+  const supabase = await createClient();
+  const id = str(f.get("id"));
+  const { data: b } = await supabase.from("beds").select("status").eq("id", id ?? "").maybeSingle();
+  if (!b) back("/parametres/unites", "Lit introuvable.");
+  if (b!.status === "occupe") back("/parametres/unites", "Impossible de supprimer un lit occupé.");
+  const { error } = await supabase.from("beds").delete().eq("id", id!);
+  back("/parametres/unites", error ? "Ce lit a un historique de séjours : bloquez-le plutôt que de le supprimer." : null);
 }

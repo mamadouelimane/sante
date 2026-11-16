@@ -39,3 +39,13 @@ export function str(v: FormDataEntryValue | null) {
   const s = String(v ?? "").trim();
   return s.length ? s : null;
 }
+
+/** Nombre de journées d'un séjour (toute journée entamée compte). */
+export function days(from: string, to?: string | null) {
+  const d = (new Date(to ?? Date.now()).getTime() - new Date(from).getTime()) / 86_400_000;
+  return Math.max(1, Math.ceil(d));
+}
+/** Minutes écoulées depuis une date. */
+export function minutesSince(from: string, to?: string | null) {
+  return Math.max(0, Math.round((new Date(to ?? Date.now()).getTime() - new Date(from).getTime()) / 60_000));
+}

@@ -1,4 +1,5 @@
-export type Role = "admin" | "medecin" | "infirmier" | "accueil" | "labo" | "caisse";
+export type Role = "admin" | "medecin" | "infirmier" | "accueil" | "labo" | "caisse" | "pharmacie" | "direction";
+export const ALL_ROLES: Role[] = ["admin", "medecin", "infirmier", "accueil", "labo", "caisse", "pharmacie", "direction"];
 
 export type Staff = {
   id: string;
@@ -15,3 +16,7 @@ export const CLINICAL: Role[] = ["admin", "medecin", "infirmier"];
 export const LAB_ROLES: Role[] = ["admin", "medecin", "infirmier", "labo"];
 export const BILLING: Role[] = ["admin", "accueil", "caisse"];
 export const FRONT: Role[] = ["admin", "medecin", "infirmier", "accueil"];
+
+export const WARD_ROLES: Role[] = ["admin", "medecin", "infirmier", "accueil"];
+export const ER_ROLES: Role[] = ["admin", "medecin", "infirmier", "accueil"];
+export const VIEW_ALL: Role[] = ["admin", "direction"];

@@ -1,0 +1,159 @@
+import Link from "next/link";
+import { Badge, Button, Card, Field, Input, Notice, PageHeader, Select, Stat, Table, Td } from "@/components/ui";
+import { Submit } from "@/components/submit";
+import { can, requireRole } from "@/lib/session";
+import { createClient } from "@/lib/supabase/server";
+import { fullName, minutesSince, timeFr } from "@/lib/format";
+import { ER_ORIENT, ER_STATUS, TRIAGE } from "@/lib/labels";
+import { CLINICAL, ER_ROLES } from "@/lib/types";
+import { orientPatient, registerArrival, takeCharge, updateEr } from "./actions";
+
+export const metadata = { title: "Urgences" };
+const OK: Record<string, string> = { arrivee: "Arrivée enregistrée et triée.", sorti: "Sortie des urgences enregistrée.", maj: "Passage mis à jour." };
+const VITALS: [string, string][] = [["ta", "TA"], ["fc", "FC"], ["fr", "FR"], ["spo2", "SpO₂"], ["temp", "T°"], ["glasgow", "GCS"], ["eva", "EVA"]];
+
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  const staff = await requireRole([...ER_ROLES, "direction"]);
+  const sp = await searchParams;
+  const supabase = await createClient();
+  const q = (sp.q ?? "").trim();
+  const since = new Date(Date.now() - 24 * 3_600_000).toISOString();
+
+  const [{ data: active }, { data: done }, chosen] = await Promise.all([
+    supabase.from("er_visits").select("id, arrived_at, seen_at, triage, complaint, vitals, box, status, notes, patient:patients(id, first_name, last_name, file_number, birth_date, allergies), doctor:profiles!er_visits_doctor_id_fkey(full_name)")
+      .neq("status", "sorti").order("triage").order("arrived_at"),
+    supabase.from("er_visits").select("id, arrived_at, seen_at, left_at, triage, orientation").eq("status", "sorti").gte("arrived_at", since),
+    sp.patient ? supabase.from("patients").select("id, first_name, last_name, file_number, allergies").eq("id", sp.patient).maybeSingle() : Promise.resolve({ data: null }),
+  ]);
+  let matches: { id: string; first_name: string; last_name: string; file_number: string; phone: string | null }[] = [];
+  if (q && !chosen.data) {
+    const safe = q.replace(/[%,()]/g, " ");
+    const { data } = await supabase.from("patients").select("id, first_name, last_name, file_number, phone")
+      .or(`last_name.ilike.%${safe}%,first_name.ilike.%${safe}%,phone.ilike.%${safe}%,file_number.ilike.%${safe}%,nin.ilike.%${safe}%`).limit(8);
+    matches = data ?? [];
+  }
+  type E = { id: string; arrived_at: string; seen_at: string | null; triage: number; complaint: string; vitals: Record<string, string | number>; box: string | null; status: string; notes: string | null;
+    patient: { id: string; first_name: string; last_name: string; file_number: string; birth_date: string | null; allergies: string[] } | null; doctor: { full_name: string } | null };
+  const rows = (active ?? []) as unknown as E[];
+  const waiting = rows.filter((r) => r.status === "attente");
+  const late = waiting.filter((r) => minutesSince(r.arrived_at) > TRIAGE[r.triage].delay);
+  const seen = (done ?? []).filter((d) => d.seen_at);
+  const avgWait = seen.length ? Math.round(seen.reduce((s, d) => s + minutesSince(d.arrived_at, d.seen_at), 0) / seen.length) : null;
+  const psp = (done ?? []).filter((d) => d.orientation === "parti_sans_soins").length;
+  const clinical = can(staff, CLINICAL);
+  const writable = can(staff, ER_ROLES);
+  const patient = chosen.data;
+
+  return (
+    <>
+      <PageHeader title="Urgences" subtitle="Tri à l'arrivée, prise en charge et orientation" />
+      {sp.ok && <Notice tone="ok">{OK[sp.ok]}</Notice>}
+      {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
+      <div className="mb-6 grid gap-4 sm:grid-cols-4">
+        <Stat label="Présents" value={rows.length} hint={`${waiting.length} en attente`} />
+        <Stat label="Délai de tri dépassé" value={late.length} hint="selon le niveau N1 à N5" />
+        <Stat label="Attente moyenne (24 h)" value={avgWait === null ? "—" : `${avgWait} min`} hint="arrivée → prise en charge" />
+        <Stat label="Sorties (24 h)" value={(done ?? []).length} hint={psp ? `dont ${psp} parti(s) sans soins` : undefined} />
+      </div>
+
+      {writable && (
+        <Card title="Nouvelle arrivée" className="mb-6">
+          {!patient && (
+            <form className="mb-4 flex gap-2">
+              <Input name="q" defaultValue={q} placeholder="Patient connu ? Nom, téléphone, dossier, NIN" />
+              <Button variant="secondary" type="submit">Chercher</Button>
+            </form>
+          )}
+          {q && !patient && (
+            <ul className="mb-4 divide-y divide-line rounded-lg border border-line">
+              {matches.length === 0 && <li className="px-3 py-2 text-sm text-muted">Aucun patient trouvé — saisissez l&apos;identité ci-dessous.</li>}
+              {matches.map((m) => (
+                <li key={m.id} className="flex items-center justify-between px-3 py-2 text-sm">
+                  <span><b>{fullName(m)}</b> <span className="text-muted">· {m.file_number}{m.phone ? ` · ${m.phone}` : ""}</span></span>
+                  <Link className="font-semibold text-primary" href={`/urgences?patient=${m.id}`}>Choisir</Link>
+                </li>
+              ))}
+            </ul>
+          )}
+          <form action={registerArrival} className="grid gap-3 sm:grid-cols-4">
+            {patient ? (
+              <div className="flex items-center gap-2 text-sm sm:col-span-4">
+                <input type="hidden" name="patient_id" value={patient.id} />
+                <b>{fullName(patient)}</b> <span className="text-muted">{patient.file_number}</span>
+                {(patient.allergies ?? []).length > 0 && <Badge tone="danger">Allergie : {patient.allergies.join(", ")}</Badge>}
+                <Link className="ml-auto text-primary" href="/urgences">Autre patient</Link>
+              </div>
+            ) : (
+              <>
+                <Field label="Nom" hint="Vide = patient non identifié"><Input name="last_name" /></Field>
+                <Field label="Prénom"><Input name="first_name" /></Field>
+                <Field label="Sexe"><Select name="sex" defaultValue=""><option value="">—</option><option value="F">Femme</option><option value="M">Homme</option></Select></Field>
+                <Field label="Téléphone"><Input name="phone" type="tel" /></Field>
+              </>
+            )}
+            <Field label="Niveau de tri *">
+              <Select name="triage" defaultValue="3">{[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{TRIAGE[n].label}</option>)}</Select>
+            </Field>
+            <Field label="Motif de recours *" className="sm:col-span-2"><Input name="complaint" required placeholder="Douleur thoracique, traumatisme…" /></Field>
+            <Field label="Box"><Input name="box" placeholder="Box 2" /></Field>
+            <div className="grid grid-cols-4 gap-2 sm:col-span-4 sm:grid-cols-7">
+              {VITALS.map(([k, l]) => <Field key={k} label={l}><Input name={k} inputMode="decimal" /></Field>)}
+            </div>
+            <div className="sm:col-span-4"><Submit>Enregistrer l&apos;arrivée</Submit></div>
+          </form>
+        </Card>
+      )}
+
+      <Table head={["Tri", "Patient", "Arrivée", "Attente", "Motif / constantes", "Statut", ""]} empty="Personne aux urgences.">
+        {rows.map((r) => {
+          const wait = minutesSince(r.arrived_at, r.seen_at);
+          const over = r.status === "attente" && wait > TRIAGE[r.triage].delay;
+          return (
+            <tr key={r.id} className={over ? "bg-danger-soft/50" : ""}>
+              <Td><Badge tone={TRIAGE[r.triage].tone}>{TRIAGE[r.triage].label}</Badge></Td>
+              <Td>
+                {r.patient ? <Link className="font-semibold text-primary" href={`/patients/${r.patient.id}`}>{fullName(r.patient)}</Link> : "—"}
+                <div className="text-xs text-muted">{r.patient?.file_number}{r.box ? ` · ${r.box}` : ""}</div>
+                {(r.patient?.allergies ?? []).length > 0 && <div className="text-xs font-semibold text-danger">Allergie : {r.patient!.allergies.join(", ")}</div>}
+              </Td>
+              <Td className="tabular-nums">{timeFr(r.arrived_at)}</Td>
+              <Td className={`tabular-nums ${over ? "font-bold text-danger" : ""}`}>{wait} min{over ? " ⚠" : ""}</Td>
+              <Td>
+                {r.complaint}
+                <div className="text-xs text-muted">{VITALS.filter(([k]) => r.vitals?.[k] !== undefined).map(([k, l]) => `${l} ${r.vitals[k]}`).join(" · ")}</div>
+                {r.notes && <div className="text-xs">{r.notes}</div>}
+              </Td>
+              <Td><Badge tone={ER_STATUS[r.status]?.tone}>{ER_STATUS[r.status]?.label}</Badge>{r.doctor && <div className="text-xs text-muted">{r.doctor.full_name}</div>}</Td>
+              <Td className="min-w-72">
+                <div className="flex flex-col items-end gap-2">
+                  {clinical && r.status === "attente" && <form action={takeCharge.bind(null, r.id)}><Submit className="px-3 py-1" pendingText="…">Prendre en charge</Submit></form>}
+                  {clinical && r.status !== "attente" && (
+                    <details className="w-full text-right">
+                      <summary className="cursor-pointer text-sm font-semibold text-primary">Notes / re-tri</summary>
+                      <form action={updateEr.bind(null, r.id)} className="mt-2 flex flex-col gap-2 text-left">
+                        <Select name="triage" defaultValue={String(r.triage)}>{[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{TRIAGE[n].label}</option>)}</Select>
+                        <Input name="box" defaultValue={r.box ?? ""} placeholder="Box" />
+                        <Input name="notes" defaultValue={r.notes ?? ""} placeholder="Notes" />
+                        <label className="text-xs"><input type="checkbox" name="observation" value="1" defaultChecked={r.status === "observation"} /> Mettre en observation</label>
+                        <Submit variant="secondary" className="px-3 py-1">Enregistrer</Submit>
+                      </form>
+                    </details>
+                  )}
+                  {writable && (
+                    <form action={orientPatient.bind(null, r.id)} className="flex gap-1">
+                      <Select name="orientation" defaultValue="" required className="py-1 text-xs">
+                        <option value="" disabled>Orientation…</option>
+                        {Object.entries(ER_ORIENT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                      </Select>
+                      <Submit variant="secondary" className="px-2 py-1 text-xs" pendingText="…">Sortir</Submit>
+                    </form>
+                  )}
+                </div>
+              </Td>
+            </tr>
+          );
+        })}
+      </Table>
+    </>
+  );
+}

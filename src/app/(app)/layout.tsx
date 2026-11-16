@@ -1,17 +1,20 @@
 import { NavLink } from "@/components/nav-link";
 import { getStaff } from "@/lib/session";
 import { ROLE_LABEL } from "@/lib/labels";
-import type { Role } from "@/lib/types";
+import { ALL_ROLES, type Role } from "@/lib/types";
 import { signOut } from "../(auth)/actions";
 
 const NAV: { href: string; label: string; icon: string; roles: Role[] }[] = [
-  { href: "/", label: "Tableau de bord", icon: "▦", roles: ["admin", "medecin", "infirmier", "accueil", "labo", "caisse"] },
-  { href: "/patients", label: "Patients", icon: "☺", roles: ["admin", "medecin", "infirmier", "accueil", "labo", "caisse"] },
+  { href: "/", label: "Tableau de bord", icon: "▦", roles: ALL_ROLES },
+  { href: "/patients", label: "Patients", icon: "☺", roles: ALL_ROLES },
+  { href: "/urgences", label: "Urgences", icon: "✱", roles: ["admin", "medecin", "infirmier", "accueil", "direction"] },
   { href: "/rendez-vous", label: "Rendez-vous", icon: "◷", roles: ["admin", "medecin", "infirmier", "accueil"] },
   { href: "/opd", label: "Consultations", icon: "✚", roles: ["admin", "medecin", "infirmier", "accueil"] },
+  { href: "/admissions", label: "Hospitalisations", icon: "▣", roles: ["admin", "medecin", "infirmier", "accueil", "direction"] },
+  { href: "/lits", label: "Lits", icon: "▤", roles: ["admin", "medecin", "infirmier", "accueil", "direction"] },
   { href: "/labo", label: "Laboratoire", icon: "⚗", roles: ["admin", "medecin", "infirmier", "labo"] },
   { href: "/factures", label: "Facturation", icon: "₣", roles: ["admin", "accueil", "caisse"] },
-  { href: "/rapports", label: "Rapports", icon: "▤", roles: ["admin"] },
+  { href: "/rapports", label: "Rapports", icon: "▤", roles: ["admin", "direction"] },
   { href: "/parametres", label: "Paramètres", icon: "⚙", roles: ["admin"] },
 ];
 

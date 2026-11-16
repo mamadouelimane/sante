@@ -6,9 +6,30 @@ import { requireRole } from "@/lib/session";
 import { str } from "@/lib/format";
 import { FRONT } from "@/lib/types";
 
-function patientFields(f: FormData) {
+const list = (v: FormDataEntryValue | null) => String(v ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+
+async function patientFields(f: FormData) {
   const sex = str(f.get("sex"));
+  const payer_id = str(f.get("payer_id"));
+  let coverage_rate = 0;
+  if (payer_id) {
+    const raw = str(f.get("coverage_rate"));
+    if (raw !== null) coverage_rate = Math.max(0, Math.min(100, parseInt(raw, 10) || 0));
+    else {
+      const supabase = await createClient();
+      const { data } = await supabase.from("payers").select("rate").eq("id", payer_id).maybeSingle();
+      coverage_rate = data?.rate ?? 0;
+    }
+  }
   return {
+    nin: str(f.get("nin"))?.replace(/\s/g, "") ?? null,
+    payer_id,
+    coverage_rate,
+    member_number: str(f.get("member_number")),
+    rights_until: str(f.get("rights_until")),
+    allergies: list(f.get("allergies")),
+    conditions: list(f.get("conditions")),
+    blood_group: str(f.get("blood_group")),
     first_name: str(f.get("first_name")) ?? "",
     last_name: str(f.get("last_name")) ?? "",
     sex: sex === "F" || sex === "M" ? sex : null,
@@ -23,8 +44,12 @@ function patientFields(f: FormData) {
 export async function createPatient(f: FormData) {
   const staff = await requireRole(FRONT);
   const supabase = await createClient();
-  const fields = patientFields(f);
+  const fields = await patientFields(f);
   if (!fields.first_name || !fields.last_name) redirect("/patients/nouveau?erreur=nom");
+  if (fields.nin) {
+    const { data: dup } = await supabase.from("patients").select("id, file_number").eq("nin", fields.nin).maybeSingle();
+    if (dup) redirect(`/patients/${dup.id}?erreur=${encodeURIComponent(`Ce NIN existe déjà (dossier ${dup.file_number}) : dossier existant ouvert, aucun doublon créé.`)}`);
+  }
   const { data, error } = await supabase
     .from("patients")
     .insert({ ...fields, clinic_id: staff.clinic_id, created_by: staff.id, file_number: "" })
@@ -42,7 +67,7 @@ export async function createPatient(f: FormData) {
 export async function updatePatient(id: string, f: FormData) {
   await requireRole(FRONT);
   const supabase = await createClient();
-  const { error } = await supabase.from("patients").update(patientFields(f)).eq("id", id);
+  const { error } = await supabase.from("patients").update(await patientFields(f)).eq("id", id);
   if (error) redirect(`/patients/${id}?erreur=${encodeURIComponent(error.message)}`);
   revalidatePath(`/patients/${id}`);
   redirect(`/patients/${id}?ok=modifie`);

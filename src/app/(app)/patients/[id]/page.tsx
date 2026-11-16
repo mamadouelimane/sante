@@ -5,8 +5,9 @@ import { Submit } from "@/components/submit";
 import { can, getStaff } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { age, dateFr, dateTimeFr, fcfa, fullName } from "@/lib/format";
-import { APPT_STATUS, INVOICE_STATUS, LAB_STATUS, OPD_STATUS } from "@/lib/labels";
-import { BILLING, CLINICAL, FRONT, LAB_ROLES } from "@/lib/types";
+import { ADM_STATUS, APPT_STATUS, ER_STATUS, INVOICE_STATUS, LAB_STATUS, OPD_STATUS, TRIAGE } from "@/lib/labels";
+import { getPayers, rightsState } from "@/lib/refs";
+import { BILLING, CLINICAL, FRONT, LAB_ROLES, WARD_ROLES } from "@/lib/types";
 import { updatePatient } from "../actions";
 import { PatientFields } from "../patient-form";
 import { addToQueue } from "../../opd/actions";
@@ -21,12 +22,20 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { data: p } = await supabase.from("patients").select("*").eq("id", id).maybeSingle();
   if (!p) notFound();
 
-  const [appts, visits, labs, invoices] = await Promise.all([
+  const [appts, visits, labs, invoices, adms, ers, payers, payer] = await Promise.all([
     supabase.from("appointments").select("id, start_at, status, reason, doctor:profiles(full_name)").eq("patient_id", id).order("start_at", { ascending: false }).limit(20),
     supabase.from("opd_visits").select("id, visit_date, status, reason, doctor:profiles(full_name), notes:opd_notes(diagnosis)").eq("patient_id", id).order("created_at", { ascending: false }).limit(20),
     can(staff, LAB_ROLES) ? supabase.from("lab_orders").select("id, created_at, status, items:lab_order_items(test_name)").eq("patient_id", id).order("created_at", { ascending: false }).limit(20) : Promise.resolve({ data: [] }),
     supabase.from("invoices").select("id, number, issued_at, total, paid, status").eq("patient_id", id).order("issued_at", { ascending: false }).limit(20),
+    supabase.from("admissions").select("id, number, admitted_at, discharged_at, status, diagnosis, ward:wards(name), bed:beds(number)").eq("patient_id", id).order("admitted_at", { ascending: false }).limit(20),
+    supabase.from("er_visits").select("id, arrived_at, triage, complaint, status, orientation").eq("patient_id", id).order("arrived_at", { ascending: false }).limit(20),
+    getPayers(),
+    p.payer_id ? supabase.from("payers").select("name, kind").eq("id", p.payer_id).maybeSingle() : Promise.resolve({ data: null }),
   ]);
+  type Adm = { id: string; number: number; admitted_at: string; discharged_at: string | null; status: string; diagnosis: string | null; ward: { name: string } | null; bed: { number: string } | null };
+  const admList = (adms.data ?? []) as unknown as Adm[];
+  const current = admList.find((x) => x.status === "en_cours");
+  const rights = rightsState(p);
   type Visit = { id: string; visit_date: string; status: string; reason: string | null; doctor: { full_name: string } | null; notes: { diagnosis: string | null } | null };
   type Appt = { id: string; start_at: string; status: string; reason: string | null; doctor: { full_name: string } | null };
   type Lab = { id: string; created_at: string; status: string; items: { test_name: string }[] };
@@ -43,15 +52,50 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <>
             {can(staff, FRONT) && <form action={queue}><Submit variant="secondary" pendingText="…">Mettre en salle d&apos;attente</Submit></form>}
             {can(staff, FRONT) && <LinkButton variant="secondary" href={`/rendez-vous?nouveau=1&patient=${id}`}>+ Rendez-vous</LinkButton>}
+            {can(staff, WARD_ROLES) && !current && <LinkButton variant="secondary" href={`/admissions/nouvelle?patient=${id}`}>Hospitaliser</LinkButton>}
+            {can(staff, WARD_ROLES) && <LinkButton variant="secondary" href={`/urgences?patient=${id}`}>Urgences</LinkButton>}
             {can(staff, BILLING) && <LinkButton href={`/factures/nouvelle?patient=${id}`}>+ Facture</LinkButton>}
           </>
         }
       />
       {sp.ok && <Notice tone="ok">{OK[sp.ok] ?? "Enregistré."}</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
+      {(p.allergies ?? []).length > 0 && <Notice tone="danger"><b>Allergies :</b> {(p.allergies as string[]).join(", ")}</Notice>}
+      <div className="mb-6 flex flex-wrap gap-2 text-sm">
+        {rights === "ouverts" && <Badge tone="ok">Pris en charge {p.coverage_rate} % · {payer.data?.name}{p.rights_until ? ` · jusqu'au ${dateFr(p.rights_until)}` : ""}</Badge>}
+        {rights === "expires" && <Badge tone="danger">Droits expirés le {dateFr(p.rights_until)} · {payer.data?.name}</Badge>}
+        {rights === "aucun" && <Badge>Sans prise en charge</Badge>}
+        {p.blood_group && <Badge tone="info">Groupe {p.blood_group}</Badge>}
+        {(p.conditions ?? []).map((c: string) => <Badge key={c} tone="warn">{c}</Badge>)}
+        {current && <Link href={`/admissions/${current.id}`}><Badge tone="primary">Hospitalisé · {current.ward?.name} · lit {current.bed?.number ?? "—"}</Badge></Link>}
+      </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="flex flex-col gap-6 lg:col-span-2">
+          {(admList.length > 0 || (ers.data ?? []).length > 0) && (
+            <Card title="Hospitalisations et urgences">
+              <Table head={["Date", "Type", "Détail", "Statut"]}>
+                {[
+                  ...admList.map((x) => (
+                    <tr key={x.id}>
+                      <Td><Link className="text-primary" href={`/admissions/${x.id}`}>{dateFr(x.admitted_at)}</Link></Td>
+                      <Td>Séjour n° {x.number}</Td>
+                      <Td className="text-muted">{x.ward?.name}{x.bed ? ` · lit ${x.bed.number}` : ""}{x.diagnosis ? ` · ${x.diagnosis}` : ""}</Td>
+                      <Td><Badge tone={ADM_STATUS[x.status]?.tone}>{ADM_STATUS[x.status]?.label}</Badge></Td>
+                    </tr>
+                  )),
+                  ...(ers.data ?? []).map((e) => (
+                    <tr key={e.id}>
+                      <Td>{dateTimeFr(e.arrived_at)}</Td>
+                      <Td>Urgences <Badge tone={TRIAGE[e.triage]?.tone}>N{e.triage}</Badge></Td>
+                      <Td className="text-muted">{e.complaint}</Td>
+                      <Td><Badge tone={ER_STATUS[e.status]?.tone}>{ER_STATUS[e.status]?.label}</Badge></Td>
+                    </tr>
+                  )),
+                ]}
+              </Table>
+            </Card>
+          )}
           <Card title="Consultations">
             <Table head={["Date", "Médecin", "Motif", can(staff, CLINICAL) ? "Diagnostic" : "", "Statut"]} empty="Aucune consultation.">
               {((visits.data ?? []) as unknown as Visit[]).map((v) => (
@@ -107,7 +151,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <Card title="Informations" className="h-fit">
           {can(staff, FRONT) ? (
             <form action={update} className="flex flex-col gap-4">
-              <PatientFields p={p} />
+              <PatientFields p={p} payers={payers} />
               <Submit variant="secondary">Mettre à jour</Submit>
             </form>
           ) : (

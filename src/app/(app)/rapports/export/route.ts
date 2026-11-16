@@ -8,7 +8,7 @@ export async function GET(req: NextRequest) {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return new NextResponse("Non connecté", { status: 401 });
   const { data: me } = await supabase.from("profiles").select("role").eq("id", user.id).single();
-  if (me?.role !== "admin") return new NextResponse("Accès refusé", { status: 403 });
+  if (me?.role !== "admin" && me?.role !== "direction") return new NextResponse("Accès refusé", { status: 403 });
 
   const sp = Object.fromEntries(req.nextUrl.searchParams);
   const p = period(sp);
