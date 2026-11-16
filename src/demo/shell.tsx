@@ -1,11 +1,15 @@
 "use client";
 import { TourCard } from "./screens/deep9";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { CORE, DOMAINS, MODULES, modById, domainOf } from "./modules";
 import { ROLES, useDemo } from "./store";
 import { Badge, Toasts, cx } from "./ui";
+
+// chargé à la demande pour éviter une dépendance circulaire avec les écrans
+const ModuleEditions = dynamic(() => import("./screens/editions-docs").then((m) => m.ModuleEditions), { ssr: false });
 
 export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
@@ -135,6 +139,7 @@ export function ModuleHead({ id, actions, children }: { id: string; actions?: Re
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button onClick={() => setHelp(!help)} className="rounded-lg border border-line px-3 py-2 text-sm font-semibold text-muted hover:text-ink">💡 Points forts</button>
+          <ModuleEditions moduleId={id} />
           {actions}
         </div>
       </div>
