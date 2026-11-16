@@ -1,6 +1,8 @@
-export type Role = "admin" | "medecin" | "infirmier" | "accueil" | "labo" | "caisse" | "pharmacie" | "direction" | "imagerie" | "technique";
-export const ALL_ROLES: Role[] = ["admin", "medecin", "infirmier", "accueil", "labo", "caisse", "pharmacie", "direction", "imagerie", "technique"];
+export type Role = "admin" | "medecin" | "infirmier" | "accueil" | "labo" | "caisse" | "pharmacie" | "direction" | "imagerie" | "technique" | "comptable";
+export const ALL_ROLES: Role[] = ["admin", "medecin", "infirmier", "accueil", "labo", "caisse", "pharmacie", "direction", "imagerie", "technique", "comptable"];
 export const TECH: Role[] = ["admin", "technique"];
+export const ACCOUNTING: Role[] = ["admin", "comptable"];
+export const ACCOUNTING_VIEW: Role[] = ["admin", "comptable", "direction"];
 export const IMAGING_ROLES: Role[] = ["admin", "medecin", "infirmier", "imagerie"];
 
 export type Staff = {

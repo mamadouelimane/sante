@@ -11,6 +11,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   direction: "Direction",
   imagerie: "Imagerie (manipulateur)",
   technique: "Technique et maintenance",
+  comptable: "Comptabilité",
 };
 
 export const APPT_STATUS: Record<string, { label: string; tone: "neutral" | "ok" | "warn" | "danger" | "info" | "primary" }> = {

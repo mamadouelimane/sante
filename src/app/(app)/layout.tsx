@@ -27,6 +27,7 @@ const NAV: { href: string; label: string; icon: string; roles: Role[] }[] = [
   { href: "/factures", label: "Facturation", icon: "₣", roles: ["admin", "accueil", "caisse"] },
   { href: "/caisse", label: "Caisse", icon: "◫", roles: ["admin", "accueil", "caisse", "direction"] },
   { href: "/tiers-payant", label: "Tiers payant", icon: "⇄", roles: ["admin", "caisse", "direction"] },
+  { href: "/comptabilite", label: "Comptabilité", icon: "∑", roles: ["admin", "comptable", "direction"] },
   { href: "/maintenance", label: "Maintenance", icon: "⚒", roles: ALL_ROLES },
   { href: "/rapports", label: "Rapports", icon: "▤", roles: ["admin", "direction"] },
   { href: "/securite", label: "Sécurité", icon: "⚿", roles: ["admin", "direction"] },
