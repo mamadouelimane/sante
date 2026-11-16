@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, supabaseConfigured } from "@/lib/env";
 
-const PUBLIC = ["/connexion", "/inscription", "/configuration", "/demo", "/portail-patient", "/api/fhir"];
+const PUBLIC = ["/connexion", "/inscription", "/configuration", "/demo", "/portail-patient", "/api/fhir", "/hors-ligne"];
 
 export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
@@ -40,5 +40,5 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|sw.js|manifest.webmanifest|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)"],
 };

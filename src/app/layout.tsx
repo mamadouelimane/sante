@@ -3,13 +3,17 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: { default: "Gravity Santé", template: "%s · Gravity Santé" },
-  description: "Gestion de clinique : patients, rendez-vous, consultations, laboratoire, facturation.",
+  description: "Système d'information hospitalier : patients, urgences, hospitalisation, pharmacie, facturation.",
+  manifest: "/manifest.webmanifest",
+  icons: { icon: "/icon.svg", apple: "/icon.svg" },
 };
+
+export const viewport = { themeColor: "#0b6b55" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="fr">
-      <body>{children}</body>
+      <body>{children}<script dangerouslySetInnerHTML={{ __html: `if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){})})}` }} /></body>
     </html>
   );
 }

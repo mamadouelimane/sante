@@ -1,0 +1,55 @@
+"use server";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { requireRole } from "@/lib/session";
+import { str, toInt } from "@/lib/format";
+import { CHECKLIST, type Phase } from "@/lib/checklist";
+
+const ROLES = ["admin", "medecin", "infirmier"] as const;
+const enc = encodeURIComponent;
+const friendly = (m: string) => (m.includes("salle est déjà occupée") ? "La salle est déjà occupée sur ce créneau." : m);
+
+export async function scheduleSurgery(f: FormData) {
+  const staff = await requireRole([...ROLES]);
+  const supabase = await createClient();
+  const patient_id = str(f.get("patient_id"));
+  const date = str(f.get("date")), time = str(f.get("time"));
+  const back = (m: string): never => redirect(`/bloc?jour=${date ?? ""}${patient_id ? `&patient=${patient_id}` : ""}&erreur=${enc(m)}`);
+  if (!patient_id || !date || !time || !str(f.get("procedure"))) back("Patient, intervention, date et heure sont obligatoires.");
+  const { data: adm } = await supabase.from("admissions").select("id").eq("patient_id", patient_id!).eq("status", "en_cours").maybeSingle();
+  const { data, error } = await supabase.from("surgeries").insert({
+    clinic_id: staff.clinic_id, patient_id, admission_id: adm?.id ?? null, theatre_id: str(f.get("theatre_id")),
+    surgeon_id: str(f.get("surgeon_id")), anesthetist: str(f.get("anesthetist")), procedure: str(f.get("procedure")),
+    urgency: f.get("urgency") === "urgente" ? "urgente" : "programmee",
+    scheduled_at: new Date(`${date}T${time}:00`).toISOString(), duration_min: toInt(f.get("duration"), 60),
+    anesthesia: str(f.get("anesthesia")), asa: toInt(f.get("asa"), 0) || null, created_by: staff.id,
+  }).select("id").single();
+  if (error) back(friendly(error.message));
+  revalidatePath("/bloc");
+  redirect(`/bloc/${data!.id}?ok=programmee`);
+}
+
+export async function checkPhase(id: string, phase: Phase, f: FormData) {
+  const staff = await requireRole([...ROLES]);
+  const supabase = await createClient();
+  const items = CHECKLIST[phase].items;
+  const ticked = items.filter((_, i) => f.get(`item_${i}`) === "1");
+  if (ticked.length !== items.length) redirect(`/bloc/${id}?erreur=${enc(`« ${CHECKLIST[phase].label} » : tous les points doivent être vérifiés (${ticked.length}/${items.length}).`)}`);
+  const { data: s } = await supabase.from("surgeries").select("checklist").eq("id", id).single();
+  const checklist = { ...(s?.checklist ?? {}), [phase]: { done: true, by: staff.full_name, at: new Date().toISOString(), note: str(f.get("note")) } };
+  const { error } = await supabase.from("surgeries").update({ checklist }).eq("id", id);
+  revalidatePath(`/bloc/${id}`);
+  redirect(`/bloc/${id}${error ? `?erreur=${enc(error.message)}` : "?ok=check"}`);
+}
+
+export async function setSurgeryStatus(id: string, status: "en_cours" | "terminee" | "annulee", f: FormData) {
+  await requireRole([...ROLES]);
+  const supabase = await createClient();
+  const patch: Record<string, unknown> = { status };
+  if (status === "terminee") { patch.report = str(f.get("report")); patch.complications = str(f.get("complications")); }
+  if (status === "annulee") patch.cancel_reason = str(f.get("reason"));
+  const { error } = await supabase.from("surgeries").update(patch).eq("id", id);
+  revalidatePath("/bloc");
+  redirect(`/bloc/${id}${error ? `?erreur=${enc(friendly(error.message))}` : `?ok=${status}`}`);
+}

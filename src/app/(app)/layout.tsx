@@ -6,6 +6,7 @@ import { ALL_ROLES, type Role } from "@/lib/types";
 import { signOut } from "../(auth)/actions";
 import { idleSignOut } from "../(auth)/idle-action";
 import { IdleLogout } from "@/components/idle-logout";
+import { OfflineStatus } from "@/components/offline-status";
 import Link from "next/link";
 
 const NAV: { href: string; label: string; icon: string; roles: Role[] }[] = [
@@ -15,6 +16,8 @@ const NAV: { href: string; label: string; icon: string; roles: Role[] }[] = [
   { href: "/rendez-vous", label: "Rendez-vous", icon: "◷", roles: ["admin", "medecin", "infirmier", "accueil"] },
   { href: "/opd", label: "Consultations", icon: "✚", roles: ["admin", "medecin", "infirmier", "accueil"] },
   { href: "/soins", label: "Soins infirmiers", icon: "♥", roles: ["admin", "medecin", "infirmier"] },
+  { href: "/maternite", label: "Mère et enfant", icon: "♀", roles: ["admin", "medecin", "infirmier", "direction"] },
+  { href: "/bloc", label: "Bloc opératoire", icon: "✚", roles: ["admin", "medecin", "infirmier", "direction"] },
   { href: "/admissions", label: "Hospitalisations", icon: "▣", roles: ["admin", "medecin", "infirmier", "accueil", "direction"] },
   { href: "/lits", label: "Lits", icon: "▤", roles: ["admin", "medecin", "infirmier", "accueil", "direction"] },
   { href: "/pharmacie", label: "Pharmacie", icon: "℞", roles: ["admin", "pharmacie", "medecin", "infirmier", "direction"] },
@@ -74,7 +77,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </nav>
           </details>
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-8 md:py-8">{children}</main>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-8 md:py-8"><OfflineStatus />{children}</main>
       </div>
     </div>
   );

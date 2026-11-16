@@ -4,6 +4,7 @@ import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { days, fullName, minutesSince, timeFr } from "@/lib/format";
 import { NEWS_LABEL, news2 } from "@/lib/news2";
+import { SaveOfflinePatients } from "@/components/offline-status";
 
 export const metadata = { title: "Soins infirmiers" };
 
@@ -31,9 +32,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const atRisk = rows.filter((r) => r.s && (r.s.risk === "moyen" || r.s.risk === "eleve")).length;
   const stale = rows.filter((r) => !r.v || minutesSince(r.v.taken_at) > 12 * 60).length;
 
+  const offlineList = rows.map(({ a }) => ({ admissionId: a.id, patientId: a.patient!.id, name: fullName(a.patient), file: a.patient!.file_number, bed: a.bed?.number ?? "—", ward: a.ward?.name ?? "", allergies: a.patient!.allergies ?? [] }));
   return (
     <>
-      <PageHeader title="Soins infirmiers" subtitle="Patients hospitalisés, classés par score de détérioration (NEWS2)" actions={<LinkButton variant="secondary" href="/secours">Fiche de secours</LinkButton>} />
+      <SaveOfflinePatients list={offlineList} />
+      <PageHeader title="Soins infirmiers" subtitle="Patients hospitalisés, classés par score de détérioration (NEWS2)" actions={<><LinkButton variant="secondary" href="/hors-ligne">Saisie hors ligne</LinkButton><LinkButton variant="secondary" href="/secours">Fiche de secours</LinkButton></>} />
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <Stat label="Patients hospitalisés" value={rows.length} />
         <Stat label="À risque (NEWS2 ≥ 5 ou un paramètre à 3)" value={atRisk} />

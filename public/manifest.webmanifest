@@ -1,0 +1,11 @@
+{
+  "name": "Gravity Santé",
+  "short_name": "Gravity Santé",
+  "description": "Système d'information hospitalier",
+  "lang": "fr",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0b6b55",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}

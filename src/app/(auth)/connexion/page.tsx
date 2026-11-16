@@ -1,3 +1,4 @@
+import { ClearDeviceData } from "@/components/offline-status";
 import Link from "next/link";
 import { Button, Card, Field, Input, Notice } from "@/components/ui";
 import { signIn } from "../actions";
@@ -14,6 +15,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const sp = await searchParams;
   return (
     <Card>
+      <ClearDeviceData />
       <h1 className="mb-4 text-lg font-bold">Connexion du personnel</h1>
       {sp.erreur && <Notice tone="danger">{ERR[sp.erreur] ?? sp.erreur}</Notice>}
       {sp.info === "confirmez-email" && <Notice tone="info">Compte créé. Confirmez votre email puis connectez-vous.</Notice>}
