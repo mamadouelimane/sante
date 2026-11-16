@@ -44,7 +44,7 @@ const AUTO: Record<string, Tone> = {
   "Instable": "danger", "Stable": "ok", "Amélioration": "ok", "En poste": "ok", "Complet": "ok", "Incomplet": "warn", "À vérifier": "warn", "Corrigé": "ok",
   "Transmis": "info", "Contrôlé": "ok", "Arriéré": "danger", "Payé": "ok", "Préparé": "warn",
   "Non conforme": "danger", "À surveiller": "warn", "En stage": "ok", "Terminé": "ok", "Inclusion": "primary", "Analyse": "info", "Autorisation": "warn", "Ouverte": "info", "Complète": "neutral", "Demande": "warn", "Validée": "ok", "Commandée": "info", "Livrée": "ok", "Partiellement livrée": "warn", "Mandatée": "ok", "Réceptionnée": "ok", "Signalée": "danger", "Diagnostic": "warn", "Pièce commandée": "warn", "Réparée": "ok", "Planifiée": "info", "Faite": "ok", "En retard ": "danger", "Compatible": "ok", "Incompatible": "danger", "Réservée": "info", "Délivrée": "ok", "Transfusée": "ok", "Périmée": "neutral", "Déclaré": "warn", "En analyse ": "info", "Actions définies": "primary", "Congé": "warn", "Formation": "info", "Maladie": "danger", "Mission": "info",
-  "Constaté": "warn", "Déclaré à l'état civil": "info", "Corps remis": "ok",
+  "Constaté": "warn", "Déclaré à l'état civil": "info", "Corps remis": "ok", "Répondu": "ok",
 };
 export const Status = ({ s }: { s: string }) => <Badge tone={AUTO[s] ?? "neutral"} dot>{s}</Badge>;
 
