@@ -1,4 +1,5 @@
 "use client";
+import { ApiCatalogue, IdsrHebdo, Terminologies } from "./deep8";
 import { Capacites, Continuite, DroitsPatients, Epidemies, RupturesNat, Sessions } from "./deep7";
 import Link from "next/link";
 import { useState } from "react";
@@ -51,7 +52,7 @@ function VueNationaleMain() {
 }
 
 /* ================================================================ Rapports nationaux (DHIS2) */
-export function RapportsNationaux() {
+function RapportsNationauxMain() {
   const { dhis2Send, messages, online } = useDemo();
   const reps = [
     { id: "r1", name: "Rapport mensuel d'activités (RMA) — novembre", ds: "SNIS-RMA", due: "05/12/2026", status: "Prêt", completeness: 100 },
@@ -65,7 +66,7 @@ export function RapportsNationaux() {
   const ind = [["Consultations curatives", 4812], ["Cas de paludisme confirmés (TDR/GE)", 612], ["Accouchements assistés", 312], ["Décès maternels", 1], ["Enfants vaccinés (Penta 3)", 428], ["Cas suspects de rougeole", 3]] as const;
   return (
     <>
-      <ModuleHead id="rapports-nationaux" />
+      
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Kpi label="Rapports produits automatiquement" value="100 %" hint="aucune ressaisie" tone="ok" />
         <Kpi label="Promptitude" value="96 %" delta="+31 points" tone="ok" />
@@ -89,7 +90,7 @@ export function RapportsNationaux() {
 }
 
 /* ================================================================ Interopérabilité */
-export function Interoperabilite() {
+function InteroperabiliteMain() {
   const { messages, online, setOnline, sync } = useDemo();
   const [sys, setSys] = useState("");
   const systems = [
@@ -106,7 +107,7 @@ export function Interoperabilite() {
   const pending = messages.filter((m) => m.status === "En attente").length;
   return (
     <>
-      <ModuleHead id="interoperabilite" actions={<label className="flex cursor-pointer items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-semibold"><input type="checkbox" checked={!online} onChange={(e) => setOnline(!e.target.checked)} className="h-4 w-4" />Simuler une coupure Internet</label>} />
+      <div className="mb-4 flex justify-end"><label className="flex cursor-pointer items-center gap-2 rounded-lg border border-line bg-surface px-3 py-2 text-sm font-semibold"><input type="checkbox" checked={!online} onChange={(e) => setOnline(!e.target.checked)} className="h-4 w-4" />Simuler une coupure Internet</label></div>
       {!online && <div className="mb-5 rounded-xl border border-warn/40 bg-warn-soft px-4 py-3 text-sm text-warn"><b>Hors ligne :</b> l&apos;hôpital continue de fonctionner normalement. {pending} message(s) en file d&apos;attente seront envoyés automatiquement au retour du réseau. Essayez une consultation ou un paiement en espèces, puis rétablissez la connexion.</div>}
       {online && pending > 0 && <div className="mb-5 flex items-center justify-between rounded-xl border border-info/30 bg-info-soft px-4 py-3 text-sm text-info"><span>{pending} message(s) en attente.</span><Btn sm onClick={sync}>Synchroniser maintenant</Btn></div>}
       <div className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -251,6 +252,28 @@ export function VueNationale() {
       <ModuleHead id="vue-nationale" />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "main", label: "Carte et comparaison" }, { id: "epi", label: "Épidémies" }, { id: "cap", label: "Capacités" }, { id: "rup", label: "Ruptures" }]} />
       <div className="mt-5">{tab === "epi" ? <Epidemies /> : tab === "cap" ? <Capacites /> : tab === "rup" ? <RupturesNat /> : <VueNationaleMain />}</div>
+    </>
+  );
+}
+
+export function Interoperabilite() {
+  const [tab, setTab] = useState("main");
+  return (
+    <>
+      <ModuleHead id="interoperabilite" />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: "main", label: "Échanges" }, { id: "api", label: "Services d'échange (API)" }, { id: "term", label: "Référentiels" }]} />
+      <div className="mt-5">{tab === "api" ? <ApiCatalogue /> : tab === "term" ? <Terminologies /> : <InteroperabiliteMain />}</div>
+    </>
+  );
+}
+
+export function RapportsNationaux() {
+  const [tab, setTab] = useState("main");
+  return (
+    <>
+      <ModuleHead id="rapports-nationaux" />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: "main", label: "Rapports" }, { id: "idsr", label: "Surveillance hebdomadaire" }]} />
+      <div className="mt-5">{tab === "idsr" ? <IdsrHebdo /> : <RapportsNationauxMain />}</div>
     </>
   );
 }

@@ -1,4 +1,5 @@
 "use client";
+import { ConsultStats, DocsMedicaux, MedRisque, Perfusions } from "./deep8";
 import { UrgStats, UrgTri } from "./deep6";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -120,7 +121,7 @@ export function RxEditor({ allergies, lines, setLines }: { allergies: string[]; 
 }
 
 /* ================================================================ Consultation */
-export function Consultations() {
+function ConsultationsMain() {
   const initial = usePatientParam();
   const { patient, saveConsult, prescribe, orderLab, createInvoice, toast, appointments } = useDemo();
   const [pid, setPid] = useState(initial);
@@ -146,7 +147,7 @@ export function Consultations() {
   };
   return (
     <>
-      <ModuleHead id="consultations" />
+      
       <div className="grid gap-6 xl:grid-cols-[1fr_320px]">
         <div className="flex flex-col gap-5">
           <PatientBanner p={p} />
@@ -320,7 +321,7 @@ function HospSoins({ svc }: { svc: ServiceId }) {
 }
 
 /* ================================================================ Circuit du médicament au lit */
-export function Administration() {
+function AdministrationMain() {
   const { toast } = useDemo();
   const rows = [
     { lit: "Lit 3 · Fatou SARR", drug: "Ceftriaxone 1 g IV", hours: ["08:00", "20:00"] },
@@ -335,7 +336,7 @@ export function Administration() {
   const [scan, setScan] = useState<null | { r: number; h: string; step: number }>(null);
   return (
     <>
-      <ModuleHead id="administration" />
+      
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Kpi label="Doses prévues aujourd'hui" value="148" />
         <Kpi label="Administrées et tracées" value="61" tone="ok" />
@@ -366,6 +367,28 @@ export function Urgences() {
       <ModuleHead id="urgences" />
       <Tabs value={tab} onChange={setTab} tabs={[{ id: "main", label: "Tableau des urgences" }, { id: "tri", label: "Fiche de tri" }, { id: "stats", label: "Statistiques" }]} />
       <div className="mt-5">{tab === "tri" ? <UrgTri /> : tab === "stats" ? <UrgStats /> : <UrgencesMain />}</div>
+    </>
+  );
+}
+
+export function Consultations() {
+  const [tab, setTab] = useState("main");
+  return (
+    <>
+      <ModuleHead id="consultations" />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: "main", label: "Consultation" }, { id: "docs", label: "Certificats et courriers" }, { id: "stats", label: "Statistiques" }]} />
+      <div className="mt-5">{tab === "docs" ? <DocsMedicaux /> : tab === "stats" ? <ConsultStats /> : <ConsultationsMain />}</div>
+    </>
+  );
+}
+
+export function Administration() {
+  const [tab, setTab] = useState("main");
+  return (
+    <>
+      <ModuleHead id="administration" />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: "main", label: "Plan d'administration" }, { id: "perf", label: "Perfusions et pousse-seringues" }, { id: "risque", label: "Médicaments à haut risque" }]} />
+      <div className="mt-5">{tab === "perf" ? <Perfusions /> : tab === "risque" ? <MedRisque /> : <AdministrationMain />}</div>
     </>
   );
 }

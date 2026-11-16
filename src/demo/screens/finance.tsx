@@ -1,4 +1,5 @@
 "use client";
+import { Arrieres, Justificatifs } from "./deep8";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -445,7 +446,7 @@ export function TiersPayant() {
 }
 
 /* ================================================================ Gratuités */
-export function Gratuites() {
+function GratuitesMain() {
   const { invoices, patient } = useDemo();
   const free = invoices.filter((i) => i.payer.startsWith("État"));
   const plans = [
@@ -457,7 +458,7 @@ export function Gratuites() {
   ];
   return (
     <>
-      <ModuleHead id="gratuites" />
+      
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Kpi label="Montant à rembourser par l'État" value={`${plans.reduce((a, p) => a + p.value, 0).toFixed(1).replace(".", ",")} M FCFA`} hint="ce trimestre" />
         <Kpi label="Bénéficiaires" value={plans.reduce((a, p) => a + p.n, 0).toLocaleString("fr-FR")} />
@@ -478,3 +479,14 @@ export function Gratuites() {
   );
 }
 export const _f = [Progress, Textarea];
+
+export function Gratuites() {
+  const [tab, setTab] = useState("main");
+  return (
+    <>
+      <ModuleHead id="gratuites" />
+      <Tabs value={tab} onChange={setTab} tabs={[{ id: "main", label: "Synthèse" }, { id: "justif", label: "Justificatifs" }, { id: "arr", label: "Arriérés de l'État" }]} />
+      <div className="mt-5">{tab === "justif" ? <Justificatifs /> : tab === "arr" ? <Arrieres /> : <GratuitesMain />}</div>
+    </>
+  );
+}
