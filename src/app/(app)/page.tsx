@@ -6,6 +6,21 @@ import { fcfa, fullName, timeFr, todayISO } from "@/lib/format";
 import { APPT_STATUS, OPD_STATUS } from "@/lib/labels";
 import { BILLING, FRONT, LAB_ROLES } from "@/lib/types";
 
+// Raccourcis de la page d'accueil, par rôle : chacun arrive directement sur ses espaces de travail.
+const SHORTCUTS: Record<string, [string, string, string][]> = {
+  direction: [["/pilotage", "Pilotage", "Indicateurs du mois et points d'attention"], ["/pilotage/rapport", "Rapport mensuel", "Rapport consolidé à signer et archiver"], ["/qualite", "Qualité et risques", "Événements indésirables et plan d'actions"], ["/comptabilite", "Comptabilité", "Résultat, trésorerie, balance"]],
+  comptable: [["/comptabilite", "Comptabilité", "Écritures à comptabiliser et trésorerie"], ["/comptabilite/depenses", "Dépenses", "Factures fournisseurs et règlements"], ["/comptabilite/resultat", "Compte de résultat", "Par service et par période"], ["/tiers-payant", "Tiers payant", "Créances des organismes"]],
+  rh: [["/rh", "Ressources humaines", "Effectifs, contrats et alertes"], ["/rh/paie", "Paie", "Préparer, valider et payer la paie du mois"], ["/rh/conges", "Congés", "Demandes à traiter"], ["/rh/personnel", "Personnel", "Dossiers des agents"]],
+  achats: [["/achats", "Achats", "Demandes, commandes et réceptions"], ["/achats/demandes", "Demandes d'achat", "Demandes des services à traiter"], ["/achats/commandes", "Bons de commande", "Suivi fournisseurs et livraisons"]],
+  qualite: [["/qualite", "Qualité et risques", "Indicateurs du mois"], ["/qualite/evenements", "Événements indésirables", "Déclarations à analyser"], ["/qualite/plan-actions", "Plan d'actions", "Actions correctives et échéances"]],
+  technique: [["/maintenance", "Maintenance", "Ordres de travail et équipements en panne"]],
+  pharmacie: [["/pharmacie", "Pharmacie", "Stocks, ruptures et péremptions"], ["/achats/commandes", "Commandes", "Réceptions à enregistrer"]],
+  imagerie: [["/imagerie", "Imagerie", "Demandes et comptes rendus"]],
+  infirmier: [["/soins", "Soins", "Plan de soins des patients hospitalisés"], ["/lits", "Lits", "Occupation des unités"], ["/qualite/declarer", "Déclarer un événement", "Signalement, anonyme si besoin"]],
+  admin: [["/parametres", "Paramètres", "Établissement, services, catalogues"], ["/parametres/personnel", "Comptes du personnel", "Créer et gérer les accès"], ["/securite", "Sécurité", "Journal d'audit et accès"]],
+};
+const greetingName = (full: string) => full.split(" ").find((w) => !/^(Dr|Pr|Mme|M\.)$/i.test(w)) ?? full;
+
 export default async function Dashboard({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
   const staff = await getStaff();
@@ -48,7 +63,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   return (
     <>
       <PageHeader
-        title={`Bonjour, ${staff.full_name.split(" ")[0]}`}
+        title={`Bonjour, ${greetingName(staff.full_name)}`}
         subtitle={new Intl.DateTimeFormat("fr-FR", { dateStyle: "full", timeZone: "Africa/Dakar" }).format(new Date())}
         actions={can(staff, FRONT) && (
           <>
@@ -84,6 +99,16 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       )}
       {!can(staff, FRONT) && can(staff, LAB_ROLES) && (
         <Card title="Laboratoire"><LinkButton href="/labo">Ouvrir les demandes d&apos;examens</LinkButton></Card>
+      )}
+      {SHORTCUTS[staff.role] && (
+        <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {SHORTCUTS[staff.role].map(([href, label, hint]) => (
+            <Link key={href} href={href} className="rounded-xl border border-line bg-surface p-4 transition hover:border-primary">
+              <div className="font-semibold text-primary">{label}</div>
+              <div className="mt-1 text-sm text-muted">{hint}</div>
+            </Link>
+          ))}
+        </div>
       )}
       {staff.role === "caisse" && (
         <Card title="Caisse"><LinkButton href="/factures?statut=a-solder">Factures à solder</LinkButton></Card>

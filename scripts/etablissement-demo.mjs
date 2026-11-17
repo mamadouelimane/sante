@@ -1,0 +1,391 @@
+#!/usr/bin/env node
+/**
+ * Gravity Santé — création d'un établissement de démonstration avec trois mois d'activité fictive.
+ *
+ * Usage (depuis la racine du projet) :
+ *   SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… SUPABASE_ANON_KEY=… DEMO_PASSWORD='…' \
+ *   node scripts/etablissement-demo.mjs [--reset]
+ *
+ * - Crée « Hôpital de démonstration Gravity Santé » et un compte par rôle (demo.<rôle>@gravity-sante.sn),
+ *   tous avec le mot de passe DEMO_PASSWORD (10 caractères au moins, lettres et chiffres).
+ * - Toutes les personnes et données sont fictives. Aucune donnée réelle n'est utilisée.
+ * - --reset supprime d'abord l'établissement de démonstration et ses comptes ; une fois la comptabilité validée,
+ *   la suppression passe par scripts/supprimer-etablissement-demo.sql (éditeur SQL).
+ * Les opérations métier (paie, comptabilité, achats, rapport mensuel) passent par les fonctions de la base
+ * sous l'identité du rôle concerné, exactement comme dans l'application.
+ */
+import { createClient } from "@supabase/supabase-js";
+
+const URL = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY;
+const ANON = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const PASSWORD = process.env.DEMO_PASSWORD ?? "";
+if (!URL || !SERVICE || !ANON) { console.error("Variables SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY et SUPABASE_ANON_KEY requises."); process.exit(1); }
+if (PASSWORD.length < 10 || !/[a-zA-Z]/.test(PASSWORD) || !/\d/.test(PASSWORD)) { console.error("DEMO_PASSWORD : 10 caractères au moins, avec lettres et chiffres."); process.exit(1); }
+
+const NAME = "Hôpital de démonstration Gravity Santé";
+const DOMAIN = "gravity-sante.sn";
+const db = createClient(URL, SERVICE, { auth: { persistSession: false } });
+
+// ---------------------------------------------------------------- outils
+let seed = 20261117;
+const rnd = () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const pick = (a) => a[Math.floor(rnd() * a.length)];
+const int = (a, b) => a + Math.floor(rnd() * (b - a + 1));
+const chance = (p) => rnd() < p;
+const iso = (d) => d.toISOString();
+const day = (d) => d.toISOString().slice(0, 10);
+const at = (d, h, m = 0) => { const x = new Date(d); x.setUTCHours(h, m, 0, 0); return x; };
+const addDays = (d, n) => new Date(d.getTime() + n * 86_400_000);
+async function q(promise, what) {
+  const { data, error } = await promise;
+  if (error) throw new Error(`${what} : ${error.message}`);
+  return data;
+}
+async function insertMany(table, rows, select = "id", size = 300) {
+  const out = [];
+  const clean = rows.map((r) => Object.fromEntries(Object.entries(r).filter(([, v]) => v !== null && v !== undefined)));
+  for (let i = 0; i < clean.length; i += size) out.push(...(await q(db.from(table).insert(clean.slice(i, i + size), { defaultToNull: false }).select(select), `insertion ${table}`)));
+  return out;
+}
+async function selectIn(table, cols, ids) {
+  const out = [];
+  for (let i = 0; i < ids.length; i += 150) out.push(...(await q(db.from(table).select(cols).in("id", ids.slice(i, i + 150)), `lecture ${table}`)));
+  return out;
+}
+async function as(role) {
+  const c = createClient(URL, ANON, { auth: { persistSession: false } });
+  await q(c.auth.signInWithPassword({ email: `demo.${role}@${DOMAIN}`, password: PASSWORD }), `connexion ${role}`);
+  return c;
+}
+const log = (m) => console.log(`• ${m}`);
+
+// ---------------------------------------------------------------- données de référence fictives
+const F = ["Aminata", "Fatou", "Awa", "Khady", "Mariama", "Aïssatou", "Ndeye", "Coumba", "Seynabou", "Rokhaya", "Astou", "Dieynaba", "Binta", "Yacine", "Penda", "Adji", "Sokhna", "Maimouna", "Oumy", "Ramatoulaye"];
+const M = ["Moussa", "Ousmane", "Mamadou", "Ibrahima", "Cheikh", "Adama", "Abdoulaye", "Babacar", "Modou", "Alioune", "Pape", "Serigne", "Lamine", "Souleymane", "Malick", "Assane", "El Hadji", "Omar", "Boubacar", "Saliou"];
+const L = ["Diop", "Ndiaye", "Fall", "Sow", "Ba", "Diallo", "Gueye", "Faye", "Sarr", "Mbaye", "Seck", "Cissé", "Kane", "Thiam", "Niang", "Diouf", "Sy", "Ndao", "Camara", "Badji", "Diatta", "Sène", "Touré", "Wade", "Dieng", "Mbengue", "Lo", "Sall"];
+const Q = ["Médina", "Grand Yoff", "Parcelles Assainies", "Pikine", "Guédiawaye", "Rufisque", "Mermoz", "Ouakam", "HLM", "Liberté 6", "Yoff", "Thiaroye", "Keur Massar", "Fass", "Colobane"];
+const phone = () => `${pick(["77", "78", "76", "70"])} ${int(100, 999)} ${String(int(0, 99)).padStart(2, "0")} ${String(int(0, 99)).padStart(2, "0")}`;
+const ACCOUNTS = [
+  ["admin", "Administrateur Démo", "admin", null], ["direction", "Dr Aïda Ndiaye (directrice)", "direction", null],
+  ["medecin1", "Dr Mamadou Diallo", "medecin", "MI"], ["medecin2", "Dr Fatou Sarr", "medecin", "PED"], ["medecin3", "Dr Cheikh Fall", "medecin", "CGD"],
+  ["infirmier", "Awa Gueye (infirmière)", "infirmier", "MI"], ["accueil", "Khady Sow (accueil)", "accueil", null], ["caisse", "Babacar Seck (caisse)", "caisse", null],
+  ["labo", "Ousmane Kane (laboratoire)", "labo", "LAB"], ["pharmacie", "Dr Mariama Ba (pharmacienne)", "pharmacie", "PHA"], ["imagerie", "Lamine Thiam (imagerie)", "imagerie", "IMG"],
+  ["technique", "Modou Niang (biomédical)", "technique", null], ["comptable", "Seynabou Diouf (comptable)", "comptable", null], ["rh", "Rokhaya Mbaye (RH)", "rh", null],
+  ["achats", "Alioune Camara (achats)", "achats", null], ["qualite", "Dr Astou Cissé (qualité)", "qualite", null],
+];
+
+// ---------------------------------------------------------------- réinitialisation
+async function reset() {
+  const clinics = await q(db.from("clinics").select("id").eq("name", NAME), "recherche");
+  for (const c of clinics) {
+    const profs = await q(db.from("profiles").select("id").eq("clinic_id", c.id), "comptes");
+    const { error } = await db.from("clinics").delete().eq("id", c.id);
+    if (error) { console.error(`Suppression impossible par l'API (${error.message}).\nExécutez scripts/supprimer-etablissement-demo.sql dans l'éditeur SQL, puis relancez sans --reset.`); process.exit(1); }
+    for (const p of profs) await db.auth.admin.deleteUser(p.id);
+  }
+  const { data } = await db.auth.admin.listUsers({ perPage: 1000 });
+  for (const u of data?.users ?? []) if (u.email?.startsWith("demo.") && u.email.endsWith(`@${DOMAIN}`)) await db.auth.admin.deleteUser(u.id);
+  log(`établissement de démonstration supprimé (${clinics.length})`);
+}
+
+async function main() {
+  if (process.argv.includes("--reset")) await reset();
+  if ((await q(db.from("clinics").select("id").eq("name", NAME), "recherche")).length) { console.error("L'établissement de démonstration existe déjà (relancer avec --reset)."); process.exit(1); }
+  const today = new Date(); today.setUTCHours(12, 0, 0, 0);
+  const start = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth() - 2, 1, 12));
+  const ym = (d) => day(d).slice(0, 7);
+  const months = [ym(start), ym(new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1))), ym(today)];
+
+  // ------------------------------------------------ établissement, comptes, référentiels
+  const clinic = (await q(db.from("clinics").insert({ name: NAME, phone: "33 800 00 00", email: `contact@${DOMAIN}`, address: "Avenue Cheikh Anta Diop, Dakar (adresse fictive)", require_icd: true }).select("id").single(), "établissement")).id;
+  for (const fn of ["seed_clinic_reference", "seed_drug_catalog", "seed_theatres", "seed_imaging_catalog", "seed_hospital_departments", "seed_chart_of_accounts"]) await q(db.rpc(fn, { p_clinic: clinic }), fn);
+  await q(db.from("payroll_settings").upsert({ clinic_id: clinic }), "paramètres de paie");
+  await q(db.from("purchase_settings").upsert({ clinic_id: clinic }), "paramètres d'achat");
+  const deps = await q(db.from("departments").select("id, code, consultation_price").eq("clinic_id", clinic), "services");
+  const dep = Object.fromEntries(deps.map((d) => [d.code, d]));
+  const users = {};
+  for (const [key, name, role, code] of ACCOUNTS) {
+    const email = `demo.${key}@${DOMAIN}`;
+    const { data, error } = await db.auth.admin.createUser({ email, password: PASSWORD, email_confirm: true });
+    if (error) throw new Error(`compte ${email} : ${error.message}`);
+    users[key] = data.user.id;
+    await q(db.from("profiles").insert({ id: data.user.id, clinic_id: clinic, full_name: name, email, phone: phone(), role, department_id: code ? dep[code]?.id ?? null : null, consultation_fee: role === "medecin" ? 10000 : 0 }), `profil ${key}`);
+  }
+  log(`établissement et ${ACCOUNTS.length} comptes créés`);
+
+  // ------------------------------------------------ patients
+  const payers = await q(db.from("payers").select("id, name, kind, rate").eq("clinic_id", clinic), "organismes");
+  const ipm = payers.find((p) => p.kind === "ipm") ?? payers[0];
+  const patients = await insertMany("patients", Array.from({ length: 2600 }, (_, i) => {
+    const sex = chance(0.52) ? "F" : "M";
+    const created = addDays(start, Math.floor((i / 2600) * ((today - start) / 86_400_000)));
+    const child = chance(0.22);
+    const birth = new Date(Date.UTC(today.getUTCFullYear() - (child ? int(0, 14) : int(16, 85)), int(0, 11), int(1, 28)));
+    const covered = !child && chance(0.18);
+    return { clinic_id: clinic, first_name: pick(sex === "F" ? F : M), last_name: pick(L), sex, birth_date: day(birth), phone: phone(), address: `${pick(Q)}, Dakar`,
+      created_at: iso(at(created, int(8, 17))), payer_id: covered ? ipm?.id ?? null : null, coverage_rate: covered ? ipm?.rate ?? 80 : null,
+      blood_group: chance(0.5) ? pick(["O+", "A+", "B+", "AB+", "O-"]) : null, allergies: chance(0.08) ? ["pénicilline"] : [] };
+  }), "id, created_at, payer_id, coverage_rate, birth_date, sex");
+  log(`${patients.length} patients`);
+
+  // ------------------------------------------------ consultations, factures, encaissements
+  const doctors = [["medecin1", "MI"], ["medecin2", "PED"], ["medecin3", "CGD"]];
+  let nVisits = 0, nInv = 0;
+  for (let d = new Date(start); d <= today; d = addDays(d, 1)) {
+    if (d.getUTCDay() === 0) continue;
+    const pool = patients.filter((p) => new Date(p.created_at) <= at(d, 23));
+    if (!pool.length) continue;
+    const n = d.getUTCDay() === 6 ? int(12, 20) : int(30, 45);
+    const visits = [], meta = [];
+    for (let k = 0; k < n; k++) {
+      const p = pick(pool); const [doc, code] = pick(doctors);
+      const isToday = day(d) === day(today);
+      const h = int(8, 17);
+      visits.push({ clinic_id: clinic, patient_id: p.id, doctor_id: users[doc], visit_date: day(d), status: isToday && k > n - 4 ? "attente" : "terminee",
+        reason: pick(["Fièvre", "Toux", "Douleurs abdominales", "Céphalées", "Contrôle de tension", "Suivi diabète", "Douleur thoracique", "Diarrhée", "Éruption cutanée", "Visite de contrôle"]),
+        started_at: iso(at(d, h, int(0, 50))), ended_at: iso(at(d, h, 59)), created_at: iso(at(d, h)) });
+      meta.push({ p, code, h });
+    }
+    const vs = await insertMany("opd_visits", visits, "id, status");
+    nVisits += vs.length;
+    const invs = [], items = [];
+    vs.forEach((v, i) => { if (v.status === "terminee") invs.push({ i, row: { clinic_id: clinic, patient_id: meta[i].p.id, visit_id: v.id, issued_at: iso(at(d, meta[i].h, 55)),
+      payer_id: meta[i].p.payer_id, coverage_rate: meta[i].p.coverage_rate } }); });
+    if (!invs.length) continue;
+    const ins = await insertMany("invoices", invs.map((x) => x.row), "id");
+    ins.forEach((inv, j) => {
+      const m = meta[invs[j].i];
+      items.push({ invoice_id: inv.id, clinic_id: clinic, kind: "consultation", label: "Consultation", quantity: 1, unit_price: dep[m.code]?.consultation_price || 10000 });
+      if (chance(0.35)) items.push({ invoice_id: inv.id, clinic_id: clinic, kind: "medicament", label: pick(["Paracétamol 500 mg", "Amoxicilline 500 mg", "Artéméther-luméfantrine", "SRO", "Métronidazole 250 mg"]), quantity: int(1, 3), unit_price: pick([500, 1500, 2500, 3000]) });
+    });
+    await insertMany("invoice_items", items, "id");
+    const totals = await selectIn("invoices", "id, total, payer_amount", ins.map((x) => x.id));
+    const pays = [];
+    for (const t of totals) {
+      const due = t.total - t.payer_amount;
+      if (due <= 0 || chance(0.06)) continue;
+      const m = invs[ins.findIndex((x) => x.id === t.id)];
+      pays.push({ invoice_id: t.id, clinic_id: clinic, amount: chance(0.08) ? Math.round(due / 2) : due, method: pick(["especes", "especes", "especes", "wave", "wave", "orange_money"]),
+        received_by: users.caisse, paid_at: m.row.issued_at });
+    }
+    if (pays.length) await insertMany("payments", pays, "id");
+    nInv += ins.length;
+  }
+  log(`${nVisits} consultations, ${nInv} factures`);
+
+  // ------------------------------------------------ urgences et hospitalisations
+  // Établissement de taille régionale : on garde 10 unités ouvertes (environ 100 lits), les autres sont fermées.
+  const KEEP = ["Médecine interne", "Maladies infectieuses (isolement)", "Pédiatrie", "Néonatologie", "Chirurgie générale", "Orthopédie-traumatologie", "Maternité", "Suites de couches", "Réanimation", "Urgences — observation"];
+  const allWards = await q(db.from("wards").select("id, name, kind, daily_rate").eq("clinic_id", clinic), "unités");
+  const closed = allWards.filter((w) => !KEEP.includes(w.name)).map((w) => w.id);
+  await q(db.from("wards").update({ active: false }).in("id", closed), "fermeture d'unités");
+  await q(db.from("beds").update({ status: "bloque" }).in("ward_id", closed), "lits fermés");
+  const wards = allWards.filter((w) => KEEP.includes(w.name) && w.kind !== "urgences");
+  const icd = (await q(db.from("icd10").select("code").in("code", ["B54", "B50.9", "J18.9", "I10", "E11.9", "A09", "N39.0", "K35.8", "O80", "D57.0", "D50.9", "S72.0", "P07.3", "A41.9"]), "CIM-10")).map((x) => x.code);
+  const nDays = Math.floor((today - start) / 86_400_000);
+  const er = [];
+  for (let i = 0; i < 520; i++) {
+    const t = at(addDays(start, int(0, nDays)), int(0, 23), int(0, 59)), tri = pick([1, 2, 2, 3, 3, 3, 3, 4, 4, 4, 5]);
+    if (t > addDays(new Date(), 0) || t.getTime() > Date.now() - 3 * 3600000) continue;
+    er.push({ clinic_id: clinic, patient_id: pick(patients).id, arrived_at: iso(t), triage: tri, complaint: pick(["Détresse respiratoire", "Traumatisme", "Fièvre élevée", "Douleur abdominale aiguë", "Malaise", "Crise convulsive", "Accident de la circulation", "Crise vaso-occlusive"]),
+      status: "sorti", orientation: tri <= 2 ? pick(["hospitalisation", "hospitalisation", "hospitalisation", "transfert"]) : chance(0.03) ? "parti_sans_soins" : "domicile",
+      seen_at: iso(new Date(t.getTime() + (tri <= 2 ? int(2, 15) : int(15, 90)) * 60000)), left_at: iso(new Date(t.getTime() + int(2, 8) * 3600000)) });
+  }
+  await insertMany("er_visits", er, "id");
+  const REASONS = { medecine: ["Paludisme grave", "Pneumopathie", "Décompensation diabétique", "Crise hypertensive", "Anémie sévère", "Sepsis"], pediatrie: ["Paludisme grave de l'enfant", "Déshydratation sévère", "Crise vaso-occlusive", "Prématurité", "Pneumopathie"],
+    chirurgie: ["Appendicite aiguë", "Occlusion intestinale", "Fracture du col du fémur", "Hernie étranglée", "Polytraumatisme"], maternite: ["Accouchement", "Accouchement", "Pré-éclampsie", "Césarienne programmée"], reanimation: ["Choc septique", "Détresse respiratoire", "Coma"] };
+  const beds = await q(db.from("beds").select("id, ward_id").eq("clinic_id", clinic).eq("status", "libre"), "lits");
+  const free = {}; beds.forEach((b) => (free[b.ward_id] ??= []).push(b.id));
+  const adm = [], inBed = new Set();
+  for (let d = 0; d <= nDays; d++) for (let k = int(9, 13); k > 0; k--) {
+    const w = pick(wards), a0 = at(addDays(start, d), int(7, 21), int(0, 59));
+    if (a0.getTime() > Date.now()) continue;
+    const los = w.kind === "reanimation" ? int(2, 12) : w.kind === "maternite" ? int(1, 4) : int(2, 10), end = addDays(a0, los + rnd() * 0.5);
+    const out = end.getTime() < Date.now();
+    const a = { clinic_id: clinic, patient_id: pick(patients).id, ward_id: w.id, doctor_id: users[pick(doctors)[0]], source: pick(["urgences", "urgences", "consultation", "programmee"]),
+      reason: pick(REASONS[w.kind] ?? REASONS.medecine), admitted_at: iso(a0), created_at: iso(a0), status: "en_cours" };
+    if (!out) { if (inBed.has(a.patient_id)) continue; const b = free[w.id]?.pop(); if (!b) continue; a.bed_id = b; inBed.add(a.patient_id); }
+    else Object.assign(a, { discharged_at: iso(end), status: adm.length % (w.kind === "reanimation" ? 7 : 45) === 3 ? "decede" : adm.length % 31 === 5 ? "transfere" : "sortie", icd_code: pick(icd) });
+    adm.push(a);
+  }
+  const admRows = await insertMany("admissions", adm, "id, patient_id, ward_id, admitted_at, discharged_at, status");
+  const outs = admRows.filter((a) => a.status !== "en_cours");
+  const stayInv = await insertMany("invoices", outs.map((a) => ({ clinic_id: clinic, patient_id: a.patient_id, admission_id: a.id, issued_at: a.discharged_at })), "id");
+  await insertMany("invoice_items", stayInv.flatMap((inv, j) => {
+    const a = outs[j], w = wards.find((x) => x.id === a.ward_id);
+    const rows = [{ invoice_id: inv.id, clinic_id: clinic, kind: "sejour", label: `Séjour ${w?.name ?? ""}`, quantity: Math.max(1, Math.round((new Date(a.discharged_at) - new Date(a.admitted_at)) / 86_400_000)), unit_price: w?.daily_rate || 15000 }];
+    rows.push({ invoice_id: inv.id, clinic_id: clinic, kind: "medicament", label: "Médicaments et consommables du séjour", quantity: 1, unit_price: int(8, 60) * 1000 });
+    return rows;
+  }), "id");
+  const stayTot = await selectIn("invoices", "id, total, payer_amount, issued_at", stayInv.map((x) => x.id));
+  await insertMany("payments", stayTot.filter(() => chance(0.88)).map((t) => ({ invoice_id: t.id, clinic_id: clinic, amount: t.total - t.payer_amount, method: pick(["especes", "wave", "wave", "orange_money", "carte"]), received_by: users.caisse, paid_at: t.issued_at })).filter((p) => p.amount > 0), "id");
+  log(`${er.length} passages aux urgences, ${admRows.length} hospitalisations (${admRows.length - outs.length} en cours)`);
+
+  // ------------------------------------------------ bloc opératoire, imagerie, maternité
+  const theatres = await q(db.from("theatres").select("id").eq("clinic_id", clinic).limit(3), "salles");
+  const surg = [];
+  const PROC = [["Appendicectomie", "generale", 60], ["Cure de hernie inguinale", "rachianesthesie", 50], ["Césarienne", "rachianesthesie", 45], ["Ostéosynthèse du fémur", "generale", 120], ["Cholécystectomie", "generale", 90], ["Laparotomie exploratrice", "generale", 120]];
+  for (let d = 0; d < nDays; d++) { const day0 = addDays(start, d); if (day0.getUTCDay() === 0) continue; let h = 8;
+    for (let k = int(2, 4); k > 0; k--) { const [procedure, anesthesia, dur] = pick(PROC); const s0 = at(day0, h, 0); h += Math.ceil(dur / 60) + 1;
+      surg.push({ clinic_id: clinic, patient_id: pick(patients).id, theatre_id: pick(theatres).id, surgeon_id: users.medecin3, anesthetist: "Dr Ibrahima Sy", procedure, urgency: chance(0.3) ? "urgente" : "programmee", scheduled_at: iso(s0), duration_min: dur, anesthesia, asa: int(1, 3), status: "terminee",
+        started_at: iso(s0), ended_at: iso(new Date(s0.getTime() + dur * 60000)), report: `${procedure} réalisée sans incident. Suites simples attendues.`, checklist: { sign_in: { done: true }, time_out: { done: true }, sign_out: { done: true } } }); } }
+  await insertMany("surgeries", surg, "id");
+  const imgCat = await q(db.from("imaging_exams").select("id, name, modality, price").eq("clinic_id", clinic).eq("active", true).limit(30), "catalogue imagerie");
+  const pmap = Object.fromEntries(patients.map((p) => [p.id, p]));
+  const img = [];
+  for (let i = 0; i < 620 && imgCat.length; i++) { const e = pick(imgCat), p = pick(patients), t = at(addDays(start, int(0, nDays - 1)), int(8, 16), int(0, 59));
+    const sex = pmap[p.id].sex;
+    img.push({ clinic_id: clinic, patient_id: p.id, exam_id: e.id, exam_name: e.name, modality: e.modality, price: e.price, urgency: chance(0.2) ? "urgente" : "normale", clinical_info: "Bilan demandé par le médecin traitant, contexte clinique précisé dans le dossier.",
+      pregnancy: sex === "F" ? "non" : "na", status: "validee", performed_at: iso(t), validated_at: iso(new Date(t.getTime() + int(1, 5) * 3600000)), validated_by: users.imagerie, performed_by: users.imagerie, requested_by: users[pick(doctors)[0]],
+      findings: "Examen réalisé dans de bonnes conditions techniques.", conclusion: chance(0.75) ? "Examen sans anomalie significative." : "Anomalie décrite, à corréler à la clinique.", created_at: iso(t) }); }
+  await insertMany("imaging_orders", img, "id");
+  const mothers = patients.filter((p) => pmap[p.id].sex === "F" && p.birth_date < day(addDays(today, -18 * 365)) && p.birth_date > day(addDays(today, -42 * 365)));
+  const preg = [];
+  for (let i = 0; i < Math.min(160, mothers.length); i++) { const t = at(addDays(start, int(0, nDays - 1)), int(0, 23)); preg.push({ clinic_id: clinic, patient_id: mothers[i].id, lmp: day(addDays(t, -int(266, 285))), edd: day(addDays(t, int(-7, 7))), gravida: int(1, 6), para: 0, status: "en_cours", delivered: t }); }
+  const pr = await insertMany("pregnancies", preg.map(({ delivered, ...x }) => x), "id");
+  const dl = await insertMany("deliveries", pr.map((x, i) => ({ clinic_id: clinic, pregnancy_id: x.id, delivered_at: iso(preg[i].delivered), ga_weeks: int(35, 41), mode: pick(["voie_basse", "voie_basse", "voie_basse", "voie_basse", "cesarienne", "ventouse_forceps"]), amtsl: true, blood_loss_ml: int(150, 600), attendant_id: users.medecin3 })), "id");
+  await insertMany("newborns", dl.map((x) => ({ clinic_id: clinic, delivery_id: x.id, rank: 1, sex: pick(["F", "M"]), alive: chance(0.985), weight_g: int(2300, 4100), apgar1: int(6, 10), apgar5: int(8, 10), breastfed_1h: chance(0.8), vitamin_k: true, bcg: true, polio0: true, hepb0: true })), "id");
+  log(`${surg.length} interventions, ${img.length} examens d'imagerie, ${dl.length} accouchements`);
+
+  // ------------------------------------------------ laboratoire
+  const P = (name, unit, min, max) => ({ name, unit, min, max, crit_min: null, crit_max: null });
+  const tests = await insertMany("lab_tests", [
+    { name: "Numération formule sanguine (NFS)", price: 6000, parameters: [P("Globules blancs", "10³/µL", 4, 10), P("Hémoglobine", "g/dL", 12, 16), P("Plaquettes", "10³/µL", 150, 400)] },
+    { name: "Goutte épaisse (paludisme)", price: 2000, parameters: [P("Résultat"), P("Densité parasitaire", "/µL")] },
+    { name: "TDR paludisme", price: 1500, parameters: [P("Résultat")] },
+    { name: "Glycémie à jeun", price: 2000, parameters: [P("Glycémie", "g/L", 0.7, 1.1)] },
+    { name: "Créatinine", price: 3000, parameters: [P("Créatinine", "mg/L", 6, 12)] },
+    { name: "Transaminases (ASAT/ALAT)", price: 6000, parameters: [P("ASAT", "UI/L", 0, 40), P("ALAT", "UI/L", 0, 40)] },
+    { name: "Groupe sanguin / Rhésus", price: 3000, parameters: [P("Groupe"), P("Rhésus")] },
+    { name: "Examen cytobactériologique des urines (ECBU)", price: 7000, parameters: [P("Leucocytes", "/mm³", 0, 10), P("Culture")] },
+  ].map((t) => ({ ...t, clinic_id: clinic })), "id, name, price, parameters");
+  const value = (pr) => {
+    if (pr.min == null) return pr.name === "Résultat" ? pick(["Négatif", "Négatif", "Positif"]) : pr.name === "Groupe" ? pick(["O", "A", "B", "AB"]) : pr.name === "Rhésus" ? pick(["+", "+", "-"]) : pr.name === "Culture" ? pick(["Stérile", "Stérile", "E. coli > 10⁵ UFC/mL"]) : String(int(500, 40000));
+    const span = pr.max - pr.min || pr.max || 1; const v = chance(0.2) ? pr.max + span * (0.1 + rnd() * 0.6) : pr.min + span * rnd();
+    return String(Math.round(v * 10) / 10).replace(".", ",");
+  };
+  const lo = await insertMany("lab_orders", Array.from({ length: 1400 }, () => { const d = at(addDays(start, int(0, Math.floor((today - start) / 86_400_000))), int(8, 11)); return { clinic_id: clinic, patient_id: pick(patients).id, doctor_id: users[pick(doctors)[0]], status: d < addDays(today, -1) ? "validee" : "demandee", created_at: iso(d) }; }), "id");
+  const loi = await insertMany("lab_order_items", lo.flatMap((o) => Array.from({ length: int(1, 2) }, () => { const t = pick(tests); return { order_id: o.id, clinic_id: clinic, test_id: t.id, test_name: t.name, price: t.price, parameters: t.parameters }; })), "id, order_id, parameters");
+  const loStatus = await selectIn("lab_orders", "id, status, created_at", lo.map((o) => o.id));
+  await insertMany("lab_results", loStatus.filter((o) => o.status === "validee").map((o) => ({ order_id: o.id, clinic_id: clinic, validated_by: users.labo, validated_at: iso(new Date(new Date(o.created_at).getTime() + int(2, 6) * 3600000)),
+    results: Object.fromEntries(loi.filter((i) => i.order_id === o.id).map((i) => [i.id, Object.fromEntries(i.parameters.map((pr) => [pr.name, value(pr)]))])) })), "order_id");
+  log(`${lo.length} demandes de laboratoire`);
+
+  // ------------------------------------------------ pharmacie
+  const drugs = await q(db.from("drugs").select("id, dci, price").eq("clinic_id", clinic).eq("active", true).order("dci").limit(60), "médicaments");
+  const lots = [];
+  drugs.forEach((dr, i) => {
+    if (i % 17 === 5) return; // quelques ruptures
+    lots.push({ clinic_id: clinic, drug_id: dr.id, lot_number: `L${2600 + i}A`, expiry: day(addDays(today, i % 13 === 0 ? int(20, 80) : int(200, 700))), quantity: i % 9 === 0 ? int(3, 8) : int(60, 600), unit_cost: Math.max(50, Math.round((dr.price || 500) * 0.6)), supplier: pick(["Laborex Sénégal", "PNA", "Cophase"]) });
+  });
+  await insertMany("stock_lots", lots, "id");
+  for (const [i, dr] of drugs.entries()) if (i % 9 === 0 || i % 17 === 5) await db.from("drugs").update({ reorder_level: 20 }).eq("id", dr.id);
+  log(`${lots.length} lots en stock`);
+
+  // ------------------------------------------------ équipements et maintenance
+  const EQ = [["Respirateur de réanimation", 1, "REA"], ["Respirateur de réanimation", 1, "REA"], ["Moniteur multiparamétrique", 1, "REA"], ["Moniteur multiparamétrique", 1, "URG"], ["Défibrillateur", 1, "URG"],
+    ["Échographe", 2, "IMG"], ["Radiographie numérique", 2, "IMG"], ["Scanner 16 coupes", 2, "IMG"], ["Analyseur de biochimie", 2, "LAB"], ["Automate d'hématologie", 2, "LAB"],
+    ["Table d'opération", 1, "BLOC"], ["Bistouri électrique", 2, "BLOC"], ["Autoclave", 2, "STE"], ["Couveuse", 1, "NEO"], ["Couveuse", 1, "NEO"], ["Concentrateur d'oxygène", 1, "MI"],
+    ["Groupe électrogène 250 kVA", 1, null], ["Réfrigérateur de vaccins", 2, "PHA"], ["Ambulance médicalisée", 2, "URG"], ["Fauteuil de dialyse", 2, "NEP"]];
+  const eqRows = await insertMany("equipment", EQ.map(([name, crit, code], i) => ({ clinic_id: clinic, name, criticality: crit,
+    category: code === "LAB" ? "laboratoire" : code === "IMG" ? "imagerie" : name.startsWith("Groupe") ? "energie" : name.startsWith("Réfrigérateur") ? "froid" : name.startsWith("Ambulance") ? "vehicule" : "biomedical", department_id: code ? dep[code]?.id ?? null : null,
+    brand: pick(["Mindray", "Philips", "GE Healthcare", "Dräger", "Siemens"]), serial_number: `SN-${100000 + i * 37}`, acquired_on: day(addDays(today, -int(200, 2500))), purchase_price: int(2, 60) * 1_000_000 })), "id, name");
+  await q(db.from("equipment").update({ status: "en_panne" }).eq("id", eqRows[1].id), "panne");
+  await q(db.from("equipment").update({ status: "en_maintenance" }).eq("id", eqRows[6].id), "maintenance");
+  await q(db.from("equipment").update({ status_since: iso(addDays(today, -9)) }).eq("id", eqRows[1].id), "date de panne");
+  await q(db.from("equipment").update({ status_since: iso(addDays(today, -2)) }).eq("id", eqRows[6].id), "date de maintenance");
+  await insertMany("work_orders", [
+    { clinic_id: clinic, equipment_id: eqRows[1].id, kind: "corrective", priority: "urgente", title: "Alarme de pression permanente", equipment_down: true, status: "attente_piece", reported_by: users.infirmier },
+    { clinic_id: clinic, equipment_id: eqRows[6].id, kind: "corrective", priority: "haute", title: "Détecteur : images bruitées", equipment_down: true, status: "pris_en_charge", reported_by: users.imagerie },
+    { clinic_id: clinic, equipment_id: eqRows[12].id, kind: "corrective", priority: "normale", title: "Joint de porte usé", status: "ouvert", reported_by: users.infirmier },
+  ], "id");
+  await insertMany("maintenance_plans", eqRows.slice(0, 10).map((e, i) => ({ clinic_id: clinic, equipment_id: e.id, label: "Maintenance préventive", kind: "preventive", frequency_days: pick([90, 180, 365]), next_due_on: day(addDays(today, i < 2 ? -int(5, 20) : int(5, 120))) })), "id");
+  log(`${eqRows.length} équipements, 3 ordres de travail`);
+
+  // ------------------------------------------------ personnel et paie
+  const JOBS = [["Médecin interniste", 900000, true, "MI"], ["Pédiatre", 950000, true, "PED"], ["Chirurgien", 1100000, true, "CGD"], ["Infirmier d'État", 320000, false, "MI"], ["Infirmier d'État", 320000, false, "PED"],
+    ["Sage-femme d'État", 340000, false, "GYN"], ["Aide-soignant", 160000, false, "MI"], ["Technicien de laboratoire", 280000, false, "LAB"], ["Manipulateur radio", 300000, false, "IMG"], ["Pharmacien", 750000, true, "PHA"],
+    ["Agent d'accueil", 150000, false, null], ["Caissier", 180000, false, null], ["Comptable", 420000, true, null], ["Responsable RH", 450000, true, null], ["Technicien biomédical", 300000, false, null], ["Brancardier", 110000, false, "URG"]];
+  const accountFor = { "Médecin interniste": "medecin1", "Pédiatre": "medecin2", "Chirurgien": "medecin3", "Pharmacien": "pharmacie", "Agent d'accueil": "accueil", "Caissier": "caisse", "Comptable": "comptable", "Responsable RH": "rh", "Technicien biomédical": "technique" };
+  const used = new Set();
+  const emps = Array.from({ length: 34 }, (_, i) => {
+    const [job, base, cadre, code] = JOBS[i % JOBS.length];
+    const sex = chance(0.5) ? "F" : "M"; const acc = accountFor[job] && !used.has(job) ? (used.add(job), users[accountFor[job]]) : null;
+    const cdd = !cadre && chance(0.25);
+    return { clinic_id: clinic, profile_id: acc, first_name: pick(sex === "F" ? F : M), last_name: pick(L), sex, job_title: job, is_cadre: cadre, department_id: code ? dep[code]?.id ?? null : null,
+      contract_type: i === 33 ? "fonctionnaire" : cdd ? "cdd" : "cdi", hire_date: day(addDays(today, -int(cdd ? 90 : 300, cdd ? 300 : 4000))), contract_end: cdd ? day(addDays(today, int(15, 200))) : null,
+      base_salary: i === 33 ? 0 : base + int(0, 8) * 10000, housing_allowance: cadre ? 100000 : 30000, transport_allowance: 26000, marital_status: pick(["celibataire", "marie", "marie"]), children: int(0, 4),
+      payment_method: pick(["virement", "virement", "wave", "orange_money"]) };
+  });
+  const empRows = await insertMany("employees", emps, "id");
+  await insertMany("leaves", empRows.slice(3, 9).map((e, i) => ({ clinic_id: clinic, employee_id: e.id, kind: i === 0 ? "maladie" : "annuel", start_date: day(addDays(today, i === 0 ? -20 : int(10, 40))), end_date: day(addDays(today, i === 0 ? -16 : int(45, 55))), status: i % 3 === 2 ? "demande" : "approuve" })), "id");
+  const rh = await as("rh");
+  for (const m of months.slice(0, 2)) {
+    const run = await q(rh.rpc("prepare_pay_run", { p_month: `${m}-01` }), `paie ${m}`);
+    await q(rh.rpc("validate_pay_run", { p_run: run }), `validation paie ${m}`);
+    await q(rh.rpc("pay_pay_run", { p_run: run, p_date: `${m}-28` }), `paiement paie ${m}`);
+  }
+  await q(rh.rpc("prepare_pay_run", { p_month: `${months[2]}-01` }), "paie du mois");
+  log(`${empRows.length} agents, paie de ${months[0]} et ${months[1]} validée et payée`);
+
+  // ------------------------------------------------ achats et dépenses
+  const sup = await insertMany("suppliers", [["Laborex Sénégal", "001234567"], ["Cophase", "002345678"], ["PNA (Pharmacie nationale d'approvisionnement)", null], ["Biomed Afrique", "004567890"], ["SENELEC", null], ["SEN'EAU", null], ["Sonatel Business", null]]
+    .map(([name, ninea]) => ({ clinic_id: clinic, name, ninea })), "id, name");
+  const S = Object.fromEntries(sup.map((s) => [s.name.split(" ")[0], s.id]));
+  const ach = await as("achats"), pha = await as("pharmacie"), cpt = await as("comptable");
+  const order = async (supplier, lines, opts = {}) => {
+    const o = await q(ach.from("purchase_orders").insert({ clinic_id: clinic, supplier_id: supplier, department_id: opts.dep ?? null, order_date: opts.date ?? day(today), expected_date: opts.expected ?? null, created_by: users.achats }).select("id").single(), "commande");
+    await q(ach.from("purchase_order_items").insert(lines.map((l) => ({ clinic_id: clinic, order_id: o.id, ...l }))), "lignes de commande");
+    return o.id;
+  };
+  const d0 = drugs[1], d1 = drugs[2];
+  const o1 = await order(S.Laborex, [{ kind: "medicament", drug_id: d0.id, label: d0.dci, quantity: 300, unit_price: 120 }, { kind: "medicament", drug_id: d1.id, label: d1.dci, quantity: 200, unit_price: 250 }, { kind: "consommable", label: "Gants d'examen (boîte de 100)", quantity: 50, unit_price: 4500 }], { date: day(addDays(today, -40)), dep: dep.PHA?.id });
+  await q(ach.rpc("submit_purchase_order", { p_order: o1 }), "soumission"); await q(ach.rpc("send_purchase_order", { p_order: o1 }), "envoi");
+  const items1 = await q(ach.from("purchase_order_items").select("id, kind, quantity").eq("order_id", o1), "lignes");
+  await q(pha.rpc("receive_purchase_order", { p_order: o1, p_delivery_note: "BL-4471", p_lines: items1.map((i) => ({ item: i.id, quantity: i.quantity, lot_number: `LX${int(1000, 9999)}`, expiry: day(addDays(today, 500)) })) }), "réception");
+  await q(cpt.rpc("invoice_purchase_order", { p_order: o1, p_reference: "LBX-2026-0915", p_amount: 300 * 120 + 200 * 250 + 50 * 4500, p_date: day(addDays(today, -35)), p_due: day(addDays(today, 10)) }), "facture fournisseur");
+  const o2 = await order(S.Cophase, [{ kind: "consommable", label: "Seringues 5 ml (boîte de 100)", quantity: 40, unit_price: 6000 }, { kind: "consommable", label: "Compresses stériles", quantity: 100, unit_price: 1500 }], { date: day(addDays(today, -12)), expected: day(addDays(today, -3)) });
+  await q(ach.rpc("submit_purchase_order", { p_order: o2 }), "soumission"); await q(ach.rpc("send_purchase_order", { p_order: o2 }), "envoi");
+  const o3 = await order(S.Biomed, [{ kind: "equipement", label: "Respirateur de réanimation (remplacement)", quantity: 1, unit_price: 18500000 }], { date: day(today), dep: dep.REA?.id });
+  await q(ach.rpc("submit_purchase_order", { p_order: o3 }), "soumission (visa)");
+  const inf = await as("infirmier");
+  await q(inf.rpc("submit_purchase_request", { p_department: dep.MI?.id, p_justification: "Consommation de 30 boîtes par semaine en médecine, rupture prévue sous 10 jours", p_needed: day(addDays(today, 7)), p_urgent: true,
+    p_items: [{ kind: "consommable", label: "Cathéters IV 20G", quantity: 500, estimated_price: 350 }, { kind: "consommable", label: "Perfuseurs", quantity: 300, estimated_price: 400 }] }), "demande d'achat");
+  for (const m of months.slice(0, 2)) for (const [s, label, acc, amt] of [[S.SENELEC, "Électricité", "6052", int(16, 22) * 100000], [S["SEN'EAU"], "Eau", "6051", int(3, 5) * 100000], [S.Sonatel, "Internet et téléphone", "628", 185000]]) {
+    const x = await q(cpt.from("expenses").insert({ clinic_id: clinic, supplier_id: s, account: acc, label: `${label} ${m}`, amount: amt, expense_date: `${m}-20`, due_date: `${m}-28`, reference: `F-${m.replace("-", "")}-${acc}`, created_by: users.comptable }).select("id").single(), "dépense");
+    await q(cpt.from("expense_payments").insert({ clinic_id: clinic, expense_id: x.id, amount: amt, method: "banque", paid_on: `${m}-27`, created_by: users.comptable }), "paiement dépense");
+  }
+  log("achats (commande reçue et facturée, livraison en retard, équipement à viser, demande urgente) et dépenses courantes");
+
+  // ------------------------------------------------ qualité
+  const INC = [["chute", 2, "Patiente retrouvée au sol en sortant du lit la nuit, barrières non relevées.", false], ["medicament", 4, "Erreur de dose d'insuline (10 UI au lieu de 1 UI) détectée par l'infirmière de nuit, glycémie surveillée.", true],
+    ["infection", 3, "Infection urinaire fébrile au 5e jour de sondage vésical.", false], ["identitovigilance", 3, "Prélèvement étiqueté au nom d'un autre patient de la même chambre, détecté au laboratoire.", false],
+    ["materiel", 3, "Panne du respirateur n° 2 en cours de ventilation, relais immédiat sur ballon puis respirateur n° 1.", false], ["chute", 1, "Chute sans conséquence d'un enfant dans le couloir des urgences.", false],
+    ["infection", 3, "Infection du site opératoire après appendicectomie, germe multirésistant.", false], ["agression", 2, "Agression verbale d'une infirmière par un accompagnant aux urgences.", true],
+    ["escarre", 2, "Escarre talonnière de stade 2 apparue au 8e jour d'hospitalisation.", false], ["soins", 3, "Retard de 4 heures dans l'administration d'un antibiotique prescrit en urgence.", false]];
+  const incRows = await insertMany("incidents", INC.map(([category, severity, description, anonymous], i) => ({ clinic_id: clinic, category, severity, description, anonymous, reported_by: anonymous ? null : pick([users.infirmier, users.medecin1, users.labo]),
+    occurred_at: iso(at(addDays(start, int(0, Math.floor((today - start) / 86_400_000) - 1)), int(0, 23))), department_id: pick([dep.MI?.id, dep.URG?.id, dep.CGD?.id, dep.PED?.id]),
+    infection_site: category === "infection" ? (i === 2 ? "urinaire" : "site_operatoire") : null, germ: category === "infection" ? (i === 2 ? "Escherichia coli" : "Klebsiella pneumoniae") : null, multiresistant: category === "infection" ? i === 6 : null })), "id, category");
+  const qua = await as("qualite");
+  for (const [i, inc] of incRows.entries()) {
+    if (i >= 7) continue;
+    await q(qua.from("incidents").update({ status: "en_analyse", avoidable: pick(["oui", "oui", "indetermine"]), root_causes: [pick(["equipe", "tache", "organisation"]), "environnement"], analysis: "Analyse réalisée en revue de morbi-mortalité : défaut de vérification et de transmission entre équipes." }).eq("id", inc.id), "analyse");
+    if (i < 5) await q(qua.from("corrective_actions").insert({ clinic_id: clinic, incident_id: inc.id, title: pick(["Double vérification des médicaments à haut risque", "Check-list de sécurité au coucher", "Étiquetage des tubes au lit du patient", "Protocole de pose et de retrait des sondes"]), owner_id: pick([users.infirmier, users.medecin1, users.pharmacie]), due_date: day(addDays(today, i < 2 ? -int(3, 10) : int(10, 40))), status: i === 0 ? "fait" : "a_faire" }), "action");
+  }
+  log(`${incRows.length} événements indésirables, analyses et plan d'actions`);
+
+  // ------------------------------------------------ comptabilité, clôture, rapport mensuel
+  const lastDayPrev = day(new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 0, 12)));
+  await q(cpt.rpc("post_pending", { p_until: lastDayPrev }), "comptabilisation");
+  await q(cpt.rpc("close_period", { p_month: `${months[0]}-01`, p_close: true }), "clôture");
+  const dir = await as("direction");
+  await q(dir.rpc("sign_monthly_report", { p_month: `${months[0]}-01`, p_comment: "Premier mois complet sur Gravity Santé. Activité conforme aux prévisions." }), "rapport mensuel");
+  await q(dir.rpc("sign_monthly_report", { p_month: `${months[1]}-01`, p_comment: "Panne d'un respirateur de réanimation : remplacement demandé (bon de commande en attente de visa). Deux infections associées aux soins analysées." }), "rapport mensuel");
+  log(`écritures comptabilisées jusqu'au ${lastDayPrev}, ${months[0]} clôturé, rapports de ${months[0]} et ${months[1]} signés`);
+
+  console.log(`\nÉtablissement de démonstration prêt : ${NAME}`);
+  console.log(`Comptes : demo.<rôle>@${DOMAIN} (${ACCOUNTS.map((a) => a[0]).join(", ")}), mot de passe : celui de DEMO_PASSWORD.`);
+}
+
+main().catch((e) => { console.error(`\nÉchec : ${e.message}`); process.exit(1); });
