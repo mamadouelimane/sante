@@ -11,6 +11,7 @@ import Link from "next/link";
 
 const NAV: { href: string; label: string; icon: string; roles: Role[] }[] = [
   { href: "/", label: "Tableau de bord", icon: "▦", roles: ALL_ROLES },
+  { href: "/pilotage", label: "Pilotage", icon: "◎", roles: ["admin", "direction"] },
   { href: "/patients", label: "Patients", icon: "☺", roles: ALL_ROLES },
   { href: "/services", label: "Services", icon: "⌂", roles: ["admin", "direction", "medecin", "infirmier", "accueil", "caisse", "technique"] },
   { href: "/urgences", label: "Urgences", icon: "✱", roles: ["admin", "medecin", "infirmier", "accueil", "direction"] },
