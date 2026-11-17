@@ -5,12 +5,18 @@ import { str } from "@/lib/format";
 import { passwordProblem } from "@/lib/password";
 
 export async function signIn(formData: FormData) {
+  const email = String(formData.get("email") ?? "").trim().toLowerCase();
+  // blocage temporaire après 5 échecs en 15 minutes pour cette adresse
+  const admin = createServiceClient();
+  const { data: lock } = await admin.rpc("login_lock_seconds", { p_email: email });
+  if (Number(lock) > 0) redirect(`/connexion?erreur=bloque&min=${Math.ceil(Number(lock) / 60)}`);
   const supabase = await createClient();
-  const { error } = await supabase.auth.signInWithPassword({
-    email: String(formData.get("email") ?? "").trim(),
-    password: String(formData.get("password") ?? ""),
-  });
-  if (error) redirect("/connexion?erreur=identifiants");
+  const { error } = await supabase.auth.signInWithPassword({ email, password: String(formData.get("password") ?? "") });
+  if (error) {
+    await admin.rpc("login_failed", { p_email: email });
+    redirect("/connexion?erreur=identifiants");
+  }
+  await admin.rpc("login_succeeded", { p_email: email });
   const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2") redirect("/connexion/verification");
   redirect("/");
