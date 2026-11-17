@@ -1,7 +1,7 @@
 import { ClearDeviceData } from "@/components/offline-status";
 import Link from "next/link";
 import { Button, Card, Field, Input, Notice } from "@/components/ui";
-import { signIn } from "../actions";
+import { registrationOpen, signIn } from "../actions";
 
 export const metadata = { title: "Connexion" };
 
@@ -13,6 +13,7 @@ const ERR: Record<string, string> = {
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
+  const open = await registrationOpen();
   return (
     <Card>
       <ClearDeviceData />
@@ -24,9 +25,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <Field label="Mot de passe"><Input name="password" type="password" required autoComplete="current-password" /></Field>
         <Button type="submit">Se connecter</Button>
       </form>
-      <p className="mt-5 text-center text-sm text-muted">
-        Nouvelle clinique ? <Link href="/inscription" className="font-semibold text-primary">Créer un compte</Link>
-      </p>
+      {open && (
+        <p className="mt-5 text-center text-sm text-muted">
+          Nouvelle clinique ? <Link href="/inscription" className="font-semibold text-primary">Créer un compte</Link>
+        </p>)}
     </Card>
   );
 }

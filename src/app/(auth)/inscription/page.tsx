@@ -1,12 +1,19 @@
 import Link from "next/link";
 import { Button, Card, Field, Input, Notice } from "@/components/ui";
-import { createClinic, signUp } from "../actions";
+import { createClinic, registrationOpen, signUp } from "../actions";
 
 export const metadata = { title: "Créer ma clinique" };
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
   const clinicOnly = sp.etape === "clinique";
+  if (!(await registrationOpen())) return (
+    <Card>
+      <h1 className="mb-2 text-lg font-bold">Inscriptions fermées</h1>
+      <p className="text-sm text-muted" data-registration-closed>La création de nouveaux établissements est fermée pendant la phase de tests. Les comptes sont créés par l&apos;administrateur de la plateforme.</p>
+      <p className="mt-5 text-center text-sm"><Link href="/connexion" className="font-semibold text-primary">Se connecter</Link></p>
+    </Card>
+  );
   return (
     <Card>
       <h1 className="mb-1 text-lg font-bold">{clinicOnly ? "Votre clinique" : "Créer votre clinique"}</h1>

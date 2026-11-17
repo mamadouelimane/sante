@@ -19,6 +19,7 @@ export async function signIn(formData: FormData) {
 export async function signUp(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   const password = String(formData.get("password") ?? "");
+  if (!(await registrationOpen())) redirect("/inscription");
   const problem = passwordProblem(password);
   if (problem) redirect(`/inscription?erreur=${encodeURIComponent(problem)}`);
   // Compte activé directement (pas d'email de confirmation à cliquer)
@@ -32,6 +33,13 @@ export async function signUp(formData: FormData) {
   const { error: e2 } = await supabase.auth.signInWithPassword({ email, password });
   if (e2) redirect("/connexion?erreur=identifiants");
   await createClinicFor(formData);
+}
+
+/** Inscriptions publiques ouvertes ? (fermées pendant la phase de tests) */
+export async function registrationOpen() {
+  const supabase = await createClient();
+  const { data } = await supabase.rpc("registration_open");
+  return data === true;
 }
 
 export async function createClinic(formData: FormData) {
