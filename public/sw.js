@@ -5,15 +5,25 @@ const STATIC = "gs-static-v1";
 const PAGES = "gs-pages-v1";
 const KEEP = ["/secours", "/soins", "/hors-ligne"];
 
+// la page « hors ligne » et tous les fichiers dont elle a besoin pour s'afficher sans réseau
+function cacheOfflinePage() {
+  return fetch("/hors-ligne").then((res) => {
+    const copy = res.clone();
+    return caches.open(PAGES).then((c) => c.put("/hors-ligne", copy)).then(() => res.text());
+  }).then((html) => {
+    const urls = [...new Set([...html.matchAll(/(?:src|href)="(\/_next\/static\/[^"]+)"/g)].map((m) => m[1]))];
+    return caches.open(STATIC).then((c) => Promise.all(urls.map((u) => c.add(u).catch(() => {}))));
+  });
+}
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(PAGES).then((c) => c.add("/hors-ligne")).then(() => self.skipWaiting()));
+  e.waitUntil(cacheOfflinePage().then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (e) => {
   e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => ![STATIC, PAGES].includes(k)).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener("message", (e) => {
   // déconnexion : on efface les pages mises en cache (données de patients)
-  if (e.data === "clear") e.waitUntil(caches.delete(PAGES).then(() => caches.open(PAGES)).then((c) => c.add("/hors-ligne")));
+  if (e.data === "clear") e.waitUntil(caches.delete(PAGES).then(cacheOfflinePage));
 });
 self.addEventListener("fetch", (e) => {
   const req = e.request;
