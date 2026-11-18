@@ -390,6 +390,48 @@ export async function seedDemo(opts) {
   const { count: nCases } = await db.from("idsr_cases").select("id", { count: "exact", head: true }).eq("clinic_id", clinic);
   log(`surveillance : ${nCases} cas, ${nWeeks} rapports hebdomadaires transmis (la semaine dernière reste à transmettre)`);
 
+  // ------------------------------------------------ dossier clinique : vaccinations, constantes, documents
+  const adults = patients.filter((p) => p.birth_date < day(addDays(today, -18 * 365)));
+  const refW = (p, t) => { const m = (t - new Date(`${p.birth_date}T00:00:00Z`)) / (30.4375 * 86400000); const med = [[0, 3.25], [6, 7.6], [12, 9.25], [24, 11.85], [36, 14.1], [48, 16.2], [60, 18.25]];
+    for (let i = 1; i < med.length; i++) if (m <= med[i][0]) return med[i - 1][1] + (med[i][1] - med[i - 1][1]) * (m - med[i - 1][0]) / (med[i][0] - med[i - 1][0]); return 18.25; };
+  const SCHED = [["BCG", 1, 0], ["HEPB", 0, 0], ["VPO", 0, 0], ...[1, 2, 3].flatMap((n) => [["PENTA", n, [42, 70, 98][n - 1]], ["VPO", n, [42, 70, 98][n - 1]], ["PCV", n, [42, 70, 98][n - 1]]]),
+    ["ROTA", 1, 42], ["ROTA", 2, 70], ["VPI", 1, 98], ["RR", 1, 270], ["VAA", 1, 270], ["MENA", 1, 270], ["VPI", 2, 270], ["RR", 2, 450]];
+  const under5 = patients.filter((p) => p.birth_date > day(addDays(today, -5 * 365))).slice(0, 60);
+  const vac = [];
+  under5.forEach((p, i) => {
+    const b = new Date(`${p.birth_date}T12:00:00Z`), dropout = i % 5 === 0 ? 98 : i % 7 === 0 ? 270 : 9999;
+    for (const [vaccine, dose, ageD] of SCHED) {
+      const d = addDays(b, ageD + int(0, ageD === 0 ? 0 : 10));
+      if (d > today || ageD >= dropout) continue;
+      vac.push({ clinic_id: clinic, patient_id: p.id, vaccine, dose, given_on: day(d), lot_number: `${vaccine}-${int(1000, 9999)}`, site: vaccine === "VPO" || vaccine === "ROTA" ? "Oral" : pick(["Cuisse gauche", "Cuisse droite"]),
+        strategy: pick(["fixe", "fixe", "fixe", "avancee"]), given_elsewhere: d < start, given_by_name: d < start ? "Carnet de santé" : "Awa Gueye (infirmière)" });
+    }
+  });
+  await insertMany("vaccinations", vac, "id");
+  const inBedNow = (await q(db.from("admissions").select("id, patient_id, admitted_at").eq("clinic_id", clinic).eq("status", "en_cours").limit(25), "séjours en cours"));
+  const vit = [];
+  for (const a of inBedNow) {
+    const p = pmap[a.patient_id]; const kid = p.birth_date > day(addDays(today, -5 * 365)); const fever = chance(0.4);
+    for (let t = new Date(a.admitted_at); t < new Date(); t = new Date(t.getTime() + 8 * 3600000)) {
+      const k = (t - new Date(a.admitted_at)) / 86400000;
+      vit.push({ clinic_id: clinic, patient_id: a.patient_id, admission_id: a.id, taken_by: users.infirmier, taken_at: iso(t),
+        temp: Math.round((fever ? 39.4 - Math.min(2.2, k * 0.6) : 37) * 10 + int(-3, 3)) / 10, hr: (kid ? 120 : 82) + int(-10, 15) - Math.round(k * 2),
+        sys: kid ? null : 125 + int(-15, 20), dia: kid ? null : 78 + int(-10, 10), rr: (kid ? 30 : 18) + int(-3, 4), spo2: 96 + int(-3, 3), consciousness: "A",
+        weight: kid ? Math.round((refW(p, t) + (rnd() - 0.6)) * 10) / 10 : null });
+    }
+  }
+  await insertMany("vitals", vit, "id");
+  const docs = [
+    ["arret_travail", "Arrêt de travail", "Je soussigné, Dr Mamadou Diallo, certifie que l'état de santé du patient nécessite un arrêt de travail pour la période indiquée, sauf complication.", 0, 5],
+    ["certificat_medical", "Certificat médical", "Je soussigné, Dr Mamadou Diallo, certifie avoir examiné ce jour le patient et constaté une plaie superficielle de l'avant-bras droit, suturée (4 points).", null, null],
+    ["certificat_aptitude", "Certificat d'aptitude au sport", "Je soussigné, Dr Fatou Sarr, certifie n'avoir constaté aucune contre-indication cliniquement décelable à la pratique du football en compétition.", null, null],
+  ];
+  for (const [i, [kind, title, body, s0, s1]] of docs.entries()) {
+    await q(db.from("medical_documents").insert({ clinic_id: clinic, patient_id: adults[100 + i].id, kind, title, body, author_id: users[i === 2 ? "medecin2" : "medecin1"],
+      start_date: s0 === null ? null : day(addDays(today, -s0)), end_date: s1 === null ? null : day(addDays(today, s1 - 1)) }), "document médical");
+  }
+  log(`${vac.length} vaccinations (${under5.length} enfants, quelques retards), ${vit.length} relevés de constantes, ${docs.length} documents médicaux`);
+
   // ------------------------------------------------ références vers les établissements partenaires
   const fac = await insertMany("partner_facilities", [
     ["Hôpital Principal de Dakar", "hopital_national", "Dakar", "Dakar Centre"], ["CHNU de Fann", "hopital_national", "Dakar", "Dakar Centre"],
@@ -397,7 +439,6 @@ export async function seedDemo(opts) {
     ["Poste de santé de Thiaroye", "poste", "Dakar", "Thiaroye"],
   ].map(([name, level, region, district]) => ({ clinic_id: clinic, name, level, region, district })), "id, name");
   const FAC = Object.fromEntries(fac.map((f) => [f.name.split(" ").slice(0, 2).join(" "), f.id]));
-  const adults = patients.filter((p) => p.birth_date < day(addDays(today, -18 * 365)));
   const REFS = [
     ["CHNU de", "Neurochirurgie", "urgente", "Traumatisme crânien grave, scanner et avis neurochirurgical", "S06.9", "terminee", "Hématome extradural opéré. Sortie à J6 sans séquelle. Contrôle à 1 mois en consultation."],
     ["Hôpital Principal", "Cardiologie", "normale", "Coronarographie pour angor d'effort", "I20.9", "terminee", "Lésion monotronculaire, angioplastie réalisée. Aspirine et clopidogrel 12 mois, suivi trimestriel."],
