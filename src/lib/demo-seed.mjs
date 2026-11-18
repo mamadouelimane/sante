@@ -184,13 +184,55 @@ export async function seedDemo(opts) {
   const icd = (await q(db.from("icd10").select("code").in("code", ["B54", "B50.9", "J18.9", "I10", "E11.9", "A09", "N39.0", "K35.8", "O80", "D57.0", "D50.9", "S72.0", "P07.3", "A41.9"]), "CIM-10")).map((x) => x.code);
   const nDays = Math.floor((today - start) / 86_400_000);
   const er = [];
+  // constantes de tri plausibles selon la gravité, NEWS2 et Glasgow calculés comme dans l'application
+  const erVitals = (tri) => {
+    const g = tri <= 2, light = tri >= 4;
+    if (tri === 2) {
+      const v2 = { sys: int(98, 118), dia: int(55, 75), hr: int(92, 118), rr: int(19, 23), spo2: int(93, 97), temp: Math.round((37.2 + Math.random() * 1.6) * 10) / 10 };
+      return withScores(v2, 15);
+    }
+    const v = { sys: g ? int(75, 105) : light ? int(112, 145) : int(105, 150), dia: g ? int(40, 65) : int(60, 95), hr: g ? int(105, 140) : light ? int(62, 90) : int(65, 105),
+      rr: g ? int(22, 32) : light ? int(12, 20) : int(14, 21), spo2: g ? int(84, 94) : int(95, 100),
+      temp: Math.round((g ? 36 + Math.random() * 4 : light ? 36.2 + Math.random() * 1.7 : 36.4 + Math.random() * 2.2) * 10) / 10 };
+    return withScores(v, tri === 1 && chance(0.5) ? int(6, 12) : 15);
+  };
+  const withScores = (v, gcs) => {
+    if (gcs < 15) v.gcs = gcs;
+    v.avpu = gcs <= 8 ? "U" : gcs < 15 ? "V" : "A";
+    const sc = (x, cuts) => cuts.find(([lim]) => x <= lim)[1];
+    const news = sc(v.rr, [[8, 3], [11, 1], [20, 0], [24, 2], [99, 3]]) + sc(v.spo2, [[91, 3], [93, 2], [95, 1], [100, 0]]) + sc(v.sys, [[90, 3], [100, 2], [110, 1], [219, 0], [999, 3]])
+      + sc(v.hr, [[40, 3], [50, 1], [90, 0], [110, 1], [130, 2], [999, 3]]) + (v.avpu === "A" ? 0 : 3) + sc(v.temp, [[35, 3], [36, 1], [38, 0], [39, 1], [99, 2]]);
+    return { vitals: v, news2: news, gcs, suggested_triage: gcs <= 8 || news >= 7 ? 1 : gcs <= 12 || news >= 5 ? 2 : news >= 1 ? 3 : null };
+  };
+  // NEWS2 n'est validé que chez l'adulte : chez l'enfant, seule la conscience guide la suggestion de tri
+  const erFor = (tri, p) => {
+    const r = erVitals(tri);
+    if (p.birth_date > day(addDays(today, -16 * 365))) { r.news2 = null; r.suggested_triage = r.gcs <= 8 ? 1 : r.gcs <= 12 ? 2 : null; }
+    return r;
+  };
   for (let i = 0; i < 520; i++) {
     const t = at(addDays(start, int(0, nDays)), int(0, 23), int(0, 59)), tri = pick([1, 2, 2, 3, 3, 3, 3, 4, 4, 4, 5]);
     if (t > addDays(new Date(), 0) || t.getTime() > Date.now() - 3 * 3600000) continue;
-    er.push({ clinic_id: clinic, patient_id: pick(patients).id, arrived_at: iso(t), triage: tri, complaint: pick(["Détresse respiratoire", "Traumatisme", "Fièvre élevée", "Douleur abdominale aiguë", "Malaise", "Crise convulsive", "Accident de la circulation", "Crise vaso-occlusive"]),
+    const ep = pick(patients);
+    er.push({ clinic_id: clinic, patient_id: ep.id, arrived_at: iso(t), triage: tri, complaint: pick(["Détresse respiratoire", "Traumatisme", "Fièvre élevée", "Douleur abdominale aiguë", "Malaise", "Crise convulsive", "Accident de la circulation", "Crise vaso-occlusive"]),
       status: "sorti", orientation: tri <= 2 ? pick(["hospitalisation", "hospitalisation", "hospitalisation", "transfert"]) : chance(0.03) ? "parti_sans_soins" : "domicile",
-      seen_at: iso(new Date(t.getTime() + (tri <= 2 ? int(2, 15) : int(15, 90)) * 60000)), left_at: iso(new Date(t.getTime() + int(2, 8) * 3600000)) });
+      seen_at: iso(new Date(t.getTime() + (tri <= 2 ? int(2, 15) : int(15, 90)) * 60000)), left_at: iso(new Date(t.getTime() + int(90, 480) * 60000)), ...erFor(tri, ep) });
   }
+  // quelques patients présents aux urgences au moment de la démonstration (tableau mural)
+  const ACTIVE = [[1, "en_soins", "Détresse respiratoire", "Déchocage"], [2, "en_soins", "Accident de la circulation", "Box 1"], [2, "observation", "Crise vaso-occlusive", "Box 3"],
+    [3, "attente", "Fièvre élevée", null], [3, "attente", "Douleur abdominale aiguë", null], [4, "attente", "Traumatisme", null], [5, "attente", "Malaise", null]];
+  const activeIds = new Set();
+  ACTIVE.forEach(([tri, status, complaint, box], k) => {
+    let p = pick(patients);
+    while (activeIds.has(p.id)) p = pick(patients);
+    activeIds.add(p.id);
+    const t = new Date(Date.now() - int(10, 150) * 60000);
+    const sc = erFor(tri, p);
+    // un sous-tri à montrer : patient classé N4 dont les constantes sont inquiétantes
+    if (k === 5) Object.assign(sc, erFor(2, p));
+    er.push({ clinic_id: clinic, patient_id: p.id, arrived_at: iso(t), triage: tri, complaint, status, box,
+      seen_at: status === "attente" ? null : iso(new Date(t.getTime() + int(1, 8) * 60000)), ...sc });
+  });
   await insertMany("er_visits", er, "id");
   const REASONS = { medecine: ["Paludisme grave", "Pneumopathie", "Décompensation diabétique", "Crise hypertensive", "Anémie sévère", "Sepsis"], pediatrie: ["Paludisme grave de l'enfant", "Déshydratation sévère", "Crise vaso-occlusive", "Prématurité", "Pneumopathie"],
     chirurgie: ["Appendicite aiguë", "Occlusion intestinale", "Fracture du col du fémur", "Hernie étranglée", "Polytraumatisme"], maternite: ["Accouchement", "Accouchement", "Pré-éclampsie", "Césarienne programmée"], reanimation: ["Choc septique", "Détresse respiratoire", "Coma"] };

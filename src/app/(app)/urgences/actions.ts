@@ -5,6 +5,14 @@ import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/session";
 import { str, toInt } from "@/lib/format";
 import { CLINICAL, ER_ROLES } from "@/lib/types";
+import { erScores, isChild, readVitals, type ErVitals } from "@/lib/er-scores";
+
+/** Enregistre un relevé de constantes (historique du patient, courbes) ; sans effet si le rôle ne saisit pas de constantes. */
+async function recordVitals(supabase: Awaited<ReturnType<typeof createClient>>, clinicId: string, staffId: string, patientId: string, erId: string, v: ErVitals, news: number | null) {
+  if (![v.sys, v.hr, v.rr, v.spo2, v.temp, v.gcs].some((x) => x !== null && x !== undefined)) return;
+  await supabase.from("vitals").insert({ clinic_id: clinicId, patient_id: patientId, er_visit_id: erId, taken_by: staffId, sys: v.sys, dia: v.dia, hr: v.hr, rr: v.rr,
+    spo2: v.spo2, temp: v.temp, o2: v.o2, consciousness: v.avpu ?? "A", pain: v.pain, gcs: v.gcs, news2: news });
+}
 
 const err = (m: string): never => redirect(`/urgences?erreur=${encodeURIComponent(m)}`);
 
@@ -30,16 +38,19 @@ export async function registerArrival(f: FormData) {
   const complaint = str(f.get("complaint"));
   if (!complaint) err("Le motif de recours est obligatoire.");
   if (triage < 1 || triage > 5) err("Niveau de tri invalide.");
-  const vitals: Record<string, number | string> = {};
-  for (const k of ["ta", "fc", "fr", "spo2", "temp", "glasgow", "eva"]) {
-    const v = str(f.get(k));
-    if (v) vitals[k] = isNaN(Number(v.replace(",", "."))) ? v : Number(v.replace(",", "."));
-  }
-  const { error } = await supabase.from("er_visits").insert({
+  const v = readVitals(f);
+  const { data: pt } = await supabase.from("patients").select("birth_date").eq("id", patient_id!).maybeSingle();
+  const sc = erScores(v, { child: isChild(pt?.birth_date) });
+  const vitals = Object.fromEntries(Object.entries(v).filter(([, x]) => x !== null && x !== undefined && x !== false));
+  const { data: er, error } = await supabase.from("er_visits").insert({
     clinic_id: staff.clinic_id, patient_id, triage, complaint, vitals, triaged_by: staff.id, box: str(f.get("box")),
-  });
+    news2: sc.news2, gcs: sc.gcs, suggested_triage: sc.suggested,
+  }).select("id").single();
   if (error) err(error.message);
+  await recordVitals(supabase, staff.clinic_id, staff.id, patient_id!, er!.id, v, sc.news2);
   revalidatePath("/urgences");
+  // sous-triage : les constantes suggèrent un niveau plus urgent que celui choisi
+  if (sc.suggested && triage > sc.suggested) redirect(`/urgences?ok=arrivee&soustri=${sc.suggested}&motifs=${encodeURIComponent(sc.reasons.join(", "))}`);
   redirect("/urgences?ok=arrivee");
 }
 
@@ -75,4 +86,21 @@ export async function orientPatient(id: string, f: FormData) {
   await supabase.from("er_visits").update({ status: "sorti", orientation, notes: str(f.get("notes")) ?? undefined }).eq("id", id);
   revalidatePath("/urgences");
   redirect("/urgences?ok=sorti");
+}
+
+/** Réévaluation : nouvelles constantes, scores recalculés, alerte si l'état s'aggrave. */
+export async function reevaluate(id: string, f: FormData) {
+  const staff = await requireRole(CLINICAL);
+  const supabase = await createClient();
+  const { data: er } = await supabase.from("er_visits").select("patient_id, triage, news2, patient:patients(birth_date)").eq("id", id).single();
+  if (!er) err("Passage introuvable.");
+  const v = readVitals(f);
+  if (![v.sys, v.hr, v.rr, v.spo2, v.temp, v.gcs].some((x) => x !== null && x !== undefined)) err("Saisissez au moins une constante.");
+  const sc = erScores(v, { child: isChild((er!.patient as unknown as { birth_date: string | null } | null)?.birth_date) });
+  const vitals = Object.fromEntries(Object.entries(v).filter(([, x]) => x !== null && x !== undefined && x !== false));
+  await supabase.from("er_visits").update({ vitals, news2: sc.news2, gcs: sc.gcs, suggested_triage: sc.suggested, reevaluated_at: new Date().toISOString() }).eq("id", id);
+  await recordVitals(supabase, staff.clinic_id, staff.id, er!.patient_id, id, v, sc.news2);
+  revalidatePath("/urgences");
+  const worse = sc.suggested && sc.suggested < er!.triage;
+  redirect(worse ? `/urgences?ok=reevalue&soustri=${sc.suggested}&motifs=${encodeURIComponent(sc.reasons.join(", "))}` : "/urgences?ok=reevalue");
 }

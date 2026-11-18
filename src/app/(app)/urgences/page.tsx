@@ -6,11 +6,14 @@ import { createClient } from "@/lib/supabase/server";
 import { fullName, minutesSince, timeFr } from "@/lib/format";
 import { ER_ORIENT, ER_STATUS, TRIAGE } from "@/lib/labels";
 import { CLINICAL, ER_ROLES } from "@/lib/types";
-import { orientPatient, registerArrival, takeCharge, updateEr } from "./actions";
+import { orientPatient, reevaluate, registerArrival, takeCharge, updateEr } from "./actions";
+import { VitalsFields } from "./vitals-fields";
+import { isChild, vitalsLine } from "@/lib/er-scores";
+import { NEWS_LABEL } from "@/lib/news2";
 
 export const metadata = { title: "Urgences" };
-const OK: Record<string, string> = { arrivee: "Arrivée enregistrée et triée.", sorti: "Sortie des urgences enregistrée.", maj: "Passage mis à jour." };
-const VITALS: [string, string][] = [["ta", "TA"], ["fc", "FC"], ["fr", "FR"], ["spo2", "SpO₂"], ["temp", "T°"], ["glasgow", "GCS"], ["eva", "EVA"]];
+const OK: Record<string, string> = { arrivee: "Arrivée enregistrée et triée.", sorti: "Sortie des urgences enregistrée.", maj: "Passage mis à jour.", reevalue: "Réévaluation enregistrée." };
+const newsTone = (n: number | null) => (n === null ? "neutral" : n >= 7 ? "danger" : n >= 5 ? "warn" : "ok") as "neutral" | "danger" | "warn" | "ok";
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const staff = await requireRole([...ER_ROLES, "direction"]);
@@ -20,7 +23,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const since = new Date(Date.now() - 24 * 3_600_000).toISOString();
 
   const [{ data: active }, { data: done }, chosen] = await Promise.all([
-    supabase.from("er_visits").select("id, arrived_at, seen_at, triage, complaint, vitals, box, status, notes, patient:patients(id, first_name, last_name, file_number, birth_date, allergies), doctor:profiles!er_visits_doctor_id_fkey(full_name)")
+    supabase.from("er_visits").select("id, arrived_at, seen_at, triage, complaint, vitals, box, status, notes, news2, gcs, suggested_triage, reevaluated_at, patient:patients(id, first_name, last_name, file_number, birth_date, allergies), doctor:profiles!er_visits_doctor_id_fkey(full_name)")
       .neq("status", "sorti").order("triage").order("arrived_at"),
     supabase.from("er_visits").select("id, arrived_at, seen_at, left_at, triage, orientation").eq("status", "sorti").gte("arrived_at", since),
     sp.patient ? supabase.from("patients").select("id, first_name, last_name, file_number, allergies").eq("id", sp.patient).maybeSingle() : Promise.resolve({ data: null }),
@@ -33,6 +36,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     matches = data ?? [];
   }
   type E = { id: string; arrived_at: string; seen_at: string | null; triage: number; complaint: string; vitals: Record<string, string | number>; box: string | null; status: string; notes: string | null;
+    news2: number | null; gcs: number | null; suggested_triage: number | null; reevaluated_at: string | null;
     patient: { id: string; first_name: string; last_name: string; file_number: string; birth_date: string | null; allergies: string[] } | null; doctor: { full_name: string } | null };
   const rows = (active ?? []) as unknown as E[];
   const waiting = rows.filter((r) => r.status === "attente");
@@ -46,8 +50,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
   return (
     <>
-      <PageHeader title="Urgences" subtitle="Tri à l'arrivée, prise en charge et orientation" />
+      <PageHeader title="Urgences" subtitle="Tri à l'arrivée, prise en charge et orientation"
+        actions={<><Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/urgences/tableau">Tableau mural</Link>
+          <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/urgences/statistiques">Statistiques</Link></>} />
       {sp.ok && <Notice tone="ok">{OK[sp.ok]}</Notice>}
+      {sp.soustri && <Notice tone="danger"><span data-soustri={sp.soustri}>Les constantes suggèrent un tri <b>{TRIAGE[Number(sp.soustri)]?.label}</b> ({sp.motifs}) : vérifiez le niveau de tri.</span></Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <div className="mb-6 grid gap-4 sm:grid-cols-4">
         <Stat label="Présents" value={rows.length} hint={`${waiting.length} en attente`} />
@@ -96,9 +103,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             </Field>
             <Field label="Motif de recours *" className="sm:col-span-2"><Input name="complaint" required placeholder="Douleur thoracique, traumatisme…" /></Field>
             <Field label="Box"><Input name="box" placeholder="Box 2" /></Field>
-            <div className="grid grid-cols-4 gap-2 sm:col-span-4 sm:grid-cols-7">
-              {VITALS.map(([k, l]) => <Field key={k} label={l}><Input name={k} inputMode="decimal" /></Field>)}
-            </div>
+            <div className="sm:col-span-4"><VitalsFields /></div>
             <div className="sm:col-span-4"><Submit>Enregistrer l&apos;arrivée</Submit></div>
           </form>
         </Card>
@@ -120,7 +125,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               <Td className={`tabular-nums ${over ? "font-bold text-danger" : ""}`}>{wait} min{over ? " ⚠" : ""}</Td>
               <Td>
                 {r.complaint}
-                <div className="text-xs text-muted">{VITALS.filter(([k]) => r.vitals?.[k] !== undefined).map(([k, l]) => `${l} ${r.vitals[k]}`).join(" · ")}</div>
+                <div className="text-xs text-muted">{vitalsLine(r.vitals)}</div>
+                <div className="mt-1 flex flex-wrap gap-1">
+                  {r.news2 !== null && <Badge tone={newsTone(r.news2)}>NEWS2 {r.news2}</Badge>}
+                  {r.news2 === null && r.vitals && isChild(r.patient?.birth_date) && Object.keys(r.vitals).length > 0 && <Badge>NEWS2 non applicable (enfant)</Badge>}
+                  {r.gcs !== null && r.gcs < 15 && <Badge tone={r.gcs <= 8 ? "danger" : r.gcs <= 12 ? "warn" : "neutral"}>Glasgow {r.gcs}</Badge>}
+                  {r.suggested_triage && r.suggested_triage < r.triage && <span data-retri={r.suggested_triage}><Badge tone="danger">Tri suggéré {TRIAGE[r.suggested_triage].label}</Badge></span>}
+                </div>
+                {r.news2 !== null && r.news2 >= 5 && <div className="text-xs font-semibold text-danger">{NEWS_LABEL[r.news2 >= 7 ? "eleve" : "moyen"].action}</div>}
                 {r.notes && <div className="text-xs">{r.notes}</div>}
               </Td>
               <Td><Badge tone={ER_STATUS[r.status]?.tone}>{ER_STATUS[r.status]?.label}</Badge>{r.doctor && <div className="text-xs text-muted">{r.doctor.full_name}</div>}</Td>
@@ -136,6 +148,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                         <Input name="notes" defaultValue={r.notes ?? ""} placeholder="Notes" />
                         <label className="text-xs"><input type="checkbox" name="observation" value="1" defaultChecked={r.status === "observation"} /> Mettre en observation</label>
                         <Submit variant="secondary" className="px-3 py-1">Enregistrer</Submit>
+                      </form>
+                    </details>
+                  )}
+                  {clinical && (
+                    <details className="w-full text-right">
+                      <summary className="cursor-pointer text-sm font-semibold text-primary">Réévaluer</summary>
+                      <form action={reevaluate.bind(null, r.id)} className="mt-2 flex flex-col gap-2 text-left">
+                        <VitalsFields compact />
+                        <Submit variant="secondary" className="px-3 py-1">Enregistrer les constantes</Submit>
                       </form>
                     </details>
                   )}
