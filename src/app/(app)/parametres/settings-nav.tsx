@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 const TABS = [
   ["/parametres", "Clinique"], ["/parametres/personnel", "Personnel"], ["/parametres/departements", "Départements"],
   ["/parametres/services", "Services"], ["/parametres/forfaits", "Forfaits"], ["/parametres/examens", "Examens labo"],
-  ["/parametres/payeurs", "Organismes payeurs"], ["/parametres/tarifs", "Tarifs et gratuités"], ["/parametres/unites", "Unités et lits"], ["/parametres/interoperabilite", "Interopérabilité"],
+  ["/parametres/payeurs", "Organismes payeurs"], ["/parametres/tarifs", "Tarifs et gratuités"], ["/parametres/etablissements", "Établissements partenaires"], ["/parametres/unites", "Unités et lits"], ["/parametres/interoperabilite", "Interopérabilité"],
   ["/parametres/paiements", "Paiement mobile"], ["/parametres/import", "Reprise de données"], ["/parametres/sauvegardes", "Sauvegardes"],
 ];
 export function SettingsNav() {

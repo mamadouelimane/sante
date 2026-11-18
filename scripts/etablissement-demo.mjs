@@ -398,6 +398,33 @@ async function main() {
   const { count: nCases } = await db.from("idsr_cases").select("id", { count: "exact", head: true }).eq("clinic_id", clinic);
   log(`surveillance : ${nCases} cas, ${nWeeks} rapports hebdomadaires transmis (la semaine dernière reste à transmettre)`);
 
+  // ------------------------------------------------ références vers les établissements partenaires
+  const fac = await insertMany("partner_facilities", [
+    ["Hôpital Principal de Dakar", "hopital_national", "Dakar", "Dakar Centre"], ["CHNU de Fann", "hopital_national", "Dakar", "Dakar Centre"],
+    ["Hôpital pour enfants Albert Royer", "hopital_national", "Dakar", "Dakar Centre"], ["Centre de santé de Pikine", "centre", "Dakar", "Pikine"],
+    ["Poste de santé de Thiaroye", "poste", "Dakar", "Thiaroye"],
+  ].map(([name, level, region, district]) => ({ clinic_id: clinic, name, level, region, district })), "id, name");
+  const FAC = Object.fromEntries(fac.map((f) => [f.name.split(" ").slice(0, 2).join(" "), f.id]));
+  const adults = patients.filter((p) => p.birth_date < day(addDays(today, -18 * 365)));
+  const REFS = [
+    ["CHNU de", "Neurochirurgie", "urgente", "Traumatisme crânien grave, scanner et avis neurochirurgical", "S06.9", "terminee", "Hématome extradural opéré. Sortie à J6 sans séquelle. Contrôle à 1 mois en consultation."],
+    ["Hôpital Principal", "Cardiologie", "normale", "Coronarographie pour angor d'effort", "I20.9", "terminee", "Lésion monotronculaire, angioplastie réalisée. Aspirine et clopidogrel 12 mois, suivi trimestriel."],
+    ["Hôpital pour", "Hémato-oncologie pédiatrique", "normale", "Bilan d'une anémie sévère avec adénopathies", "D50.9", "prise_en_charge", null],
+    ["Hôpital Principal", "Néphrologie", "urgente", "Insuffisance rénale aiguë, dialyse à discuter", null, "envoyee", null],
+    ["CHNU de", "Neurologie", "normale", "Épilepsie mal équilibrée sous traitement", null, "refusee", null],
+  ];
+  for (const [i, [f, specialty, urgency, reason, icd, status, counter]] of REFS.entries()) {
+    const t = addDays(new Date(), -int(3, 40));
+    const r = (await q(db.from("referrals").insert({ clinic_id: clinic, direction: "sortante", patient_id: (i === 2 ? kidsP[5] : adults[i * 7]).id, facility_id: FAC[f], facility_name: "",
+      specialty, urgency, reason, icd_code: icd, clinical_summary: "Examen et premiers soins réalisés dans le service.", transport: urgency === "urgente" ? "ambulance" : "personnel",
+      referred_by: users.medecin1, referred_at: iso(t) }).select("id").single(), "référence")).id;
+    if (status !== "envoyee") await q(db.from("referrals").update({ status, received_at: iso(addDays(t, 0.2)), counter_summary: counter, counter_at: counter ? iso(addDays(t, 7)) : null,
+      counter_by_name: counter ? "Service d'accueil" : null, refusal_reason: status === "refusee" ? "Pas de place en hospitalisation, revoir en consultation externe" : null }).eq("id", r), "suite de la référence");
+  }
+  await q(db.from("referrals").insert({ clinic_id: clinic, direction: "entrante", patient_id: adults[60].id, facility_name: "Poste de santé de Thiaroye", facility_id: FAC["Poste de"],
+    referred_by_name: "Infirmier chef de poste", reason: "Fièvre persistante malgré traitement antipaludique", urgency: "normale", received_by: users.accueil }), "référence reçue");
+  log("5 références envoyées (2 contre-références reçues, 1 refus), 1 référence reçue");
+
   // ------------------------------------------------ comptabilité, clôture, rapport mensuel
   const lastDayPrev = day(new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 0, 12)));
   await q(cpt.rpc("post_pending", { p_until: lastDayPrev }), "comptabilisation");
