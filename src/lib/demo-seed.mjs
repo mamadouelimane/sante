@@ -460,7 +460,12 @@ export async function seedDemo(opts) {
 
   // ------------------------------------------------ comptabilité, clôture, rapport mensuel
   const lastDayPrev = day(new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 0, 12)));
-  await q(cpt.rpc("post_pending", { p_until: lastDayPrev }), "comptabilisation");
+  // comptabilisation semaine par semaine : chaque appel reste sous le délai maximal d'une requête
+  for (let d = addDays(start, 6); ; d = addDays(d, 7)) {
+    const until = day(d) < lastDayPrev ? day(d) : lastDayPrev;
+    await q(cpt.rpc("post_pending", { p_until: until }), "comptabilisation");
+    if (until === lastDayPrev) break;
+  }
   await q(cpt.rpc("close_period", { p_month: `${months[0]}-01`, p_close: true }), "clôture");
   const dir = await as("direction");
   await q(dir.rpc("sign_monthly_report", { p_month: `${months[0]}-01`, p_comment: "Premier mois complet sur Gravity Santé. Activité conforme aux prévisions." }), "rapport mensuel");
