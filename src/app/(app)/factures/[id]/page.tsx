@@ -7,11 +7,11 @@ import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr, fcfa, fullName } from "@/lib/format";
 import { INVOICE_STATUS, PAYER_STATUS, PAY_METHOD } from "@/lib/labels";
 import { BILLING } from "@/lib/types";
-import { addPayment, cancelInvoice, resubmit, toggleCoverage } from "../actions";
+import { addPayment, applyFreeCare, cancelInvoice, resubmit, toggleCoverage } from "../actions";
 import { MobilePaymentCard } from "./mobile-card";
 import { AutoRefresh } from "@/components/auto-refresh";
 
-const OK: Record<string, string> = { creee: "Facture créée.", paiement: "Paiement enregistré.", annulee: "Facture annulée.", couverture: "Prise en charge mise à jour.", renvoyee: "Facture remise dans les envois à l'organisme.", lien: "Lien de paiement créé : le patient peut payer.", attente: "Pas encore de confirmation de l'opérateur.", lien_annule: "Demande de paiement annulée." };
+const OK: Record<string, string> = { creee: "Facture créée.", paiement: "Paiement enregistré.", annulee: "Facture annulée.", couverture: "Prise en charge mise à jour.", gratuite: "Gratuité appliquée : la part du patient est nulle.", renvoyee: "Facture remise dans les envois à l'organisme.", lien: "Lien de paiement créé : le patient peut payer.", attente: "Pas encore de confirmation de l'opérateur.", lien_annule: "Demande de paiement annulée." };
 const ERR: Record<string, string> = { montant: "Indiquez un montant valide.", motif: "Indiquez le motif de l'annulation." };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
@@ -20,12 +20,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const sp = await searchParams;
   const supabase = await createClient();
   const { data: inv } = await supabase.from("invoices")
-    .select("*, payer:payers(name), patient:patients(id, first_name, last_name, file_number, phone), items:invoice_items(id, label, quantity, unit_price, kind), payments(id, amount, method, reference, paid_at, receiver:profiles(full_name))")
+    .select("*, payer:payers(name), tariff:tariff_categories(name, coefficient), scheme:free_care_schemes(name), patient:patients(id, first_name, last_name, file_number, phone), items:invoice_items(id, label, quantity, unit_price, base_price, kind), payments(id, amount, method, reference, paid_at, receiver:profiles(full_name))")
     .eq("id", id).maybeSingle();
   if (!inv) notFound();
   const patient = inv.patient as { id: string; first_name: string; last_name: string; file_number: string; phone: string | null };
   const { count: pendingMobile } = await supabase.from("payment_requests").select("id", { count: "exact", head: true }).eq("invoice_id", id).eq("status", "en_attente").gt("expires_at", new Date().toISOString());
-  const items = inv.items as { id: string; label: string; quantity: number; unit_price: number }[];
+  const items = inv.items as { id: string; label: string; quantity: number; unit_price: number; base_price: number | null }[];
+  const tariff = inv.tariff as { name: string; coefficient: number } | null;
+  const scheme = inv.scheme as { name: string } | null;
+  const canFreeCare = ["admin", "caisse"].includes(staff.role) && inv.status !== "annulee" && inv.paid === 0 && !inv.batch_id && !scheme && ["na", "a_envoyer"].includes(inv.payer_status);
+  const schemes = canFreeCare ? (await supabase.from("free_care_schemes").select("id, name, proof_label").eq("active", true).not("payer_id", "is", null).order("name")).data ?? [] : [];
   const payments = inv.payments as { id: string; amount: number; method: string; reference: string | null; paid_at: string; receiver: { full_name: string } | null }[];
   const remaining = inv.patient_amount - inv.paid;
   const payer = inv.payer as { name: string } | null;
@@ -48,7 +52,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <div className="flex flex-col gap-6 lg:col-span-2">
           <Table head={["Désignation", "Qté", "Prix unitaire", "Montant"]}>
             {items.map((l) => (
-              <tr key={l.id}><Td>{l.label}</Td><Td>{l.quantity}</Td><Td className="tabular-nums">{fcfa(l.unit_price)}</Td><Td className="tabular-nums text-right">{fcfa(l.quantity * l.unit_price)}</Td></tr>
+              <tr key={l.id}><Td>{l.label}</Td><Td>{l.quantity}</Td><Td className="tabular-nums">{fcfa(l.unit_price)}{l.base_price != null && l.base_price !== l.unit_price && <span className="ml-2 text-xs text-muted line-through">{fcfa(l.base_price)}</span>}</Td><Td className="tabular-nums text-right">{fcfa(l.quantity * l.unit_price)}</Td></tr>
             ))}
           </Table>
           <Card title="Paiements">
@@ -62,6 +66,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <div className="flex flex-col gap-6">
           <Card>
             <dl className="flex flex-col gap-2 text-sm">
+              {tariff && tariff.coefficient !== 100 && <div className="flex justify-between text-muted"><dt>Catégorie tarifaire</dt><dd>{tariff.name} ({tariff.coefficient} %)</dd></div>}
               <div className="flex justify-between"><dt>Sous-total</dt><dd className="tabular-nums">{fcfa(inv.subtotal)}</dd></div>
               {inv.discount > 0 && <div className="flex justify-between"><dt>Remise</dt><dd className="tabular-nums">− {fcfa(inv.discount)}</dd></div>}
               <div className="flex justify-between border-t border-line pt-2 text-base font-bold"><dt>Total</dt><dd className="tabular-nums">{fcfa(inv.total)}</dd></div>
@@ -86,7 +91,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           {(inv.payer_id || inv.no_coverage) && inv.status !== "annulee" && (
             <Card title="Tiers payant">
               <div className="flex flex-col gap-3 text-sm">
-                <div><Badge tone={PAYER_STATUS[inv.payer_status]?.tone}>{PAYER_STATUS[inv.payer_status]?.label}</Badge></div>
+                <div className="flex flex-wrap gap-2"><Badge tone={PAYER_STATUS[inv.payer_status]?.tone}>{PAYER_STATUS[inv.payer_status]?.label}</Badge>{scheme && <Badge tone="info">Gratuité : {scheme.name}</Badge>}</div>
+                {scheme && <p className="text-muted" data-proof>Justificatif : {inv.free_care_proof ?? "—"}</p>}
                 {inv.rejection_reason && <p className="text-danger">Motif du rejet : {inv.rejection_reason}</p>}
                 {inv.batch_id && <Link className="text-primary" href={`/tiers-payant/${inv.batch_id}`}>Voir le bordereau</Link>}
                 {["admin", "caisse"].includes(staff.role) && ["na", "a_envoyer"].includes(inv.payer_status) && inv.paid === 0 && (
@@ -96,6 +102,18 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                   <form action={resubmit.bind(null, id)}><Submit variant="secondary">Corrigée : renvoyer à l&apos;organisme</Submit></form>
                 )}
               </div>
+            </Card>
+          )}
+          {canFreeCare && schemes.length > 0 && (
+            <Card title="Appliquer une gratuité">
+              <form action={applyFreeCare.bind(null, id)} className="flex flex-col gap-3">
+                <Field label="Dispositif"><Select name="scheme" required defaultValue="">
+                  <option value="" disabled>Choisir…</option>
+                  {schemes.map((x) => <option key={x.id} value={x.id}>{x.name} — {x.proof_label}</option>)}
+                </Select></Field>
+                <Field label="Justificatif" hint="Référence du document présenté (n° du compte rendu, de la prescription, de la pièce d'identité…)."><Input name="proof" required minLength={4} /></Field>
+                <Submit variant="secondary">Appliquer la gratuité</Submit>
+              </form>
             </Card>
           )}
           {staff.role === "admin" && inv.status !== "annulee" && (

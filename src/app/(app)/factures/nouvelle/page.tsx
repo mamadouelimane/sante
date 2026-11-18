@@ -42,7 +42,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   }
 
   const [{ data: patient }, { data: services }, { data: packages }, { data: tests }, { data: doctors }, { data: visit }] = await Promise.all([
-    supabase.from("patients").select("id, first_name, last_name, file_number, insurance, payer_id, coverage_rate, rights_until, payer:payers(name, active)").eq("id", sp.patient).single(),
+    supabase.from("patients").select("id, first_name, last_name, file_number, insurance, birth_date, payer_id, coverage_rate, rights_until, tariff_category_id, payer:payers(name, active)").eq("id", sp.patient).single(),
     supabase.from("services").select("id, name, price").eq("active", true).order("name"),
     supabase.from("packages").select("id, name, price").eq("active", true).order("name"),
     supabase.from("lab_tests").select("id, name, price").eq("active", true).order("name"),
@@ -53,26 +53,44 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const py = patient?.payer as unknown as { name: string; active: boolean } | null;
   const coverage = patient?.payer_id && py?.active && patient.coverage_rate > 0 && (!patient.rights_until || patient.rights_until >= todayISO())
     ? { name: py.name, rate: patient.coverage_rate } : null;
-  const catalog: CatalogItem[] = [
+  // catégorie tarifaire du patient (ou par défaut) et prix particuliers : prix affichés = prix appliqués
+  const { data: cats } = await supabase.from("tariff_categories").select("id, name, coefficient, is_default").eq("active", true);
+  const cat = (cats ?? []).find((c) => c.id === patient?.tariff_category_id) ?? (cats ?? []).find((c) => c.is_default) ?? null;
+  const { data: overrides } = cat ? await supabase.from("tariff_prices").select("kind, ref_id, price").eq("category_id", cat.id) : { data: [] };
+  const adjust = (kind: string, ref: string | null, base: number) =>
+    !cat ? base : ((overrides ?? []).find((o) => o.kind === kind && o.ref_id === ref)?.price ?? Math.round((base * cat.coefficient) / 100));
+  // gratuité selon l'âge si le patient n'a pas d'autre couverture
+  let freeCare: { name: string; rate: number } | null = null;
+  if (!coverage && patient?.birth_date) {
+    const b = new Date(patient.birth_date), n = new Date();
+    const age = n.getFullYear() - b.getFullYear() - (n.getMonth() < b.getMonth() || (n.getMonth() === b.getMonth() && n.getDate() < b.getDate()) ? 1 : 0);
+    const { data: sch } = await supabase.from("free_care_schemes").select("name, rule, age_limit, payer:payers(active)").eq("active", true).neq("rule", "manuel").order("code");
+    const hit = (sch ?? []).find((x) => (x.payer as unknown as { active: boolean } | null)?.active && (x.rule === "age_min" ? age >= (x.age_limit ?? 999) : age <= (x.age_limit ?? -1)));
+    if (hit) freeCare = { name: hit.name, rate: 100 };
+  }
+  const raw: CatalogItem[] = [
     ...(doctors ?? []).map((d) => ({ kind: "consultation" as const, ref_id: d.id, label: `Consultation — ${d.full_name}`, price: d.consultation_fee })),
     ...(services ?? []).map((s) => ({ kind: "service" as const, ref_id: s.id, label: s.name, price: s.price })),
     ...(packages ?? []).map((p) => ({ kind: "forfait" as const, ref_id: p.id, label: `Forfait — ${p.name}`, price: p.price })),
     ...(tests ?? []).map((t) => ({ kind: "examen" as const, ref_id: t.id, label: t.name, price: t.price })),
   ];
 
+  const catalog: CatalogItem[] = raw.map((c) => ({ ...c, base: c.price, price: adjust(c.kind, c.ref_id, c.price) }));
+
   // pré-remplissage : examens d'une demande labo, ou consultation du jour
-  const initial: { kind: string; ref_id: string | null; label: string; quantity: number; unit_price: number }[] = [];
+  const initial: { kind: string; ref_id: string | null; label: string; quantity: number; unit_price: number; base_price?: number }[] = [];
+  const line = (kind: string, ref_id: string | null, label: string, base: number) => ({ kind, ref_id, label, quantity: 1, unit_price: adjust(kind, ref_id, base), base_price: base });
   const { data: unbilled } = await supabase.rpc("imaging_unbilled", { p_patient: sp.patient });
   if (sp.imagerie) {
     const { data: img } = await supabase.rpc("imaging_billing", { p_order: sp.imagerie });
     ((img ?? []) as { exam_id: string | null; exam_name: string; price: number }[]).forEach((i) =>
-      initial.push({ kind: "examen", ref_id: i.exam_id, label: `Imagerie — ${i.exam_name}`, quantity: 1, unit_price: i.price }));
+      initial.push(line("examen", i.exam_id, `Imagerie — ${i.exam_name}`, i.price)));
   } else if (sp.labo) {
     const { data: items } = await supabase.from("lab_order_items").select("test_id, test_name, price").eq("order_id", sp.labo);
-    (items ?? []).forEach((i) => initial.push({ kind: "examen", ref_id: i.test_id, label: i.test_name, quantity: 1, unit_price: i.price }));
+    (items ?? []).forEach((i) => initial.push(line("examen", i.test_id, i.test_name, i.price)));
   } else if (visit?.doctor_id) {
     const d = (doctors ?? []).find((x) => x.id === visit.doctor_id);
-    if (d) initial.push({ kind: "consultation", ref_id: d.id, label: `Consultation — ${d.full_name}`, quantity: 1, unit_price: d.consultation_fee });
+    if (d) initial.push(line("consultation", d.id, `Consultation — ${d.full_name}`, d.consultation_fee));
   }
 
   return (
@@ -93,7 +111,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           {visit && <input type="hidden" name="visit_id" value={visit.id} />}
           {sp.labo && <input type="hidden" name="lab_order_id" value={sp.labo} />}
           {sp.imagerie && <input type="hidden" name="imaging_order_id" value={sp.imagerie} />}
-          <InvoiceForm key={sp.imagerie ?? sp.labo ?? "nouvelle"} catalog={catalog} initial={initial} coverage={coverage} />
+          {cat && cat.coefficient !== 100 && <Notice tone="info">Catégorie tarifaire : {cat.name} ({cat.coefficient} % du tarif normal). Les prix ci-dessous en tiennent compte.</Notice>}
+          {freeCare && <Notice tone="info">{freeCare.name} : la facture sera prise en charge à 100 % par l&apos;État (justificatif : date de naissance du dossier).</Notice>}
+          <InvoiceForm key={sp.imagerie ?? sp.labo ?? "nouvelle"} catalog={catalog} initial={initial} coverage={coverage ?? freeCare} />
           <div><Submit>Créer la facture</Submit></div>
         </form>
       </Card>

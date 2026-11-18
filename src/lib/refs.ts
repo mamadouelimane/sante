@@ -7,6 +7,13 @@ export async function getPayers(): Promise<PayerOpt[]> {
   return data ?? [];
 }
 
+export type TariffOpt = { id: string; name: string; coefficient: number; is_default: boolean };
+export async function getTariffCategories(): Promise<TariffOpt[]> {
+  const supabase = await createClient();
+  const { data } = await supabase.from("tariff_categories").select("id, name, coefficient, is_default").eq("active", true).order("coefficient", { ascending: false });
+  return data ?? [];
+}
+
 /** Droits du patient : couverts, expirés ou absents. */
 export function rightsState(p: { payer_id: string | null; rights_until: string | null }) {
   if (!p.payer_id) return "aucun" as const;

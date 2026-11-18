@@ -4,12 +4,12 @@ import { PAYER_KIND } from "@/lib/labels";
 type P = {
   first_name?: string; last_name?: string; sex?: string | null; birth_date?: string | null; phone?: string | null;
   address?: string | null; emergency_contact?: string | null; insurance?: string | null; nin?: string | null;
-  payer_id?: string | null; coverage_rate?: number | null; member_number?: string | null; rights_until?: string | null;
+  tariff_category_id?: string | null; payer_id?: string | null; coverage_rate?: number | null; member_number?: string | null; rights_until?: string | null;
   allergies?: string[] | null; conditions?: string[] | null; blood_group?: string | null; confidential?: boolean; share_consent?: string;
 };
 export type PayerOpt = { id: string; name: string; kind: string; rate: number };
 
-export function PatientFields({ p = {}, payers = [] }: { p?: P; payers?: PayerOpt[] }) {
+export function PatientFields({ p = {}, payers = [], categories = [] }: { p?: P; payers?: PayerOpt[]; categories?: { id: string; name: string; coefficient: number; is_default: boolean }[] }) {
   return (
     <div className="flex flex-col gap-5">
       <div className="grid gap-4 sm:grid-cols-2">
@@ -41,6 +41,14 @@ export function PatientFields({ p = {}, payers = [] }: { p?: P; payers?: PayerOp
         </Field>
         <Field label="N° d'adhérent / de carte"><Input name="member_number" defaultValue={p.member_number ?? ""} /></Field>
         <Field label="Droits ouverts jusqu'au"><Input name="rights_until" type="date" defaultValue={p.rights_until ?? ""} /></Field>
+        {categories.length > 1 && (
+          <Field label="Catégorie tarifaire" hint="Indigent : après enquête du service social.">
+            <Select name="tariff_category_id" defaultValue={p.tariff_category_id ?? ""}>
+              <option value="">{categories.find((c) => c.is_default)?.name ?? "Tarif normal"} (par défaut)</option>
+              {categories.filter((c) => !c.is_default).map((c) => <option key={c.id} value={c.id}>{c.name} ({c.coefficient} %)</option>)}
+            </Select>
+          </Field>
+        )}
         <Field label="Autre assurance (texte libre)" className="sm:col-span-2"><Input name="insurance" defaultValue={p.insurance ?? ""} /></Field>
       </fieldset>
       <fieldset className="grid gap-4 rounded-lg border border-line p-4 sm:grid-cols-2">

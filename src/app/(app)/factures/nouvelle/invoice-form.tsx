@@ -4,8 +4,8 @@ import { Button, Field, Input, Select } from "@/components/ui";
 import { fcfa } from "@/lib/format";
 import { PAY_METHOD } from "@/lib/labels";
 
-export type CatalogItem = { kind: "consultation" | "service" | "forfait" | "examen"; ref_id: string; label: string; price: number };
-type Line = { kind: string; ref_id: string | null; label: string; quantity: number; unit_price: number };
+export type CatalogItem = { kind: "consultation" | "service" | "forfait" | "examen"; ref_id: string; label: string; price: number; base?: number };
+type Line = { kind: string; ref_id: string | null; label: string; quantity: number; unit_price: number; base_price?: number };
 
 const GROUP: Record<string, string> = { consultation: "Consultations", service: "Actes et services", forfait: "Forfaits", examen: "Examens de laboratoire" };
 
@@ -21,7 +21,7 @@ export function InvoiceForm({ catalog, initial, coverage }: { catalog: CatalogIt
 
   function add() {
     const c = catalog.find((x) => `${x.kind}:${x.ref_id}` === pick);
-    if (c) setLines((ls) => [...ls, { kind: c.kind, ref_id: c.ref_id, label: c.label, quantity: 1, unit_price: c.price }]);
+    if (c) setLines((ls) => [...ls, { kind: c.kind, ref_id: c.ref_id, label: c.label, quantity: 1, unit_price: c.price, base_price: c.base ?? c.price }]);
     else setLines((ls) => [...ls, { kind: "autre", ref_id: null, label: "", quantity: 1, unit_price: 0 }]);
     setPick("");
   }

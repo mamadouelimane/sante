@@ -12,7 +12,7 @@ export const SECTIONS: { key: keyof Omit<Report, "mois">; title: string; rows: [
     ["dms", "Durée moyenne de séjour", "j"], ["taux_occupation", "Taux d'occupation des lits", "pct"], ["deces", "Décès", "n", true], ["mortalite", "Taux de mortalité hospitalière", "pct", true],
     ["interventions", "Interventions chirurgicales", "n"], ["accouchements", "Accouchements", "n"], ["examens_labo", "Examens de laboratoire validés", "n"], ["examens_imagerie", "Examens d'imagerie validés", "n"]] },
   { key: "finances", title: "Finances", rows: [
-    ["facture", "Chiffre d'affaires facturé", "fcfa"], ["part_organismes", "dont part des organismes", "fcfa"], ["encaisse", "Encaissements des patients", "fcfa"],
+    ["facture", "Chiffre d'affaires facturé", "fcfa"], ["part_organismes", "dont part des organismes", "fcfa"], ["gratuites", "dont gratuités de l'État", "fcfa"], ["encaisse", "Encaissements des patients", "fcfa"],
     ["regle_organismes", "Règlements des organismes", "fcfa"], ["creances_patients", "Créances patients (à date)", "fcfa", true], ["creances_organismes", "Créances organismes (à date)", "fcfa", true],
     ["depenses", "Dépenses fournisseurs", "fcfa", true], ["masse_salariale", "Masse salariale (coût employeur)", "fcfa", true],
     ["produits_comptables", "Produits comptabilisés", "fcfa"], ["charges_comptables", "Charges comptabilisées", "fcfa", true]] },

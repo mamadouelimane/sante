@@ -230,3 +230,53 @@ export async function saveDhis2(f: FormData) {
   if (empty.length) await supabase.from("dhis2_mappings").delete().in("indicator", empty);
   back("/parametres/interoperabilite");
 }
+
+// ---- tarifs et gratuités
+const TARIFF_KINDS = ["consultation", "service", "forfait", "examen"];
+
+export async function saveTariffCategory(f: FormData) {
+  const staff = await requireRole(["admin"]);
+  const supabase = await createClient();
+  const id = str(f.get("id"));
+  const isDefault = f.get("is_default") === "1";
+  const row = { clinic_id: staff.clinic_id, name: str(f.get("name")) ?? "", coefficient: Math.max(0, Math.min(500, toInt(f.get("coefficient"), 100))), active: f.get("active") !== "0" };
+  if (!row.name) back("/parametres/tarifs", "Nom obligatoire.");
+  if (isDefault && !row.active) back("/parametres/tarifs", "La catégorie par défaut doit rester active.");
+  if (isDefault) await supabase.from("tariff_categories").update({ is_default: false }).eq("is_default", true).neq("id", id ?? "00000000-0000-0000-0000-000000000000");
+  const { error } = id ? await supabase.from("tariff_categories").update({ ...row, ...(isDefault ? { is_default: true } : {}) }).eq("id", id)
+    : await supabase.from("tariff_categories").insert({ ...row, is_default: isDefault });
+  back("/parametres/tarifs", error?.code === "23505" ? "Cette catégorie existe déjà." : error?.message);
+}
+
+export async function saveTariffPrice(f: FormData) {
+  const staff = await requireRole(["admin"]);
+  const supabase = await createClient();
+  const [kind, ref_id] = String(f.get("item") ?? "").split(":");
+  const label = str(f.get("label")) ?? "";
+  const category_id = str(f.get("category_id"));
+  if (!category_id || !TARIFF_KINDS.includes(kind) || !ref_id) back("/parametres/tarifs", "Choisissez une catégorie et un élément du catalogue.");
+  const { error } = await supabase.from("tariff_prices").upsert(
+    { clinic_id: staff.clinic_id, category_id, kind, ref_id, label: label.slice(0, 200), price: Math.max(0, toInt(f.get("price"))) },
+    { onConflict: "category_id,kind,ref_id" });
+  back("/parametres/tarifs", error?.message);
+}
+
+export async function deleteTariffPrice(id: string) {
+  await requireRole(["admin"]);
+  const supabase = await createClient();
+  const { error } = await supabase.from("tariff_prices").delete().eq("id", id);
+  back("/parametres/tarifs", error?.message);
+}
+
+export async function saveFreeCareScheme(f: FormData) {
+  await requireRole(["admin"]);
+  const supabase = await createClient();
+  const id = str(f.get("id"));
+  if (!id) back("/parametres/tarifs", "Dispositif introuvable.");
+  const age = str(f.get("age_limit"));
+  const { error } = await supabase.from("free_care_schemes").update({
+    payer_id: str(f.get("payer_id")), proof_label: str(f.get("proof_label")) ?? "Justificatif", active: f.get("active") !== "0",
+    ...(age !== null ? { age_limit: Math.max(0, Math.min(120, toInt(age))) } : {}),
+  }).eq("id", id);
+  back("/parametres/tarifs", error?.message);
+}

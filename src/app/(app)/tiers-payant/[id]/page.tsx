@@ -16,14 +16,14 @@ const OK: Record<string, string> = { cree: "Bordereau créé : imprimez-le ou ex
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const { id } = await params;
   const sp = await searchParams;
-  const staff = await requireRole(["admin", "caisse", "direction"]);
+  const staff = await requireRole(["admin", "caisse", "direction", "comptable"]);
   const supabase = await createClient();
   const { data: b } = await supabase.from("claim_batches").select("*, payer:payers(name, rate)").eq("id", id).maybeSingle();
   if (!b) notFound();
   const { data: invs } = await supabase.from("invoices")
-    .select("id, number, issued_at, total, payer_amount, coverage_rate, payer_status, patient:patients(first_name, last_name, file_number, member_number, nin)")
+    .select("id, number, issued_at, total, payer_amount, coverage_rate, payer_status, free_care_proof, patient:patients(first_name, last_name, file_number, member_number, nin)")
     .eq("batch_id", id).order("number");
-  type I = { id: string; number: number; issued_at: string; total: number; payer_amount: number; coverage_rate: number; payer_status: string; patient: { first_name: string; last_name: string; file_number: string; member_number: string | null; nin: string | null } };
+  type I = { id: string; number: number; issued_at: string; total: number; payer_amount: number; coverage_rate: number; payer_status: string; free_care_proof: string | null; patient: { first_name: string; last_name: string; file_number: string; member_number: string | null; nin: string | null } };
   const list = (invs ?? []) as unknown as I[];
   const payer = b.payer as { name: string; rate: number };
   const write = can(staff, ["admin", "caisse"]);
@@ -48,7 +48,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               <tr key={i.id} className="border-b border-line">
                 <td className="py-2"><Link className="text-primary" href={`/factures/${i.id}`}>{String(i.number).padStart(5, "0")}</Link></td>
                 <td>{dateFr(i.issued_at)}</td><td>{fullName(i.patient)}<div className="text-xs text-muted">{i.patient.file_number}</div></td>
-                <td>{i.patient.member_number ?? i.patient.nin ?? "—"}</td>
+                <td>{i.patient.member_number ?? i.patient.nin ?? "—"}{i.free_care_proof && <div className="text-xs text-muted">Justificatif : {i.free_care_proof}</div>}</td>
                 <td className="text-right tabular-nums">{fcfa(i.total)}</td><td className="text-right">{i.coverage_rate} %</td>
                 <td className="text-right font-semibold tabular-nums">{fcfa(i.payer_amount)}</td>
                 <td className="no-print pl-3">{!b.settled_at && write && <input type="checkbox" name="rejected" value={i.id} form="settle" aria-label={`Rejeter ${i.number}`} />}</td>

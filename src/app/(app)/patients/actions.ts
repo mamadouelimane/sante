@@ -25,6 +25,7 @@ async function patientFields(f: FormData) {
     nin: str(f.get("nin"))?.replace(/\s/g, "") ?? null,
     payer_id,
     coverage_rate,
+    tariff_category_id: str(f.get("tariff_category_id")),
     member_number: str(f.get("member_number")),
     rights_until: str(f.get("rights_until")),
     allergies: list(f.get("allergies")),

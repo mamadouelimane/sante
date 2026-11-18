@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Badge, Notice, PageHeader, Stat, Table, Td } from "@/components/ui";
+import { Badge, LinkButton, Notice, PageHeader, Stat, Table, Td } from "@/components/ui";
 import { Submit } from "@/components/submit";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
@@ -10,7 +10,7 @@ import { createBatch } from "./actions";
 export const metadata = { title: "Tiers payant" };
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
-  const staff = await requireRole(["admin", "caisse", "direction"]);
+  const staff = await requireRole(["admin", "caisse", "direction", "comptable"]);
   const sp = await searchParams;
   const supabase = await createClient();
   const [{ data: payers }, { data: open }, { data: batches }, { data: rejected }] = await Promise.all([
@@ -29,7 +29,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
   return (
     <>
-      <PageHeader title="Tiers payant" subtitle="Parts dues par les organismes : CSU, IPM, assurances, gratuités de l'État" />
+      <PageHeader title="Tiers payant" subtitle="Parts dues par les organismes : CSU, IPM, assurances, gratuités de l'État"
+        actions={<LinkButton variant="secondary" href="/tiers-payant/gratuites">Gratuités de l&apos;État</LinkButton>} />
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <div className="mb-6 grid gap-4 sm:grid-cols-4">
         <Stat label="À transmettre" value={fcfa(total("a_envoyer"))} />

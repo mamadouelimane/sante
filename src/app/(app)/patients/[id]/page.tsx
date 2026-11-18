@@ -6,7 +6,7 @@ import { can, getStaff } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { age, dateFr, dateTimeFr, fcfa, fullName } from "@/lib/format";
 import { ADM_STATUS, APPT_STATUS, ER_STATUS, RX_STATUS, INVOICE_STATUS, IMAGING_STATUS, LAB_STATUS, OPD_STATUS, TRIAGE } from "@/lib/labels";
-import { getPayers, logAccess, rightsState } from "@/lib/refs";
+import { getPayers, getTariffCategories, logAccess, rightsState } from "@/lib/refs";
 import { BreakGlass } from "./break-glass";
 import { BILLING, CLINICAL, FRONT, LAB_ROLES, WARD_ROLES } from "@/lib/types";
 import { updatePatient } from "../actions";
@@ -32,7 +32,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     ? (await supabase.from("access_log").select("id, at, resource, emergency, reason, user:profiles!access_log_user_fk(full_name)").eq("patient_id", id).order("at", { ascending: false }).limit(15)).data ?? []
     : [];
 
-  const [appts, visits, labs, invoices, adms, ers, payers, payer, rxs] = await Promise.all([
+  const [appts, visits, labs, invoices, adms, ers, payers, payer, rxs, categories] = await Promise.all([
     supabase.from("appointments").select("id, start_at, status, reason, doctor:profiles(full_name)").eq("patient_id", id).order("start_at", { ascending: false }).limit(20),
     supabase.from("opd_visits").select("id, visit_date, status, reason, doctor:profiles(full_name), notes:opd_notes(diagnosis)").eq("patient_id", id).order("created_at", { ascending: false }).limit(20),
     can(staff, LAB_ROLES) ? supabase.from("lab_orders").select("id, created_at, status, items:lab_order_items(test_name)").eq("patient_id", id).order("created_at", { ascending: false }).limit(20) : Promise.resolve({ data: [] }),
@@ -42,6 +42,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     getPayers(),
     p.payer_id ? supabase.from("payers").select("name, kind").eq("id", p.payer_id).maybeSingle() : Promise.resolve({ data: null }),
     can(staff, ["admin", "medecin", "infirmier", "pharmacie"]) ? supabase.from("prescriptions").select("id, number, created_at, status, items:prescription_items(drug:drugs(dci))").eq("patient_id", id).order("created_at", { ascending: false }).limit(20) : Promise.resolve({ data: [] }),
+    getTariffCategories(),
   ]);
   const IMG_ROLES = ["admin", "medecin", "infirmier", "imagerie", "direction"] as const;
   const imgs = can(staff, [...IMG_ROLES]) ? (await supabase.from("imaging_orders").select("id, number, exam_name, status, created_at, conclusion, critical").eq("patient_id", id).order("created_at", { ascending: false }).limit(20)).data ?? [] : [];
@@ -196,7 +197,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <Card title="Informations" className="h-fit">
           {can(staff, FRONT) ? (
             <form action={update} className="flex flex-col gap-4">
-              <PatientFields p={p} payers={payers} />
+              <PatientFields p={p} payers={payers} categories={categories} />
               <Submit variant="secondary">Mettre à jour</Submit>
             </form>
           ) : (

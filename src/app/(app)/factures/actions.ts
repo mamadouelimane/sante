@@ -6,7 +6,7 @@ import { requireRole } from "@/lib/session";
 import { str, toInt } from "@/lib/format";
 import { BILLING } from "@/lib/types";
 
-type Line = { kind: string; ref_id: string | null; label: string; quantity: number; unit_price: number };
+type Line = { kind: string; ref_id: string | null; label: string; quantity: number; unit_price: number; base_price?: number };
 const KINDS = new Set(["consultation", "service", "forfait", "examen", "autre", "medicament", "sejour", "acte"]);
 const METHODS = new Set(["especes", "wave", "orange_money", "carte", "assurance", "autre"]);
 
@@ -21,6 +21,7 @@ export async function createInvoice(f: FormData) {
       .map((l) => ({
         kind: l.kind, ref_id: l.ref_id || null, label: String(l.label).trim().slice(0, 200),
         quantity: Math.max(1, Math.floor(Number(l.quantity) || 1)), unit_price: Math.max(0, Math.floor(Number(l.unit_price) || 0)),
+        ...(l.kind !== "autre" && Number.isFinite(Number(l.base_price)) && l.base_price != null ? { base_price: Math.max(0, Math.floor(Number(l.base_price))) } : {}),
       }));
   } catch { lines = []; }
   if (!patient || lines.length === 0) redirect(`/factures/nouvelle?patient=${patient ?? ""}&erreur=lignes`);
@@ -156,4 +157,14 @@ export async function resubmit(invoiceId: string) {
   const supabase = await createClient();
   const { error } = await supabase.rpc("resubmit_invoice", { p_invoice: invoiceId });
   redirect(`/factures/${invoiceId}${error ? `?erreur=${enc(error.message)}` : "?ok=renvoyee"}`);
+}
+
+/** Gratuité de l'État appliquée à la main (césarienne, dialyse…) avec le justificatif présenté. */
+export async function applyFreeCare(invoiceId: string, f: FormData) {
+  await requireRole(["admin", "caisse"]);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("apply_free_care", { p_invoice: invoiceId, p_scheme: str(f.get("scheme")), p_proof: str(f.get("proof")) ?? "" });
+  if (error) redirect(`/factures/${invoiceId}?erreur=${enc(error.message)}`);
+  revalidatePath(`/factures/${invoiceId}`);
+  redirect(`/factures/${invoiceId}?ok=gratuite`);
 }
