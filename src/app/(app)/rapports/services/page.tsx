@@ -21,7 +21,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <>
       <PageHeader title="Recettes par service" subtitle={`Comptabilité analytique du ${dateFr(du)} au ${dateFr(au)} · tous les encaissements passent par la caisse centrale`}
         actions={<>
-          <LinkButton variant="secondary" href={`/rapports/services/export?du=${du}&au=${au}`}>Export CSV</LinkButton>
+          <LinkButton prefetch={false} variant="secondary" href={`/rapports/services/export?du=${du}&au=${au}`}>Export CSV</LinkButton>
           <LinkButton variant="secondary" href="/services">Services</LinkButton>
         </>} />
       <form className="mb-6 flex flex-wrap items-end gap-2">

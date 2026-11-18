@@ -28,7 +28,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <PageHeader title="Qualité et gestion des risques" subtitle="Événements indésirables, infections associées aux soins, plan d'actions"
-        actions={<><LinkButton variant="secondary" href={`/qualite/export?du=${du}&au=${au}`}>Exporter (CSV)</LinkButton><LinkButton href="/qualite/declarer">Déclarer un événement</LinkButton></>} />
+        actions={<><LinkButton prefetch={false} variant="secondary" href={`/qualite/export?du=${du}&au=${au}`}>Exporter (CSV)</LinkButton><LinkButton href="/qualite/declarer">Déclarer un événement</LinkButton></>} />
       <QualityNav current="/qualite" full />
       <PeriodForm du={du} au={au} />
       <div className="mb-4 grid gap-4 sm:grid-cols-4" data-kpis>

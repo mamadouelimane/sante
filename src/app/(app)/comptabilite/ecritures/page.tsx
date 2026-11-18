@@ -25,7 +25,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <>
       <PageHeader title="Écritures comptables" subtitle="Journaux de ventes, caisse, banque, monnaie électronique, achats et opérations diverses"
         actions={<>
-          <LinkButton variant="secondary" href={`/comptabilite/export/journal?${qs}`}>Exporter (CSV)</LinkButton>
+          <LinkButton prefetch={false} variant="secondary" href={`/comptabilite/export/journal?${qs}`}>Exporter (CSV)</LinkButton>
           {can(staff, ACCOUNTING) && <LinkButton href="/comptabilite/ecritures/nouvelle">Saisir une écriture</LinkButton>}
         </>} />
       <AccountingNav current="/comptabilite/ecritures" />

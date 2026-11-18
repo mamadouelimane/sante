@@ -49,7 +49,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <PageHeader title="Sécurité et conformité" subtitle="Traçabilité des accès, double authentification, accès d'urgence (loi 2008-12, recommandations de la CDP)"
-        actions={admin ? <LinkButton variant="secondary" href="/parametres/export">Exporter toutes les données</LinkButton> : undefined} />
+        actions={admin ? <LinkButton prefetch={false} variant="secondary" href="/parametres/export">Exporter toutes les données</LinkButton> : undefined} />
       {sp.ok && <Notice tone="ok">Enregistré.</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <div className="mb-6 grid gap-4 sm:grid-cols-4">
@@ -68,7 +68,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             <tr key={l.id}>
               <Td className="tabular-nums">{dateTimeFr(l.at)}</Td>
               <Td>{l.user?.full_name}<div className="text-xs text-muted">{ROLE_LABEL[l.user?.role as Role]}</div></Td>
-              <Td>{l.patient ? <Link className="text-primary" href={`/patients/${l.patient.id}`}>{fullName(l.patient)}</Link> : "—"}<div className="text-xs text-muted">{l.patient?.file_number}</div></Td>
+              <Td>{l.patient ? <Link prefetch={false} className="text-primary" href={`/patients/${l.patient.id}`}>{fullName(l.patient)}</Link> : "—"}<div className="text-xs text-muted">{l.patient?.file_number}</div></Td>
               <Td className="max-w-md">{l.reason}</Td>
               <Td>{admin && <form action={reviewAccess.bind(null, l.id)}><Submit variant="secondary" className="px-3 py-1" pendingText="…">Justifié, revu</Submit></form>}</Td>
             </tr>
@@ -87,7 +87,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             {journal.map((l) => (
               <tr key={l.id} className={l.emergency ? "bg-danger-soft/40" : ""}>
                 <Td className="tabular-nums">{dateTimeFr(l.at)}</Td><Td>{l.user?.full_name}</Td>
-                <Td>{l.patient ? <Link className="text-primary" href={`/securite?vue=journal&patient=${l.patient.id}`}>{fullName(l.patient)}</Link> : "—"}</Td>
+                <Td>{l.patient ? <Link prefetch={false} className="text-primary" href={`/securite?vue=journal&patient=${l.patient.id}`}>{fullName(l.patient)}</Link> : "—"}</Td>
                 <Td>{RES[l.resource] ?? l.resource}{l.emergency && <> <Badge tone="danger">urgence</Badge></>}</Td>
               </tr>
             ))}

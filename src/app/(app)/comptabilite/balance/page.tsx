@@ -22,7 +22,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <PageHeader title="Balance générale" subtitle="Mouvements et soldes de chaque compte sur la période (écritures validées)"
-        actions={<LinkButton variant="secondary" href={`/comptabilite/export/balance?du=${du}&au=${au}`}>Exporter (CSV)</LinkButton>} />
+        actions={<LinkButton prefetch={false} variant="secondary" href={`/comptabilite/export/balance?du=${du}&au=${au}`}>Exporter (CSV)</LinkButton>} />
       <AccountingNav current="/comptabilite/balance" />
       <PeriodForm du={du} au={au} />
       <Table head={["Compte", "Intitulé", "Débit", "Crédit", "Solde débiteur", "Solde créditeur"]} empty="Aucun mouvement sur la période.">

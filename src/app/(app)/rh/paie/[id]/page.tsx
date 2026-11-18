@@ -30,7 +30,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   return (
     <>
       <PageHeader title={`Paie de ${monthFr(r.month).toLowerCase()}`} subtitle={`${rows.length} bulletin(s)`}
-        actions={<LinkButton variant="secondary" href={`/rh/paie/export/${id}`}>Livre de paie (CSV)</LinkButton>} />
+        actions={<LinkButton prefetch={false} variant="secondary" href={`/rh/paie/export/${id}`}>Livre de paie (CSV)</LinkButton>} />
       <HrNav current="/rh/paie" />
       {sp.ok && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}

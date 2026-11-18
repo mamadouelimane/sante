@@ -32,7 +32,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <PageHeader title="Compte de résultat" subtitle="Global par nature (SYSCOHADA) et analytique par service"
-        actions={<LinkButton variant="secondary" href={`/comptabilite/export/resultat?du=${du}&au=${au}`}>Exporter par service (CSV)</LinkButton>} />
+        actions={<LinkButton prefetch={false} variant="secondary" href={`/comptabilite/export/resultat?du=${du}&au=${au}`}>Exporter par service (CSV)</LinkButton>} />
       <AccountingNav current="/comptabilite/resultat" />
       <PeriodForm du={du} au={au} />
       <div className="grid gap-6 lg:grid-cols-2">

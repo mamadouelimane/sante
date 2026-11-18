@@ -35,7 +35,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <PageHeader title="Grand livre" subtitle="Détail des mouvements d'un compte avec solde progressif"
-        actions={compte ? <LinkButton variant="secondary" href={`/comptabilite/export/grand-livre?compte=${compte}&du=${du}&au=${au}`}>Exporter (CSV)</LinkButton> : undefined} />
+        actions={compte ? <LinkButton prefetch={false} variant="secondary" href={`/comptabilite/export/grand-livre?compte=${compte}&du=${du}&au=${au}`}>Exporter (CSV)</LinkButton> : undefined} />
       <AccountingNav current="/comptabilite/grand-livre" />
       <PeriodForm du={du} au={au} extra={
         <label className="flex flex-col gap-1 text-sm font-medium">Compte

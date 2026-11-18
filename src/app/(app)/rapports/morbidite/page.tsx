@@ -18,7 +18,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <>
       <PageHeader title="Morbidité (CIM-10)" subtitle={`Nouveaux diagnostics codés du ${dateFr(p.du)} au ${dateFr(p.au)} · un patient compte une fois par maladie`}
         actions={<>
-          <LinkButton variant="secondary" href={`/rapports/morbidite/export?du=${p.du}&au=${p.au}`}>Export CSV</LinkButton>
+          <LinkButton prefetch={false} variant="secondary" href={`/rapports/morbidite/export?du=${p.du}&au=${p.au}`}>Export CSV</LinkButton>
           <LinkButton variant="secondary" href={`/rapports/surveillance?du=${p.du}&au=${p.au}`}>Maladies à déclaration obligatoire</LinkButton>
         </>} />
       <form className="mb-6 flex flex-wrap items-end gap-2">

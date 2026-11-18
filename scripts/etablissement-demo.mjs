@@ -149,6 +149,13 @@ async function main() {
     }
     const vs = await insertMany("opd_visits", visits, "id, status");
     nVisits += vs.length;
+    // diagnostic principal CIM-10 de chaque consultation terminée (alimente la morbidité et la surveillance)
+    const DX = { "Fièvre": () => (chance(0.12) ? ["B54", "Paludisme, sans précision"] : ["R50.9", "Fièvre, sans précision"]), "Toux": () => (chance(0.3) ? ["J18.9", "Pneumopathie, sans précision"] : ["J06.9", "Infection aiguë des voies respiratoires supérieures"]),
+      "Douleurs abdominales": () => ["R10.4", "Douleurs abdominales, autres et non précisées"], "Céphalées": () => ["R51", "Céphalée"], "Contrôle de tension": () => ["I10", "Hypertension essentielle"],
+      "Suivi diabète": () => ["E11", "Diabète de type 2"], "Douleur thoracique": () => ["I20.9", "Angine de poitrine, sans précision"], "Diarrhée": () => ["A09", "Diarrhée et gastro-entérite d'origine présumée infectieuse"],
+      "Éruption cutanée": () => ["L30.9", "Dermite, sans précision"], "Visite de contrôle": () => ["Z00.0", "Examen médical général"] };
+    const dx = vs.map((v, i) => [v, visits[i]]).filter(([v]) => v.status === "terminee").map(([v, x]) => { const [code, label] = DX[x.reason](); return { clinic_id: clinic, patient_id: x.patient_id, visit_id: v.id, code, label, rank: "principal", onset_date: x.visit_date, recorded_by: x.doctor_id, chronic: ["I10", "E11"].includes(code), created_at: x.ended_at }; });
+    if (dx.length) await insertMany("diagnoses", dx, "id");
     const invs = [], items = [];
     vs.forEach((v, i) => { if (v.status === "terminee") invs.push({ i, row: { clinic_id: clinic, patient_id: meta[i].p.id, visit_id: v.id, issued_at: iso(at(d, meta[i].h, 55)),
       payer_id: meta[i].p.payer_id, coverage_rate: meta[i].p.coverage_rate } }); });
@@ -374,6 +381,22 @@ async function main() {
     if (i < 5) await q(qua.from("corrective_actions").insert({ clinic_id: clinic, incident_id: inc.id, title: pick(["Double vérification des médicaments à haut risque", "Check-list de sécurité au coucher", "Étiquetage des tubes au lit du patient", "Protocole de pose et de retrait des sondes"]), owner_id: pick([users.infirmier, users.medecin1, users.pharmacie]), due_date: day(addDays(today, i < 2 ? -int(3, 10) : int(10, 40))), status: i === 0 ? "fait" : "a_faire" }), "action");
   }
   log(`${incRows.length} événements indésirables, analyses et plan d'actions`);
+
+  // ------------------------------------------------ surveillance : cas suspects, transmissions, rapports hebdomadaires
+  const kidsP = patients.filter((p) => p.birth_date > day(addDays(today, -10 * 365)));
+  await insertMany("idsr_cases", [
+    { clinic_id: clinic, patient_id: kidsP[0].id, disease_code: "rougeole", onset_date: day(addDays(today, -3)), detected_at: iso(addDays(new Date(), -2)), classification: "suspect", sample_taken: true, sample_date: day(addDays(today, -2)), vaccination: "non_vaccine", exposure: "Deux enfants du même quartier avec éruption fébrile", created_by: users.medecin2 },
+    { clinic_id: clinic, patient_id: kidsP[1].id, disease_code: "meningite", onset_date: day(addDays(today, -20)), detected_at: iso(addDays(new Date(), -19)), classification: "confirme", sample_taken: true, sample_date: day(addDays(today, -19)), lab_result: "LCR trouble, méningocoque W identifié (laboratoire de référence)", vaccination: "inconnu", outcome: "gueri", district_status: "transmis", district_reference: "Appel au médecin-chef de district", created_by: users.medecin2 },
+    { clinic_id: clinic, patient_id: kidsP[2].id, disease_code: "pfa", onset_date: day(addDays(today, -1)), detected_at: iso(new Date(Date.now() - 30 * 3600000)), classification: "suspect", vaccination: "vaccine", vaccine_doses: 3, created_by: users.medecin2 },
+  ], "id");
+  // les cas de plus de deux jours ont été transmis au district
+  await q(db.from("idsr_cases").update({ district_status: "transmis", district_reference: "Rapport transmis au point focal du district" }).eq("clinic_id", clinic).eq("district_status", "a_transmettre").lt("detected_at", iso(addDays(new Date(), -2))), "transmission des cas");
+  const med = await as("medecin1");
+  const wk = (d0) => { const t = new Date(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), d0.getUTCDate())); const dn = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - dn); const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return [t.getUTCFullYear(), Math.ceil(((t - y0) / 86400000 + 1) / 7)]; };
+  let nWeeks = 0;
+  for (let k = 10; k >= 2; k--) { const [y, w] = wk(addDays(today, -7 * k)); if (addDays(today, -7 * k) < start) continue; const { error } = await med.rpc("submit_idsr_week", { p_year: y, p_week: w, p_comment: "" }); if (!error) nWeeks++; }
+  const { count: nCases } = await db.from("idsr_cases").select("id", { count: "exact", head: true }).eq("clinic_id", clinic);
+  log(`surveillance : ${nCases} cas, ${nWeeks} rapports hebdomadaires transmis (la semaine dernière reste à transmettre)`);
 
   // ------------------------------------------------ comptabilité, clôture, rapport mensuel
   const lastDayPrev = day(new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), 0, 12)));

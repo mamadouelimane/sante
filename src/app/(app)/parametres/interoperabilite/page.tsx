@@ -51,8 +51,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       </Card>
       <Card title="Rapport mensuel DHIS2 (entrepôt national EDS-SN)">
         <div className="mb-4 flex flex-wrap gap-2">
-          <LinkButton variant="secondary" href={`/rapports/dhis2?mois=${month}`}>Télécharger {month} (JSON DHIS2)</LinkButton>
-          <LinkButton variant="secondary" href={`/rapports/dhis2?mois=${month}&format=csv`}>Télécharger {month} (CSV)</LinkButton>
+          <LinkButton prefetch={false} variant="secondary" href={`/rapports/dhis2?mois=${month}`}>Télécharger {month} (JSON DHIS2)</LinkButton>
+          <LinkButton prefetch={false} variant="secondary" href={`/rapports/dhis2?mois=${month}&format=csv`}>Télécharger {month} (CSV)</LinkButton>
         </div>
         <form action={saveDhis2} className="flex flex-col gap-4">
           <div className="grid gap-3 sm:grid-cols-2">
