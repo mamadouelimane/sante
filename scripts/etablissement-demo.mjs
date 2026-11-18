@@ -6,8 +6,9 @@
  *   SUPABASE_URL=… SUPABASE_SERVICE_ROLE_KEY=… SUPABASE_ANON_KEY=… DEMO_PASSWORD='…' \
  *   node scripts/etablissement-demo.mjs [--reset]
  *
- * - Crée « Hôpital de démonstration Gravity Santé » et un compte par rôle (demo.<rôle>@gravity-sante.sn),
- *   tous avec le mot de passe DEMO_PASSWORD (10 caractères au moins, lettres et chiffres).
+ * - Crée « Hôpital de démonstration Gravity Santé » (marqué démonstration) et un compte par rôle, tous avec le mot de passe
+ *   DEMO_PASSWORD (10 caractères au moins, lettres et chiffres). On se connecte avec demo@gravity-sante.sn puis on change
+ *   de rôle depuis le menu ; les autres comptes (demo.<rôle>@gravity-sante.sn) portent l'activité de chaque métier.
  * - Toutes les personnes et données sont fictives. Aucune donnée réelle n'est utilisée.
  * - --reset supprime d'abord l'établissement de démonstration et ses comptes ; une fois la comptabilité validée,
  *   la suppression passe par scripts/supprimer-etablissement-demo.sql (éditeur SQL).
@@ -55,10 +56,12 @@ async function selectIn(table, cols, ids) {
 }
 async function as(role) {
   const c = createClient(URL, ANON, { auth: { persistSession: false } });
-  await q(c.auth.signInWithPassword({ email: `demo.${role}@${DOMAIN}`, password: PASSWORD }), `connexion ${role}`);
+  await q(c.auth.signInWithPassword({ email: emailOf(role), password: PASSWORD }), `connexion ${role}`);
   return c;
 }
 const log = (m) => console.log(`• ${m}`);
+/** Le compte principal (administrateur) a l'identifiant court ; il change de rôle depuis le menu. */
+const emailOf = (key) => (key === "admin" ? `demo@${DOMAIN}` : `demo.${key}@${DOMAIN}`);
 
 // ---------------------------------------------------------------- données de référence fictives
 const F = ["Aminata", "Fatou", "Awa", "Khady", "Mariama", "Aïssatou", "Ndeye", "Coumba", "Seynabou", "Rokhaya", "Astou", "Dieynaba", "Binta", "Yacine", "Penda", "Adji", "Sokhna", "Maimouna", "Oumy", "Ramatoulaye"];
@@ -85,7 +88,7 @@ async function reset() {
     for (const p of profs) await db.auth.admin.deleteUser(p.id);
   }
   const { data } = await db.auth.admin.listUsers({ perPage: 1000 });
-  for (const u of data?.users ?? []) if (u.email?.startsWith("demo.") && u.email.endsWith(`@${DOMAIN}`)) await db.auth.admin.deleteUser(u.id);
+  for (const u of data?.users ?? []) if ((u.email?.startsWith("demo.") || u.email?.startsWith("demo@")) && u.email.endsWith(`@${DOMAIN}`)) await db.auth.admin.deleteUser(u.id);
   log(`établissement de démonstration supprimé (${clinics.length})`);
 }
 
@@ -98,7 +101,7 @@ async function main() {
   const months = [ym(start), ym(new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 1, 1))), ym(today)];
 
   // ------------------------------------------------ établissement, comptes, référentiels
-  const clinic = (await q(db.from("clinics").insert({ name: NAME, phone: "33 800 00 00", email: `contact@${DOMAIN}`, address: "Avenue Cheikh Anta Diop, Dakar (adresse fictive)", require_icd: true }).select("id").single(), "établissement")).id;
+  const clinic = (await q(db.from("clinics").insert({ name: NAME, phone: "33 800 00 00", email: `contact@${DOMAIN}`, address: "Avenue Cheikh Anta Diop, Dakar (adresse fictive)", require_icd: true, is_demo: true, idle_minutes: 120 }).select("id").single(), "établissement")).id;
   for (const fn of ["seed_clinic_reference", "seed_drug_catalog", "seed_theatres", "seed_imaging_catalog", "seed_hospital_departments", "seed_chart_of_accounts"]) await q(db.rpc(fn, { p_clinic: clinic }), fn);
   await q(db.from("payroll_settings").upsert({ clinic_id: clinic }), "paramètres de paie");
   await q(db.from("purchase_settings").upsert({ clinic_id: clinic }), "paramètres d'achat");
@@ -106,7 +109,7 @@ async function main() {
   const dep = Object.fromEntries(deps.map((d) => [d.code, d]));
   const users = {};
   for (const [key, name, role, code] of ACCOUNTS) {
-    const email = `demo.${key}@${DOMAIN}`;
+    const email = emailOf(key);
     const { data, error } = await db.auth.admin.createUser({ email, password: PASSWORD, email_confirm: true });
     if (error) throw new Error(`compte ${email} : ${error.message}`);
     users[key] = data.user.id;
@@ -435,7 +438,8 @@ async function main() {
   log(`écritures comptabilisées jusqu'au ${lastDayPrev}, ${months[0]} clôturé, rapports de ${months[0]} et ${months[1]} signés`);
 
   console.log(`\nÉtablissement de démonstration prêt : ${NAME}`);
-  console.log(`Comptes : demo.<rôle>@${DOMAIN} (${ACCOUNTS.map((a) => a[0]).join(", ")}), mot de passe : celui de DEMO_PASSWORD.`);
+  console.log(`Connexion : demo@${DOMAIN} avec le mot de passe DEMO_PASSWORD, puis « Voir l'application en tant que » pour changer de rôle.`);
+  console.log(`Autres comptes (même mot de passe) : demo.<rôle>@${DOMAIN} (${ACCOUNTS.slice(1).map((a) => a[0]).join(", ")}).`);
 }
 
 main().catch((e) => { console.error(`\nÉchec : ${e.message}`); process.exit(1); });

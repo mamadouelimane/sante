@@ -8,6 +8,7 @@ import { idleSignOut } from "../(auth)/idle-action";
 import { IdleLogout } from "@/components/idle-logout";
 import { OfflineStatus } from "@/components/offline-status";
 import Link from "next/link";
+import { switchDemoRole } from "./demo-actions";
 
 const NAV: { href: string; label: string; icon: string; roles: Role[] }[] = [
   { href: "/", label: "Tableau de bord", icon: "▦", roles: ALL_ROLES },
@@ -49,11 +50,20 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="flex min-h-screen">
       <IdleLogout minutes={staff.clinic.idle_minutes ?? 15} action={idleSignOut} />
-      <aside className="no-print sticky top-0 hidden h-screen w-60 shrink-0 flex-col bg-primary-strong px-3 py-5 text-white md:flex">
+      <aside className="no-print sticky top-0 hidden h-screen w-60 shrink-0 flex-col overflow-y-auto bg-primary-strong px-3 py-5 text-white md:flex">
         <div className="mb-6 px-2">
           <div className="text-xs uppercase tracking-widest text-white/60">Gravity Santé</div>
           <div className="mt-1 truncate font-bold" title={staff.clinic.name}>{staff.clinic.name}</div>
         </div>
+          {staff.clinic.is_demo && (
+            <form action={switchDemoRole} className="mb-4 flex flex-col gap-1 rounded-lg bg-white/10 p-2" data-demo-role>
+              <label className="text-xs text-white/70" htmlFor="demo-role">Voir l&apos;application en tant que</label>
+              <select id="demo-role" name="role" defaultValue={staff.role} className="rounded-md bg-white/10 px-2 py-1 text-sm text-white [&>option]:text-ink">
+                {Object.entries(ROLE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+              </select>
+              <button className="rounded-md bg-white/15 px-2 py-1 text-xs font-semibold hover:bg-white/25">Changer de rôle</button>
+            </form>
+          )}
         <Link href="/notifications" data-bell className={`mb-4 flex items-center justify-between rounded-lg px-3 py-2 text-sm ${critical ? "bg-danger text-white" : "bg-white/10 text-white/90"}`}>
           <span>{critical ? "⚠ Résultat critique" : "Alertes"}</span>
           <span className="rounded-full bg-white/20 px-2 text-xs font-bold">{unread ?? 0}</span>
@@ -84,11 +94,20 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               {NAV.filter((n) => n.roles.includes(staff.role)).map((n) => (
                 <NavLink key={n.href} href={n.href}>{n.label}</NavLink>
               ))}
+              {staff.clinic.is_demo && (
+                <form action={switchDemoRole} className="flex gap-1 px-3 py-2">
+                  <select name="role" defaultValue={staff.role} className="min-w-0 flex-1 rounded-md bg-white/10 px-2 py-1 text-sm text-white [&>option]:text-ink">
+                    {Object.entries(ROLE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                  </select>
+                  <button className="rounded-md bg-white/15 px-2 text-xs font-semibold text-white">OK</button>
+                </form>
+              )}
               <form action={signOut}><button className="px-3 py-2 text-left text-sm text-white/80">Se déconnecter</button></form>
             </nav>
           </details>
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-8 md:py-8"><OfflineStatus />{children}</main>
+        <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-8 md:py-8">
+          {staff.clinic.is_demo && <div className="no-print mb-4 rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">Établissement de démonstration : toutes les données sont fictives. Rôle affiché : <b>{ROLE_LABEL[staff.role]}</b>.</div>}<OfflineStatus />{children}</main>
       </div>
     </div>
   );
