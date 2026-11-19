@@ -38,7 +38,7 @@ export async function saveDrug(f: FormData) {
     clinic_id: staff.clinic_id, dci: str(f.get("dci")) ?? "", name: str(f.get("name")), form: str(f.get("form")) ?? "comprimé",
     strength: str(f.get("strength")), unit: str(f.get("unit")) ?? "unité", atc: str(f.get("atc")),
     price: Math.max(0, toInt(f.get("price"))), reorder_level: Math.max(0, toInt(f.get("reorder_level"))),
-    high_risk: f.get("high_risk") === "1",
+    high_risk: f.get("high_risk") === "1", otc: f.get("otc") === "1",
     allergens: String(f.get("allergens") ?? "").split(",").map((x) => x.trim()).filter(Boolean),
     active: f.get("active") !== "0",
   };

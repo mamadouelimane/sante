@@ -17,14 +17,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const supabase = await createClient();
   const today = todayISO();
   const month = today.slice(0, 8) + "01";
-  const [{ data: pending }, { data: m }, { data: all }, { data: recent }, { data: due }] = await Promise.all([
+  const [{ data: pending }, { data: m }, { data: all }, { data: recent }, { data: due }, { data: extra }] = await Promise.all([
     supabase.rpc("pending_postings"),
     supabase.rpc("account_balance", { p_from: month, p_to: today }),
     supabase.rpc("account_balance", { p_from: "2000-01-01", p_to: today }),
     supabase.from("journal_entries").select("id, number, journal, entry_date, label, source_type").eq("status", "validee").order("created_at", { ascending: false }).limit(12),
     supabase.from("expenses").select("id, number, label, amount, paid, due_date, supplier:suppliers(name)").in("status", ["a_payer", "partielle"]).order("due_date", { ascending: true, nullsFirst: false }).limit(8),
+    supabase.rpc("pending_postings_extra"),
   ]);
-  const P = (pending ?? {}) as Record<string, number>;
+  const P = { ...((pending ?? {}) as Record<string, number>), ...((extra ?? {}) as Record<string, number>) };
   const nPending = Object.values(P).reduce((s, v) => s + v, 0);
   const mm = (m ?? []) as BalanceRow[], aa = (all ?? []) as BalanceRow[];
   const prod = mm.filter((r) => r.account.startsWith("7")).reduce((s, r) => s - r.solde, 0);
@@ -44,7 +45,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <form action={postPending}><input type="hidden" name="until" value={today} /><Button data-post>Générer les écritures</Button></form>) : undefined}>
         {nPending === 0 ? <p className="text-sm text-muted" data-pending="0">Tout est comptabilisé.</p> : (
           <p className="text-sm" data-pending={nPending}>
-            {P.factures} facture(s){P.annulations ? `, ${P.annulations} annulation(s)` : ""}, {P.encaissements} encaissement(s), {P.reglements} règlement(s) d’organismes, {P.depenses} dépense(s) et {P.paiements_fournisseurs} paiement(s) fournisseurs attendent leur écriture.
+            {P.factures} facture(s){P.annulations ? `, ${P.annulations} annulation(s)` : ""}, {P.encaissements} encaissement(s), {P.reglements} règlement(s) d’organismes, {P.depenses} dépense(s), {P.paiements_fournisseurs} paiement(s) fournisseurs{P.avances ? `, ${P.avances} avance(s) ou remboursement(s)` : ""}{P.ventes_comptoir ? `, ${P.ventes_comptoir} vente(s) au comptoir` : ""} attendent leur écriture.
           </p>)}
         <p className="mt-2 text-xs text-muted">Les écritures sont produites automatiquement à partir de la facturation, de la caisse, du tiers payant et des dépenses ; chaque pièce n’est comptabilisée qu’une fois.</p>
       </Card>

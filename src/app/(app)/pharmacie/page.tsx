@@ -38,6 +38,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <>
       <PageHeader title="Pharmacie" subtitle="Délivrance, stock par lot, catalogue"
         actions={can(staff, ["admin", "direction", "medecin", "pharmacie"]) ? <>
+          {can(staff, ["admin", "pharmacie"]) && <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/pharmacie/comptoir">Vente au comptoir</Link>}
+          {can(staff, ["admin", "pharmacie", "medecin"]) && <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/pharmacie/preparations">Préparations</Link>}
+          <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/pharmacie/vigilance">Pharmacovigilance</Link>
           {can(staff, ["admin", "pharmacie", "direction"]) && <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/pharmacie/catalogue-national">Catalogue national</Link>}
           <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/prescriptions/indicateurs">Indicateurs de prescription</Link></> : undefined} />
       {sp.ok && <Notice tone="ok">Enregistré.</Notice>}
@@ -142,7 +145,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   );
 }
 
-type D = { id: string; dci: string; name: string | null; form: string; strength: string | null; unit: string; atc: string | null; price: number; reorder_level: number; high_risk: boolean; allergens: string[]; active: boolean };
+type D = { id: string; dci: string; name: string | null; form: string; strength: string | null; unit: string; atc: string | null; price: number; reorder_level: number; high_risk: boolean; otc: boolean; allergens: string[]; active: boolean };
 function DrugForm({ d }: { d?: D }) {
   return (
     <form action={saveDrug} className="mt-2 flex flex-col gap-2">
@@ -159,6 +162,7 @@ function DrugForm({ d }: { d?: D }) {
       </div>
       <Field label="Classes allergiques" hint="Séparées par des virgules"><Input name="allergens" defaultValue={(d?.allergens ?? []).join(", ")} /></Field>
       <Select name="high_risk" defaultValue={d?.high_risk ? "1" : "0"}><option value="0">Risque standard</option><option value="1">Médicament à haut risque</option></Select>
+      <Select name="otc" defaultValue={d?.otc ? "1" : "0"} aria-label="Délivrance"><option value="0">Sur ordonnance</option><option value="1">Vente libre</option></Select>
       {d && <Select name="active" defaultValue={d.active ? "1" : "0"}><option value="1">Actif</option><option value="0">Retiré du catalogue</option></Select>}
       <Submit className="py-1">{d ? "Enregistrer" : "Ajouter"}</Submit>
     </form>

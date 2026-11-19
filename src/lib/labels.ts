@@ -98,7 +98,7 @@ export const RX_STATUS: Record<string, { label: string; tone: T }> = {
   dispensee: { label: "Délivrée", tone: "ok" },
   annulee: { label: "Annulée", tone: "neutral" },
 };
-export const MOVE_KIND: Record<string, string> = { entree: "Entrée", dispensation: "Délivrance", ajustement: "Ajustement", perime: "Périmé retiré", retour: "Retour" };
+export const MOVE_KIND: Record<string, string> = { entree: "Entrée", dispensation: "Délivrance", ajustement: "Ajustement", perime: "Périmé retiré", retour: "Retour", vente: "Vente au comptoir", preparation: "Préparation" };
 export const PAYER_STATUS: Record<string, { label: string; tone: T }> = {
   na: { label: "Sans tiers payant", tone: "neutral" },
   a_envoyer: { label: "À transmettre", tone: "warn" },
