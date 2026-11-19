@@ -21,6 +21,8 @@ export default async function Page({ params }: { params: Promise<{ code: string 
     if (cr) return <Report r={cr as Cr} />;
     const { data: dc } = await supabase.rpc("verify_death", { p_code: code });
     if (dc) return <Death d={dc as Dc} />;
+    const { data: iv } = await supabase.rpc("verify_invoice", { p_code: code });
+    if (iv) return <Invoice i={iv as Iv} />;
   }
   return (
     <main className="mx-auto max-w-lg px-4 py-16">
@@ -126,6 +128,29 @@ function Death({ d }: { d: Dc }) {
           <div className={d.obstacle ? "font-semibold text-danger" : ""}><dt className="inline text-muted">Obstacle médico-légal : </dt><dd className="inline">{d.obstacle ? "OUI" : "non"}</dd></div>
         </dl>
         <p className="mt-4 text-xs text-muted">Les causes médicales du décès ne sont jamais affichées.</p>
+      </div>
+    </main>
+  );
+}
+
+type Iv = { number: number; clinic: string; issued_at: string; total: number; payer_amount: number; patient_amount: number; paid: number; status: string; patient_initials: string; payments: { at: string; amount: number; method: string }[] };
+const F = (n: number) => `${new Intl.NumberFormat("fr-FR").format(n)} F CFA`;
+
+function Invoice({ i }: { i: Iv }) {
+  const cancelled = i.status === "annulee";
+  return (
+    <main className="mx-auto max-w-lg px-4 py-16">
+      <div className="text-xs uppercase tracking-widest text-muted">Gravity Santé · vérification</div>
+      <div className={`mt-4 rounded-xl border-2 bg-white p-6 ${cancelled ? "border-danger" : "border-ok"}`} data-verify={cancelled ? "facture-annulee" : `facture-${i.status}`}>
+        <h1 className={`text-xl font-bold ${cancelled ? "text-danger" : "text-ok"}`}>{cancelled ? "Facture ANNULÉE" : i.status === "payee" ? "Reçu authentique : facture réglée" : "Facture authentique"}</h1>
+        <dl className="mt-4 space-y-1 text-sm">
+          <div><dt className="inline text-muted">Facture : </dt><dd className="inline">n° {String(i.number).padStart(5, "0")}, {i.clinic}, du {dateFr(i.issued_at)}</dd></div>
+          <div><dt className="inline text-muted">Patient : </dt><dd className="inline">{i.patient_initials}</dd></div>
+          <div><dt className="inline text-muted">Total : </dt><dd className="inline" data-total={i.total}>{F(i.total)}{i.payer_amount ? ` (organisme ${F(i.payer_amount)}, patient ${F(i.patient_amount)})` : ""}</dd></div>
+          <div><dt className="inline text-muted">Payé par le patient : </dt><dd className="inline">{F(i.paid)}</dd></div>
+        </dl>
+        {i.payments.length > 0 && <ul className="mt-3 text-sm">{i.payments.map((p, k) => <li key={k}>{dateFr(p.at)} · {F(p.amount)} ({p.method})</li>)}</ul>}
+        <p className="mt-4 text-xs text-muted">Comparez ces montants avec le document présenté : toute différence signale une falsification.</p>
       </div>
     </main>
   );

@@ -1,4 +1,6 @@
 import { notFound } from "next/navigation";
+import { headers } from "next/headers";
+import { qrSvg } from "@/lib/qr";
 import { PrintButton } from "@/components/print-button";
 import { PrintHeader } from "@/components/print-header";
 import { requireRole } from "@/lib/session";
@@ -23,6 +25,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const payments = inv.payments as { id: string; amount: number; method: string; paid_at: string }[];
   const num = String(inv.number).padStart(5, "0");
   const c = staff.clinic;
+  const h = await headers();
+  const base = process.env.APP_URL || `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
+  const qr = await qrSvg(`${base.replace(/\/$/, "")}/verifier/${inv.verification_code}`);
 
   if (format === "ticket") {
     return (
@@ -46,6 +51,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <div className="flex justify-between font-bold"><span>RESTE</span><span>{fcfa(inv.status === "annulee" ? 0 : inv.total - inv.paid)}</span></div>
           <div className="my-2 border-t border-dashed" />
           <div className="text-center">{inv.status === "annulee" ? "*** FACTURE ANNULÉE ***" : "Merci de votre confiance"}</div>
+          <div className="mx-auto mt-2 h-24 w-24" dangerouslySetInnerHTML={{ __html: qr }} />
+          <div className="text-center">Vérification : {inv.verification_code}</div>
         </article>
       </div>
     );
@@ -76,7 +83,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         {payments.length > 0 && (
           <p className="mt-6 text-xs text-muted">Règlements : {payments.map((x) => `${PAY_METHOD[x.method]} ${fcfa(x.amount)} le ${dateTimeFr(x.paid_at)}`).join(" ; ")}</p>
         )}
-        <p className="mt-10 text-xs text-muted">Statut : {INVOICE_STATUS[inv.status]?.label}. Arrêtée à la somme de {fcfa(inv.total)}.</p>
+        <div className="mt-10 flex items-end justify-between gap-4">
+          <p className="text-xs text-muted">Statut : {INVOICE_STATUS[inv.status]?.label}. Arrêtée à la somme de {fcfa(inv.total)}.</p>
+          <div className="flex items-center gap-2" data-qr-recu><div className="h-20 w-20" dangerouslySetInnerHTML={{ __html: qr }} /><div className="text-[10px] leading-tight text-muted">Document vérifiable<br />code <b className="font-mono text-ink">{inv.verification_code}</b></div></div>
+        </div>
       </article>
     </div>
   );
