@@ -42,7 +42,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
   return (
     <>
-      <PageHeader title="Mère et enfant" subtitle="Grossesses suivies, 8 contacts prénatals recommandés par l'OMS, accouchements" />
+      <PageHeader title="Mère et enfant" subtitle="Grossesses suivies, 8 contacts prénatals recommandés par l'OMS, accouchements"
+        actions={<><Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/maternite/planification">Planification familiale</Link>
+          <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/maternite/pcime">PCIME</Link></>} />
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <div className="mb-6 grid gap-4 sm:grid-cols-4">
         <Stat label="Grossesses suivies" value={rows.length} />
