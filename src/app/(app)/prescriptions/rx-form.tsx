@@ -13,11 +13,11 @@ const EMPTY: Line = { drugId: "", dose: "", route: "orale", frequency: "", durat
 const ROUTES = ["orale", "intraveineuse", "intramusculaire", "sous-cutanée", "rectale", "cutanée", "inhalée", "vaginale"];
 const FREQ = ["1 fois par jour", "2 fois par jour", "3 fois par jour", "4 fois par jour", "toutes les 8 h", "toutes les 6 h", "si douleur ou fièvre", "dose unique"];
 
-export function RxForm({ drugs, allergies, current, action, hidden, templates = [] }: {
+export function RxForm({ drugs, allergies, current, action, hidden, templates = [], initial }: {
   drugs: DrugOpt[]; allergies: string[]; current: DrugRef[];
-  action: (f: FormData) => Promise<void>; hidden: Record<string, string>; templates?: RxTemplate[];
+  action: (f: FormData) => Promise<void>; hidden: Record<string, string>; templates?: RxTemplate[]; initial?: Partial<Line>[];
 }) {
-  const [lines, setLines] = useState<Line[]>([{ ...EMPTY }]);
+  const [lines, setLines] = useState<Line[]>(initial?.length ? initial.map((l) => ({ ...EMPTY, ...l })) : [{ ...EMPTY }]);
   const [tplNote, setTplNote] = useState("");
   const [q, setQ] = useState("");
   const byId = useMemo(() => new Map(drugs.map((d) => [d.id, d])), [drugs]);

@@ -54,6 +54,7 @@ export async function updateStay(id: string, f: FormData) {
   const supabase = await createClient();
   const { error } = await supabase.from("admissions").update({
     diagnosis: str(f.get("diagnosis")), doctor_id: str(f.get("doctor_id")), rights_checked: f.get("rights_checked") === "1",
+    expected_discharge: str(f.get("expected_discharge")),
   }).eq("id", id);
   if (error) redirect(`/admissions/${id}?erreur=${msg(error.message)}`);
   redirect(`/admissions/${id}?ok=modifie`);
@@ -82,4 +83,28 @@ export async function setBedStatus(bedId: string, status: "libre" | "nettoyage" 
   await supabase.from("beds").update({ status }).eq("id", bedId);
   revalidatePath("/lits");
   redirect("/lits");
+}
+
+/** Demande de lit (urgences, consultation, bloc…) : visible au tableau des lits jusqu'à l'admission. */
+export async function createBedRequest(f: FormData) {
+  await requireRole(WARD_ROLES);
+  const supabase = await createClient();
+  const patient_id = str(f.get("patient_id"));
+  const back = (m: string): never => redirect(`/lits/demande?patient=${patient_id ?? ""}&erreur=${msg(m)}`);
+  if (!patient_id) back("Patient manquant.");
+  const { error } = await supabase.from("bed_requests").insert({
+    patient_id, ward_id: str(f.get("ward_id")), origin: str(f.get("origin")) ?? "urgences", priority: f.get("priority") === "urgente" ? "urgente" : "normale",
+    reason: str(f.get("reason")) ?? "",
+  });
+  if (error) back(error.code === "23505" ? "Ce patient a déjà une demande de lit en attente." : error.message);
+  revalidatePath("/lits");
+  redirect("/lits?ok=demande");
+}
+
+export async function cancelBedRequest(id: string, f: FormData) {
+  const staff = await requireRole(WARD_ROLES);
+  const supabase = await createClient();
+  await supabase.from("bed_requests").update({ status: "annulee", handled_by: staff.id, handled_at: new Date().toISOString(), note: str(f.get("note")) }).eq("id", id).eq("status", "en_attente");
+  revalidatePath("/lits");
+  redirect("/lits?ok=annulee");
 }

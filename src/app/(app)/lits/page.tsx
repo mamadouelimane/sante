@@ -4,9 +4,13 @@ import { Submit } from "@/components/submit";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { days, fullName } from "@/lib/format";
+const OK: Record<string, string> = { demande: "Demande de lit enregistrée.", annulee: "Demande annulée." };
+const ORIGIN: Record<string, string> = { urgences: "Urgences", consultation: "Consultation", bloc: "Bloc", transfert: "Transfert", reference: "Référence", autre: "Autre" };
+const dur = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`);
 import { BED_STATUS } from "@/lib/labels";
 import { WARD_ROLES } from "@/lib/types";
-import { setBedStatus } from "../admissions/actions";
+import { cancelBedRequest, setBedStatus } from "../admissions/actions";
+import { dateFr, minutesSince } from "@/lib/format";
 
 export const metadata = { title: "Lits" };
 const CELL: Record<string, string> = {
@@ -20,12 +24,18 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const staff = await requireRole([...WARD_ROLES, "direction"]);
   const sp = await searchParams;
   const supabase = await createClient();
-  const [{ data: wards }, { data: beds }, { data: stays }] = await Promise.all([
+  const [{ data: wards }, { data: beds }, { data: stays }, { data: mgmt }, { data: requests }] = await Promise.all([
     supabase.from("wards").select("id, name, kind").eq("active", true).order("name"),
-    supabase.from("beds").select("id, ward_id, number, room, status").order("number"),
-    supabase.from("admissions").select("id, bed_id, admitted_at, patient:patients(first_name, last_name, allergies)").eq("status", "en_cours"),
+    supabase.from("beds").select("id, ward_id, number, room, status, status_since").order("number"),
+    supabase.from("admissions").select("id, bed_id, admitted_at, expected_discharge, patient:patients(first_name, last_name, allergies)").eq("status", "en_cours"),
+    supabase.rpc("bed_management"),
+    supabase.from("bed_requests").select("id, origin, priority, reason, requested_at, patient:patients(id, first_name, last_name, file_number), ward:wards(name), by:profiles!bed_requests_requested_by_fkey(full_name)")
+      .eq("status", "en_attente").order("priority", { ascending: false }).order("requested_at"),
   ]);
-  type S = { id: string; bed_id: string | null; admitted_at: string; patient: { first_name: string; last_name: string; allergies: string[] } | null };
+  type S = { id: string; bed_id: string | null; admitted_at: string; expected_discharge: string | null; patient: { first_name: string; last_name: string; allergies: string[] } | null };
+  type R = { id: string; origin: string; priority: string; reason: string; requested_at: string; patient: { id: string; first_name: string; last_name: string; file_number: string } | null; ward: { name: string } | null; by: { full_name: string } | null };
+  const m = (mgmt ?? {}) as { demandes: number; attente_mediane: number | null; sorties_aujourdhui: number; sorties_demain: number; sans_prevision: number; nettoyage_long: number; nettoyage_moyen: number | null };
+  const today = new Date().toISOString().slice(0, 10);
   const stayByBed = new Map(((stays ?? []) as unknown as S[]).filter((s) => s.bed_id).map((s) => [s.bed_id!, s]));
   const all = beds ?? [];
   const count = (st: string) => all.filter((b) => b.status === st).length;
@@ -36,6 +46,33 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       <PageHeader title="Tableau des lits" subtitle="Occupation en temps réel, par unité"
         actions={<><LinkButton variant="secondary" href="/secours">Fiche de secours</LinkButton><LinkButton variant="secondary" href="/admissions">Hospitalisations</LinkButton>{writable && <LinkButton href="/admissions/nouvelle">+ Admission</LinkButton>}</>} />
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
+      {sp.ok && <Notice tone="ok">{OK[sp.ok]}</Notice>}
+      <div className="mb-4 grid gap-4 sm:grid-cols-4" data-gestion>
+        <Stat label="Demandes de lit en attente" value={<span data-demandes={m.demandes}>{m.demandes ?? 0}</span>} hint={m.attente_mediane !== null && m.attente_mediane !== undefined ? `attente médiane ${dur(m.attente_mediane)} (30 j)` : undefined} />
+        <Stat label="Sorties prévues aujourd'hui" value={<span data-sorties={m.sorties_aujourdhui}>{m.sorties_aujourdhui ?? 0}</span>} hint={`${m.sorties_demain ?? 0} demain · ${m.sans_prevision ?? 0} séjours sans date prévue`} />
+        <Stat label="Nettoyage de plus de 2 h" value={<span data-nettoyage-long={m.nettoyage_long}>{m.nettoyage_long ?? 0}</span>} hint={m.nettoyage_moyen !== null && m.nettoyage_moyen !== undefined ? `durée moyenne ${dur(m.nettoyage_moyen)} (30 j)` : undefined} />
+      </div>
+      {(requests ?? []).length > 0 && (
+        <section className="mb-6 rounded-[var(--radius-card)] border border-line bg-surface p-5" data-demandes-liste>
+          <h2 className="mb-3 font-semibold">Demandes de lit en attente</h2>
+          <div className="flex flex-col divide-y divide-line">
+            {((requests ?? []) as unknown as R[]).map((r) => (
+              <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2" data-demande={r.patient?.file_number}>
+                <div className="text-sm">
+                  {r.priority === "urgente" && <Badge tone="danger">Urgente</Badge>} <b>{fullName(r.patient)}</b> <span className="text-muted">{r.patient?.file_number}</span>
+                  <div className="text-xs text-muted">{ORIGIN[r.origin]} · {r.ward?.name ?? "unité indifférente"} · {r.reason} · depuis {dur(minutesSince(r.requested_at))}{r.by ? ` · ${r.by.full_name}` : ""}</div>
+                </div>
+                {writable && (
+                  <div className="flex gap-2">
+                    <LinkButton href={`/admissions/nouvelle?patient=${r.patient?.id}`} className="px-3 py-1 text-xs">Attribuer un lit</LinkButton>
+                    <form action={cancelBedRequest.bind(null, r.id)}><Submit variant="ghost" className="px-2 py-1 text-xs">Annuler</Submit></form>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
       <div className="mb-6 grid gap-4 sm:grid-cols-4">
         <Stat label="Occupés" value={count("occupe")} hint={all.length ? `${Math.round((count("occupe") * 100) / all.length)} % d'occupation` : undefined} />
         <Stat label="Libres" value={count("libre")} />
@@ -56,7 +93,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                 {list.map((b) => {
                   const s = stayByBed.get(b.id);
                   return (
-                    <div key={b.id} data-bed={b.number} className={`flex min-h-24 flex-col rounded-lg border p-2 text-xs ${CELL[b.status]}`}>
+                    <div key={b.id} data-bed={b.number} className={`flex min-h-24 flex-col rounded-lg border p-2 text-xs ${CELL[b.status]} ${s?.expected_discharge && s.expected_discharge <= today ? "ring-2 ring-info" : ""}`}>
                       <div className="flex items-center justify-between">
                         <span className="text-sm font-bold">{b.number}</span>
                         <Badge tone={BED_STATUS[b.status]?.tone}>{BED_STATUS[b.status]?.label}</Badge>
@@ -64,10 +101,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                       {s ? (
                         <Link href={`/admissions/${s.id}`} className="mt-1 font-semibold text-primary">
                           {fullName(s.patient)}
-                          <span className="block font-normal text-muted">J{days(s.admitted_at)}</span>
+                          <span className="block font-normal text-muted">J{days(s.admitted_at)}{s.expected_discharge ? ` · sortie ${s.expected_discharge <= today ? "prévue aujourd'hui" : `le ${dateFr(s.expected_discharge)}`}` : ""}</span>
                           {(s.patient?.allergies ?? []).length > 0 && <span className="block text-danger">⚠ allergie</span>}
                         </Link>
-                      ) : <span className="mt-1 text-muted">{b.room ?? ""}</span>}
+                      ) : <span className="mt-1 text-muted">{b.room ?? ""}{b.status === "nettoyage" && <span className={`block ${minutesSince(b.status_since) > 120 ? "font-semibold text-danger" : ""}`} data-nettoyage={b.number}>depuis {dur(minutesSince(b.status_since))}</span>}</span>}
                       {writable && b.status !== "occupe" && (
                         <div className="mt-auto flex flex-wrap gap-1 pt-2">
                           {b.status !== "libre" && <form action={setBedStatus.bind(null, b.id, "libre")}><Submit variant="secondary" className="px-2 py-0.5 text-xs" pendingText="…">{b.status === "nettoyage" ? "Nettoyé" : "Débloquer"}</Submit></form>}

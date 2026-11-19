@@ -52,6 +52,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         actions={<>
           <LinkButton variant="secondary" href={`/patients/${p.id}`}>Dossier patient</LinkButton>
           {can(staff, ["admin", "medecin", "infirmier"]) && <LinkButton variant="secondary" href={`/admissions/${id}/soins`}>Dossier de soins</LinkButton>}
+          {can(staff, ["admin", "medecin", "infirmier", "pharmacie"]) && <LinkButton variant="secondary" href={`/admissions/${id}/conciliation`}>Conciliation médicamenteuse</LinkButton>}
           {!open && <LinkButton variant="secondary" href={`/admissions/${id}/sortie`}>Imprimer le bulletin de sortie</LinkButton>}
           {open && can(staff, ["admin", "medecin"]) && <LinkButton variant="secondary" href={`/prescriptions/nouvelle?patient=${p.id}&sejour=${id}`}>Prescrire</LinkButton>}
           {can(staff, BILLING) && <form action={billStay.bind(null, id)}><Submit>Facturer le séjour</Submit></form>}
@@ -80,6 +81,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 <Field label="Médecin responsable">
                   <Select name="doctor_id" defaultValue={doctor?.id ?? ""}><option value="">—</option>{(doctors ?? []).map((d) => <option key={d.id} value={d.id}>{d.full_name}</option>)}</Select>
                 </Field>
+                <Field label="Sortie prévue le"><Input type="date" name="expected_discharge" defaultValue={a.expected_discharge ?? ""} /></Field>
                 <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" name="rights_checked" value="1" defaultChecked={a.rights_checked} className="h-4 w-4" /> Droits vérifiés</label>
                 <div className="sm:col-span-3"><Submit variant="secondary">Mettre à jour</Submit></div>
               </form>

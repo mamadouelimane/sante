@@ -4,7 +4,7 @@ import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { age, fullName } from "@/lib/format";
 import { currentDrugs } from "@/lib/drug-safety";
-import { RxForm, type DrugOpt, type RxTemplate } from "../rx-form";
+import { RxForm, type DrugOpt, type Line, type RxTemplate } from "../rx-form";
 import { createPrescription } from "../actions";
 
 export const metadata = { title: "Nouvelle ordonnance" };
@@ -23,6 +23,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     supabase.from("prescription_templates").select("id, name, description, lines").order("name"),
   ]);
   if (!p) return <Notice tone="danger">Patient introuvable.</Notice>;
+  // ordonnance de sortie pré-remplie depuis une conciliation validée
+  let initial: Partial<Line>[] | undefined;
+  if (sp.conciliation) {
+    const { data: rec } = await supabase.from("med_reconciliations").select("status, items:med_reconciliation_items(drug_id, dose, new_dose, frequency, decision)").eq("id", sp.conciliation).eq("kind", "sortie").maybeSingle();
+    if (rec?.status === "validee") initial = (rec.items as { drug_id: string | null; dose: string | null; new_dose: string | null; frequency: string | null; decision: string | null }[])
+      .filter((i) => i.drug_id && ["poursuivre", "modifier", "nouveau"].includes(i.decision ?? "")).map((i) => ({ drugId: i.drug_id!, dose: i.new_dose || i.dose || "", frequency: i.frequency ?? "", duration: 30, quantity: 30 }));
+  }
   const stock = new Map<string, number>();
   for (const l of lots ?? []) stock.set(l.drug_id, (stock.get(l.drug_id) ?? 0) + l.quantity);
   const opts: DrugOpt[] = (drugs ?? []).map((d) => ({ ...d, stock: stock.get(d.id) ?? 0 }));
@@ -42,7 +49,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         {(p.conditions ?? []).map((c: string) => <Badge key={c} tone="warn">{c}</Badge>)}
         {current.length > 0 && <Badge tone="info">En cours : {[...new Set(current.map((c) => c.dci))].join(", ")}</Badge>}
       </div>
-      <Card><RxForm drugs={opts} allergies={p.allergies ?? []} current={current} action={createPrescription} hidden={hidden} templates={(templates ?? []) as RxTemplate[]} /></Card>
+      <Card><RxForm drugs={opts} allergies={p.allergies ?? []} current={current} action={createPrescription} hidden={hidden} templates={(templates ?? []) as RxTemplate[]} initial={initial} /></Card>
       <p className="mt-3 text-sm"><Link className="text-primary" href="/prescriptions/types">Gérer les ordonnances types</Link></p>
     </>
   );

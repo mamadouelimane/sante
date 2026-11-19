@@ -160,6 +160,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                       </form>
                     </details>
                   )}
+                  {writable && r.patient && <Link className="text-sm font-semibold text-primary" href={`/lits/demande?patient=${r.patient.id}&origine=urgences&motif=${encodeURIComponent(r.complaint)}`}>Demander un lit</Link>}
                   {writable && (
                     <form action={orientPatient.bind(null, r.id)} className="flex gap-1">
                       <Select name="orientation" defaultValue="" required className="py-1 text-xs">

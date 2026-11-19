@@ -50,6 +50,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <Badge tone={OPD_STATUS[v.status]?.tone}>{OPD_STATUS[v.status]?.label}</Badge>
           {note?.prescription && <LinkButton variant="secondary" href={`/opd/${id}/ordonnance`}>Imprimer l&apos;ordonnance</LinkButton>}
           <LinkButton variant="secondary" href={`/patients/${patient.id}`}>Dossier patient</LinkButton>
+          {(staff.role === "medecin" || staff.role === "admin") && <LinkButton variant="secondary" href={`/lits/demande?patient=${patient.id}&origine=consultation`}>Demander un lit</LinkButton>}
           {(staff.role === "medecin" || staff.role === "admin") && <LinkButton href={`/prescriptions/nouvelle?patient=${patient.id}&visite=${id}`}>Ordonnance structurée</LinkButton>}
         </>}
       />
