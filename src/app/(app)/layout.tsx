@@ -52,6 +52,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const supabase = await createClient();
   const { count: unread } = await supabase.from("notifications").select("id", { count: "exact", head: true }).is("acknowledged_at", null).is("read_at", null);
   const { count: critical } = await supabase.from("notifications").select("id", { count: "exact", head: true }).eq("level", "critical").is("acknowledged_at", null);
+  const { data: mci } = await supabase.from("mci_events").select("code, title").is("ended_at", null).maybeSingle();
   return (
     <div className="flex min-h-screen">
       <IdleLogout minutes={staff.clinic.idle_minutes ?? 15} action={idleSignOut} />
@@ -112,7 +113,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           </details>
         </header>
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-8 md:py-8">
-          {staff.clinic.is_demo && <div className="no-print mb-4 rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">Établissement de démonstration : toutes les données sont fictives. Rôle affiché : <b>{ROLE_LABEL[staff.role]}</b>.</div>}<OfflineStatus />{children}</main>
+          {staff.clinic.is_demo && <div className="no-print mb-4 rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">Établissement de démonstration : toutes les données sont fictives. Rôle affiché : <b>{ROLE_LABEL[staff.role]}</b>.</div>}<OfflineStatus />
+          {mci && <a href="/urgences/plan-blanc" className="no-print mb-4 block rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white" data-bandeau-plan-blanc>PLAN BLANC EN COURS — {mci.code} : {mci.title}. Rejoignez votre poste ; consignes et rappel du personnel →</a>}
+          {children}</main>
       </div>
     </div>
   );
