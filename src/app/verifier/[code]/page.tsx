@@ -19,6 +19,8 @@ export default async function Page({ params }: { params: Promise<{ code: string 
     if (rx) return <Prescription rx={rx as Rx} />;
     const { data: cr } = await supabase.rpc("verify_report", { p_code: code });
     if (cr) return <Report r={cr as Cr} />;
+    const { data: dc } = await supabase.rpc("verify_death", { p_code: code });
+    if (dc) return <Death d={dc as Dc} />;
   }
   return (
     <main className="mx-auto max-w-lg px-4 py-16">
@@ -102,6 +104,28 @@ function Report({ r }: { r: Cr }) {
         </dl>
         {r.hash && <p className="mt-4 break-all text-xs text-muted">Empreinte SHA-256 : <span className="font-mono">{r.hash}</span></p>}
         <p className="mt-2 text-xs text-muted">Le contenu médical n&apos;est pas affiché : comparez l&apos;empreinte avec celle imprimée sur le document.</p>
+      </div>
+    </main>
+  );
+}
+
+type Dc = { number: number; clinic: string; died_at: string; certifier: string | null; certified_at: string | null; deceased: string; birth_year: number | null; sex: string | null; status: string; obstacle: boolean };
+
+function Death({ d }: { d: Dc }) {
+  const ok = d.status === "certifie";
+  return (
+    <main className="mx-auto max-w-lg px-4 py-16">
+      <div className="text-xs uppercase tracking-widest text-muted">Gravity Santé · vérification</div>
+      <div className={`mt-4 rounded-xl border-2 bg-white p-6 ${ok ? "border-ok" : "border-danger"}`} data-verify={ok ? "deces-authentique" : "deces-non-signe"}>
+        <h1 className={`text-xl font-bold ${ok ? "text-ok" : "text-danger"}`}>{ok ? "Certificat de décès authentique" : "Certificat de décès non signé"}</h1>
+        <dl className="mt-4 space-y-1 text-sm">
+          <div><dt className="inline text-muted">Certificat : </dt><dd className="inline">n° {d.number}, {d.clinic}</dd></div>
+          <div><dt className="inline text-muted">Défunt : </dt><dd className="inline">{d.deceased}{d.birth_year ? `, né(e) en ${d.birth_year}` : ""}</dd></div>
+          <div><dt className="inline text-muted">Décès le : </dt><dd className="inline">{dateFr(d.died_at)}</dd></div>
+          {ok && <div><dt className="inline text-muted">Signé par : </dt><dd className="inline">{d.certifier}, le {dateFr(d.certified_at)}</dd></div>}
+          <div className={d.obstacle ? "font-semibold text-danger" : ""}><dt className="inline text-muted">Obstacle médico-légal : </dt><dd className="inline">{d.obstacle ? "OUI" : "non"}</dd></div>
+        </dl>
+        <p className="mt-4 text-xs text-muted">Les causes médicales du décès ne sont jamais affichées.</p>
       </div>
     </main>
   );

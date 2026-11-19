@@ -28,6 +28,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     notFound();
   }
   await logAccess(id, "dossier");
+  const { data: death } = p.deceased_at ? await supabase.from("death_certificates").select("id, number").eq("patient_id", id).maybeSingle() : { data: null };
   const accessLog = can(staff, ["admin", "direction"])
     ? (await supabase.from("access_log").select("id, at, resource, emergency, reason, user:profiles!access_log_user_fk(full_name)").eq("patient_id", id).order("at", { ascending: false }).limit(15)).data ?? []
     : [];
@@ -60,6 +61,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
   return (
     <>
+      {p.deceased_at && <p className="mb-3 rounded-lg bg-ink px-3 py-2 text-sm text-white" data-decede>Patient décédé le {new Date(p.deceased_at).toLocaleDateString("fr-FR")}{death ? <> · <Link className="underline" href={`/deces/${death.id}`}>certificat n° {death.number}</Link></> : null}</p>}
       <PageHeader
         title={fullName(p)}
         subtitle={`Dossier ${p.file_number} · ${p.sex === "F" ? "Femme" : p.sex === "M" ? "Homme" : "Sexe non renseigné"}${a !== null ? ` · ${a} ans` : ""}${p.phone ? ` · ${p.phone}` : ""}`}
