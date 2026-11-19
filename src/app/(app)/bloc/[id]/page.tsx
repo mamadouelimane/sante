@@ -28,7 +28,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   return (
     <>
       <PageHeader title={`Intervention n° ${s.number} — ${s.procedure}`} subtitle={`${fullName(p)} · ${p.file_number} · ${(s.theatre as { name: string }).name} · ${dateTimeFr(s.scheduled_at)} · ${s.duration_min} min`}
-        actions={<><Badge tone={SURGERY_STATUS[s.status].tone}>{SURGERY_STATUS[s.status].label}</Badge>{s.status === "terminee" && <LinkButton variant="secondary" href={`/bloc/${id}/compte-rendu`}>Imprimer le compte rendu</LinkButton>}<LinkButton variant="secondary" href="/bloc">Programme</LinkButton></>} />
+        actions={<><Badge tone={SURGERY_STATUS[s.status].tone}>{SURGERY_STATUS[s.status].label}</Badge>{s.status === "terminee" && <LinkButton variant="secondary" href={`/bloc/${id}/compte-rendu`}>Imprimer le compte rendu</LinkButton>}<LinkButton variant="secondary" href={`/bloc/${id}/anesthesie`}>Anesthésie</LinkButton><LinkButton variant="secondary" href="/bloc">Programme</LinkButton></>} />
       {sp.ok && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       {(p.allergies ?? []).length > 0 && <Notice tone="danger"><b>Allergies :</b> {p.allergies.join(", ")}</Notice>}
