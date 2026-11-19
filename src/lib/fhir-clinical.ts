@@ -1,5 +1,6 @@
 import { SYS, patientResource } from "./fhir";
 import { VACCINES } from "./vaccines";
+import { SYS_SNOMED, snomedForIcd } from "./terminology";
 
 // Ressources FHIR R4 cliniques, partagées par l'API (clé d'établissement) et l'export depuis le dossier
 // (session du soignant, droits RLS). `db` est un client Supabase déjà restreint à l'établissement.
@@ -36,13 +37,24 @@ export async function labObservations(db: Db, pid: string, ref: Ref) {
 }
 
 export async function conditions(db: Db, pid: string, ref: Ref) {
-  const { data } = await db.from("diagnoses").select("id, code, label, certainty, chronic, status, onset_date, resolved_at, created_at").eq("patient_id", pid).neq("status", "errone").order("created_at", { ascending: false }).limit(100);
-  return ((data ?? []) as { id: string; code: string | null; label: string; certainty: string | null; chronic: boolean; status: string; onset_date: string | null; resolved_at: string | null; created_at: string }[]).map((d) => ({
+  const { data } = await db.from("diagnoses").select("id, clinic_id, code, label, certainty, chronic, status, onset_date, resolved_at, created_at").eq("patient_id", pid).neq("status", "errone").order("created_at", { ascending: false }).limit(100);
+  const rows = (data ?? []) as { id: string; clinic_id: string; code: string | null; label: string; certainty: string | null; chronic: boolean; status: string; onset_date: string | null; resolved_at: string | null; created_at: string }[];
+  // correspondances SNOMED rejetées par l'établissement : non transmises
+  const rejected = new Set<string>();
+  if (rows.length) {
+    const { data: rv } = await db.from("terminology_reviews").select("source_code").eq("clinic_id", rows[0].clinic_id).eq("system", "snomed").eq("status", "rejete");
+    for (const r of (rv ?? []) as { source_code: string }[]) rejected.add(r.source_code);
+  }
+  const sct = (code: string | null) => {
+    const m = snomedForIcd(code);
+    return m && !rejected.has(m.icd) ? [{ system: SYS_SNOMED, code: m.sct, display: m.display }] : [];
+  };
+  return rows.map((d) => ({
     resourceType: "Condition", id: d.id,
     clinicalStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/condition-clinical", code: d.status === "resolu" || d.resolved_at ? "resolved" : "active" }] },
     verificationStatus: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/condition-ver-status", code: d.certainty === "presume" ? "provisional" : "confirmed" }] },
     category: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/condition-category", code: "problem-list-item" }] }],
-    code: { ...(d.code ? { coding: [{ system: SYS.icd10, code: d.code, display: d.label }] } : {}), text: d.label },
+    code: { ...(d.code ? { coding: [{ system: SYS.icd10, code: d.code, display: d.label }, ...sct(d.code)] } : {}), text: d.label },
     subject: ref, ...(d.onset_date ? { onsetDateTime: d.onset_date } : {}), ...(d.resolved_at ? { abatementDateTime: d.resolved_at } : {}), recordedDate: d.created_at,
   }));
 }

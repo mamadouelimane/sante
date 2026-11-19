@@ -4,6 +4,8 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { SYS, VITAL_LOINC, bundle, outcome, patientResource } from "@/lib/fhir";
 import { SYS_ORDER, conditions, immunizations, ipsBundle, labObservations, organizationResource } from "@/lib/fhir-clinical";
 import { PROFESSION } from "@/lib/professions";
+import { loincByCode } from "@/lib/loinc";
+import { ATC_GROUPS, SYS_SNOMED, icdForSnomed, snomedForIcd } from "@/lib/terminology";
 
 // Serveur FHIR R4 en lecture, authentifié par clé d'API d'établissement.
 // Le consentement du patient est respecté : un refus de partage rend le dossier invisible.
@@ -35,6 +37,45 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ path
   }
   const [type, id] = path;
   const { data: clinicRow } = await db.from("clinics").select("id, name, address, phone, facility_code").eq("id", clinic).single();
+
+  // ---- terminologies : CodeSystem/$lookup et ConceptMap/$translate
+  if (type === "CodeSystem" && id === "$lookup") {
+    const system = sp.get("system") ?? "", code = (sp.get("code") ?? "").trim();
+    if (!system || !code) return reply(outcome("required", "Paramètres system et code obligatoires"), 400);
+    let display: string | null = null;
+    const props: { name: string; valueString: string }[] = [];
+    if (system === SYS.icd10) {
+      const { data } = await db.from("icd10").select("label, chapter, notifiable").eq("code", code.toUpperCase()).maybeSingle();
+      if (data) { display = data.label; props.push({ name: "chapter", valueString: data.chapter }); if (data.notifiable) props.push({ name: "notifiable", valueString: "true" }); }
+    } else if (system === SYS.loinc) {
+      const l = loincByCode(code); if (l) { display = l.label; if (l.unit) props.push({ name: "unit", valueString: l.unit }); }
+    } else if (system === SYS.atc) {
+      const c = code.toUpperCase();
+      if (ATC_GROUPS[c]) display = ATC_GROUPS[c];
+      else { const { data } = await db.from("national_drugs").select("dci").eq("atc", c).limit(1); if (data?.length) display = data[0].dci; }
+    } else if (system === SYS_SNOMED) {
+      const m = icdForSnomed(code)[0]; if (m) display = m.display;
+    } else return reply(outcome("not-supported", `Système ${system} non pris en charge`), 400);
+    if (!display) return reply(outcome("not-found", `Code ${code} inconnu dans ${system}`), 404);
+    return reply({ resourceType: "Parameters", parameter: [{ name: "name", valueString: system }, { name: "display", valueString: display },
+      ...props.map((p) => ({ name: "property", part: [{ name: "code", valueCode: p.name }, { name: "value", valueString: p.valueString }] }))] });
+  }
+  if (type === "ConceptMap" && id === "$translate") {
+    const system = sp.get("system") ?? "", code = (sp.get("code") ?? "").trim(), target = sp.get("target") ?? sp.get("targetsystem");
+    if (!system || !code) return reply(outcome("required", "Paramètres system et code obligatoires"), 400);
+    let matches: { equivalence: string; concept: { system: string; code: string; display: string } }[] = [];
+    if (system === SYS.icd10 && (!target || target === SYS_SNOMED)) {
+      const m = snomedForIcd(code);
+      const { data: rej } = m ? await db.from("terminology_reviews").select("id").eq("clinic_id", clinic).eq("system", "snomed").eq("source_code", m.icd).eq("status", "rejete").maybeSingle() : { data: null };
+      if (m && !rej) matches = [{ equivalence: m.eq, concept: { system: SYS_SNOMED, code: m.sct, display: m.display } }];
+    } else if (system === SYS_SNOMED && (!target || target === SYS.icd10)) {
+      const inv = { wider: "narrower", narrower: "wider" } as Record<string, string>;
+      matches = icdForSnomed(code).map((m) => ({ equivalence: inv[m.eq] ?? m.eq, concept: { system: SYS.icd10, code: m.icd, display: m.display } }));
+    } else return reply(outcome("not-supported", "Traductions disponibles : CIM-10 ↔ SNOMED CT"), 400);
+    return reply({ resourceType: "Parameters", parameter: [{ name: "result", valueBoolean: matches.length > 0 },
+      ...(matches.length ? [] : [{ name: "message", valueString: "Aucune correspondance" }]),
+      ...matches.map((m) => ({ name: "match", part: [{ name: "equivalence", valueCode: m.equivalence }, { name: "concept", valueCoding: m.concept }] }))] });
+  }
 
   // ---- registres : établissement, unités de soins, professionnels
   if (type === "Organization") {
@@ -201,6 +242,8 @@ function capability(base: string) {
         { type: "Organization", interaction: [{ code: "read" }, { code: "search-type" }] },
         { type: "Location", interaction: [{ code: "read" }, { code: "search-type" }] },
         { type: "Practitioner", interaction: [{ code: "read" }, { code: "search-type" }], searchParam: search(["identifier"]) },
+        { type: "CodeSystem", operation: [{ name: "lookup", definition: "http://hl7.org/fhir/OperationDefinition/CodeSystem-lookup" }] },
+        { type: "ConceptMap", operation: [{ name: "translate", definition: "http://hl7.org/fhir/OperationDefinition/ConceptMap-translate" }] },
       ] }],
   };
 }
