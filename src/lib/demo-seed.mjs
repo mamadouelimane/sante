@@ -121,6 +121,40 @@ export async function seedDemo(opts) {
   }), "id, created_at, payer_id, coverage_rate, birth_date, sex");
   log(`${patients.length} patients`);
 
+  // ------------------------------------------------ ordonnances types et règles de prescription par diagnostic
+  const cat = await q(db.from("drugs").select("id, dci, form").eq("clinic_id", clinic).eq("active", true), "catalogue");
+  const D = (dci, form) => cat.find((x) => x.dci === dci && (!form || x.form === form))?.id;
+  // [dci, forme, dose, fréquence, durée, quantité, indication (antibiotique)]
+  const RL = (dci, form, dose, frequency, duration, quantity, indication = "") => ({ drugId: D(dci, form), dose, route: form === "injectable" ? "intraveineuse" : form === "aérosol" ? "inhalée" : "orale", frequency, duration, quantity, instructions: "", indication });
+  const RX = {
+    palu: () => [RL("Artéméther + luméfantrine", "comprimé", "4 comprimés", "2 fois par jour", 3, 24), RL("Paracétamol", "comprimé", "2 comprimés", "si douleur ou fièvre", 3, 12)],
+    fievre: () => [RL("Paracétamol", "comprimé", "2 comprimés", "3 fois par jour", 3, 18)],
+    pneumo: () => chance(0.12) ? [RL("Ceftriaxone", "injectable", "1 g", "1 fois par jour", 5, 5, "Pneumopathie sévère"), RL("Paracétamol", "comprimé", "2 comprimés", "3 fois par jour", 3, 18)]
+      : [chance(0.25) ? RL("Amoxicilline + acide clavulanique", "comprimé", "1 comprimé", "2 fois par jour", 7, 14, "Pneumopathie communautaire") : RL("Amoxicilline", "gélule", "2 gélules", "3 fois par jour", 7, 42, "Pneumopathie communautaire"),
+        RL("Paracétamol", "comprimé", "2 comprimés", "3 fois par jour", 3, 18)],
+    ira: () => chance(0.28) ? [RL("Amoxicilline", "gélule", "2 gélules", "2 fois par jour", 6, 24, "Angine bactérienne"), RL("Paracétamol", "comprimé", "2 comprimés", "3 fois par jour", 3, 18)]
+      : [RL("Paracétamol", "comprimé", "2 comprimés", "3 fois par jour", 3, 18)],
+    abdo: () => chance(0.2) ? [RL("Oméprazole", "gélule", "1 gélule", "1 fois par jour", 14, 14), RL("Métronidazole", "comprimé", "2 comprimés", "3 fois par jour", 7, 42, "Amibiase intestinale")] : [RL("Oméprazole", "gélule", "1 gélule", "1 fois par jour", 14, 14)],
+    cephalee: () => [RL("Paracétamol", "comprimé", "2 comprimés", "si douleur ou fièvre", 5, 16)],
+    hta: () => chance(0.5) ? [RL("Amlodipine", "comprimé", "1 comprimé", "1 fois par jour", 30, 30), RL("Captopril", "comprimé", "1 comprimé", "2 fois par jour", 30, 60)] : [RL("Amlodipine", "comprimé", "1 comprimé", "1 fois par jour", 30, 30)],
+    diabete: () => chance(0.3) ? [RL("Metformine", "comprimé", "2 comprimés", "2 fois par jour", 30, 120), RL("Glibenclamide", "comprimé", "1 comprimé", "1 fois par jour", 30, 30)] : [RL("Metformine", "comprimé", "2 comprimés", "2 fois par jour", 30, 120)],
+    diarrhee: () => chance(0.3) ? [RL("Sels de réhydratation orale", "sachet", "1 sachet", "après chaque selle", 3, 6), RL("Ciprofloxacine", "comprimé", "1 comprimé", "2 fois par jour", 3, 6, "Diarrhée glairo-sanglante")]
+      : [RL("Sels de réhydratation orale", "sachet", "1 sachet", "après chaque selle", 3, 6), RL("Zinc", "comprimé", "1 comprimé", "1 fois par jour", 10, 10)],
+    peau: () => chance(0.15) ? [RL("Cotrimoxazole", "comprimé", "1 comprimé", "2 fois par jour", 7, 14, "Infection cutanée")] : [],
+    controle: () => chance(0.2) ? [RL("Fer + acide folique", "comprimé", "1 comprimé", "1 fois par jour", 30, 30)] : [],
+  };
+  const RX_OF = { B54: "palu", "R50.9": "fievre", "J18.9": "pneumo", "J06.9": "ira", "R10.4": "abdo", R51: "cephalee", I10: "hta", E11: "diabete", A09: "diarrhee", "L30.9": "peau", "Z00.0": "controle" };
+  const TEMPLATES = [
+    ["Paludisme simple de l'adulte", "TDR positif, sans signe de gravité", RX.palu()],
+    ["Pneumopathie communautaire de l'adulte", "Sans critère d'hospitalisation", [RL("Amoxicilline", "gélule", "2 gélules", "3 fois par jour", 7, 42, "Pneumopathie communautaire"), RL("Paracétamol", "comprimé", "2 comprimés", "3 fois par jour", 3, 18)]],
+    ["Diarrhée aiguë de l'enfant", "SRO et zinc pendant 10 jours", [RL("Sels de réhydratation orale", "sachet", "1 sachet", "après chaque selle", 3, 6), RL("Zinc", "comprimé", "1 comprimé", "1 fois par jour", 10, 10)]],
+    ["Hypertension artérielle débutante", "Contrôle tensionnel à un mois", [RL("Amlodipine", "comprimé", "1 comprimé", "1 fois par jour", 30, 30)]],
+    ["Infection urinaire simple de la femme", "Sans fièvre ni grossesse", [RL("Cotrimoxazole", "comprimé", "1 comprimé", "2 fois par jour", 3, 6, "Infection urinaire")]],
+  ];
+  await q(db.from("prescription_templates").insert(TEMPLATES.map(([name, description, lines], k) => ({ clinic_id: clinic, name, description, lines: lines.filter((l) => l.drugId),
+    shared: true, created_by: users[k % 2 ? "medecin2" : "medecin1"] }))), "ordonnances types");
+  let nRx = 0;
+
   // ------------------------------------------------ consultations, factures, encaissements
   const doctors = [["medecin1", "MI"], ["medecin2", "PED"], ["medecin3", "CGD"]];
   let nVisits = 0, nInv = 0;
@@ -148,6 +182,25 @@ export async function seedDemo(opts) {
       "Éruption cutanée": () => ["L30.9", "Dermite, sans précision"], "Visite de contrôle": () => ["Z00.0", "Examen médical général"] };
     const dx = vs.map((v, i) => [v, visits[i]]).filter(([v]) => v.status === "terminee").map(([v, x]) => { const [code, label] = DX[x.reason](); return { clinic_id: clinic, patient_id: x.patient_id, visit_id: v.id, code, label, rank: "principal", onset_date: x.visit_date, recorded_by: x.doctor_id, chronic: ["I10", "E11"].includes(code), created_at: x.ended_at }; });
     if (dx.length) await insertMany("diagnoses", dx, "id");
+    // ordonnances de sortie de consultation, délivrées pour la plupart à la pharmacie de l'hôpital
+    const rxRows = [], rxLines = [];
+    const adult = new Map(meta.map((m) => [m.p.id, m.p.birth_date <= day(addDays(d, -15 * 365))]));
+    for (const x of dx) {
+      // posologies adultes : pas d'ordonnance générée pour les enfants
+      if (!adult.get(x.patient_id)) continue;
+      const lines = (RX[RX_OF[x.code]]?.() ?? []).filter((l) => l.drugId);
+      if (!lines.length) continue;
+      const delivered = !(x.created_at > iso(addDays(today, -1))) && chance(0.82);
+      rxRows.push({ clinic_id: clinic, patient_id: x.patient_id, prescriber_id: x.recorded_by, visit_id: x.visit_id, status: delivered ? "dispensee" : "a_dispenser", created_at: x.created_at });
+      // 4 % des antibiotiques saisis avant l'obligation n'ont pas d'indication
+      rxLines.push(lines.map((l) => ({ drug_id: l.drugId, dose: l.dose, route: l.route, frequency: l.frequency, duration_days: l.duration, quantity: l.quantity,
+        indication: l.indication && chance(0.96) ? l.indication : null, dispensed: delivered ? l.quantity : 0, created_at: x.created_at })));
+    }
+    if (rxRows.length) {
+      const rxs = await insertMany("prescriptions", rxRows, "id");
+      await insertMany("prescription_items", rxs.flatMap((r, k) => rxLines[k].map((l) => ({ ...l, clinic_id: clinic, prescription_id: r.id }))), "id");
+      nRx += rxs.length;
+    }
     const invs = [], items = [];
     vs.forEach((v, i) => { if (v.status === "terminee") invs.push({ i, row: { clinic_id: clinic, patient_id: meta[i].p.id, visit_id: v.id, issued_at: iso(at(d, meta[i].h, 55)),
       payer_id: meta[i].p.payer_id, coverage_rate: meta[i].p.coverage_rate } }); });
@@ -171,7 +224,7 @@ export async function seedDemo(opts) {
     if (pays.length) await insertMany("payments", pays, "id");
     nInv += ins.length;
   }
-  log(`${nVisits} consultations, ${nInv} factures`);
+  log(`${nVisits} consultations, ${nInv} factures, ${nRx} ordonnances (${TEMPLATES.length} ordonnances types)`);
 
   // ------------------------------------------------ urgences et hospitalisations
   // Établissement de taille régionale : on garde 10 unités ouvertes (environ 100 lits), les autres sont fermées.

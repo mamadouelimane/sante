@@ -1,7 +1,7 @@
 /** Contrôles de sécurité de la prescription, partagés entre l'écran (alerte immédiate)
  *  et le serveur (contrôle définitif avant enregistrement). */
 
-export type DrugRef = { id: string; dci: string; name?: string | null; allergens: string[]; high_risk: boolean; form?: string; strength?: string | null };
+export type DrugRef = { id: string; dci: string; name?: string | null; allergens: string[]; high_risk: boolean; form?: string; strength?: string | null; atc?: string | null };
 export type Alert = { level: "danger" | "warn"; drugId: string; text: string };
 
 const norm = (s: string) => s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
@@ -55,4 +55,12 @@ export function checkPrescription(allergies: string[], lines: DrugRef[], current
     }
   }
   return out;
+}
+
+/** Traitement en cours : lignes d'ordonnance non annulée dont la durée n'est pas encore écoulée (un jour de marge). */
+export function currentDrugs(rows: unknown): DrugRef[] {
+  const now = Date.now();
+  return ((rows ?? []) as { duration_days: number; drug: DrugRef; prescription: { created_at: string } }[])
+    .filter((x) => new Date(x.prescription.created_at).getTime() + (x.duration_days + 1) * 86_400_000 >= now)
+    .map((x) => x.drug);
 }

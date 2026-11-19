@@ -49,3 +49,9 @@ export function days(from: string, to?: string | null) {
 export function minutesSince(from: string, to?: string | null) {
   return Math.max(0, Math.round((new Date(to ?? Date.now()).getTime() - new Date(from).getTime()) / 60_000));
 }
+
+/** Pluriel d'une unité de dispensation : 14 gélules, 1 comprimé, 6 sachets (unités déjà invariables laissées telles quelles). */
+export function unitFr(unit: string, n: number) {
+  if (n <= 1 || /[sxz]$/.test(unit) || /\b(ml|mg|g|UI|%)\b/.test(unit) || unit.includes(" ")) return unit;
+  return `${unit}s`;
+}

@@ -1,9 +1,11 @@
 import { notFound } from "next/navigation";
+import { headers } from "next/headers";
+import { qrSvg } from "@/lib/qr";
 import { PrintButton } from "@/components/print-button";
 import { PrintHeader } from "@/components/print-header";
 import { getStaff } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
-import { age, dateFr, fullName } from "@/lib/format";
+import { age, dateFr, fullName, unitFr } from "@/lib/format";
 
 export const metadata = { title: "Ordonnance" };
 
@@ -12,11 +14,16 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { id } = await params;
   const supabase = await createClient();
   const { data: rx } = await supabase.from("prescriptions")
-    .select("number, created_at, notes, patient:patients(first_name, last_name, file_number, birth_date), prescriber:profiles!prescriptions_prescriber_id_fkey(full_name), items:prescription_items(dose, route, frequency, duration_days, quantity, instructions, drug:drugs(dci, form, strength, unit))")
+    .select("number, created_at, notes, verification_code, patient:patients(first_name, last_name, file_number, birth_date), prescriber:profiles!prescriptions_prescriber_id_fkey(full_name), items:prescription_items(dose, route, frequency, duration_days, quantity, instructions, drug:drugs(dci, form, strength, unit))")
     .eq("id", id).maybeSingle();
   if (!rx) notFound();
   const p = rx.patient as unknown as { first_name: string; last_name: string; file_number: string; birth_date: string | null };
   const items = rx.items as unknown as { dose: string; route: string; frequency: string; duration_days: number; quantity: number; instructions: string | null; drug: { dci: string; form: string; strength: string | null; unit: string } }[];
+  const h = await headers();
+  const base = process.env.APP_URL || `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
+  const url = `${base.replace(/\/$/, "")}/verifier/${rx.verification_code}`;
+  const qr = await qrSvg(url);
+  const until = new Date(new Date(rx.created_at).getTime() + 90 * 86_400_000);
   return (
     <div className="mx-auto max-w-3xl">
       <div className="no-print mb-4 flex justify-end"><PrintButton /></div>
@@ -28,14 +35,23 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         </div>
         <ol className="mb-10 list-decimal space-y-4 pl-6 text-[15px] leading-relaxed">
           {items.map((i, k) => (
-            <li key={k}><b>{i.drug.dci} {i.drug.strength ?? ""}</b> ({i.drug.form}) — {i.quantity} {i.drug.unit}<br />
+            <li key={k}><b>{i.drug.dci} {i.drug.strength ?? ""}</b> ({i.drug.form}) — {i.quantity} {unitFr(i.drug.unit, i.quantity)}<br />
               <span className="text-sm">{i.dose}, voie {i.route}, {i.frequency}, pendant {i.duration_days} jour(s){i.instructions ? `. ${i.instructions}` : ""}</span></li>
           ))}
         </ol>
         {rx.notes && <p className="mb-10 text-sm">{rx.notes}</p>}
-        <div className="text-right text-sm">
+        <div className="flex items-end justify-between gap-6 text-sm">
+          <div className="flex items-center gap-3" data-qr>
+            <div className="h-24 w-24" dangerouslySetInnerHTML={{ __html: qr }} />
+            <div className="text-xs leading-snug text-muted">
+              Ordonnance vérifiable<br />Code <b className="font-mono text-ink" data-code>{rx.verification_code}</b><br />
+              {url.replace(/^https?:\/\//, "").replace(/\/[^/]+$/, "/…")}<br />Valable jusqu&apos;au {dateFr(until.toISOString())}
+            </div>
+          </div>
+          <div className="text-right">
           <div className="font-semibold">{(rx.prescriber as unknown as { full_name: string } | null)?.full_name ?? ""}</div>
           <div className="mt-16 text-muted">Signature et cachet</div>
+          </div>
         </div>
       </article>
     </div>

@@ -22,7 +22,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const [{ data: drugs }, { data: lots }, { count: toServe }] = await Promise.all([
     supabase.from("drugs").select("*").order("dci"),
     supabase.from("stock_lots").select("id, drug_id, lot_number, expiry, quantity, unit_cost, supplier").gt("quantity", 0).order("expiry"),
-    supabase.from("prescriptions").select("id", { count: "exact", head: true }).in("status", ["a_dispenser", "partielle"]),
+    supabase.from("prescriptions").select("id", { count: "exact", head: true }).in("status", ["a_dispenser", "partielle"]).gte("created_at", new Date(Date.now() - 7 * 86_400_000).toISOString()),
   ]);
   const valid = (lots ?? []).filter((l) => l.expiry > today);
   const stock = new Map<string, number>();
@@ -36,7 +36,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
   return (
     <>
-      <PageHeader title="Pharmacie" subtitle="Délivrance, stock par lot, catalogue" />
+      <PageHeader title="Pharmacie" subtitle="Délivrance, stock par lot, catalogue"
+        actions={can(staff, ["admin", "direction", "medecin", "pharmacie"]) ? <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/prescriptions/indicateurs">Indicateurs de prescription</Link> : undefined} />
       {sp.ok && <Notice tone="ok">Enregistré.</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <div className="mb-6 grid gap-4 sm:grid-cols-4">
@@ -166,9 +167,14 @@ async function Ordonnances() {
   const supabase = await createClient();
   const { data } = await supabase.from("prescriptions")
     .select("id, number, status, created_at, alerts_overridden, patient:patients(first_name, last_name, file_number), prescriber:profiles!prescriptions_prescriber_id_fkey(full_name), items:prescription_items(id)")
-    .in("status", ["a_dispenser", "partielle"]).order("created_at").limit(100);
+    .in("status", ["a_dispenser", "partielle"]).gte("created_at", new Date(Date.now() - 7 * 86_400_000).toISOString()).order("created_at").limit(100);
+  // au-delà de 7 jours, le patient s'est en général servi en officine : l'ordonnance sort de la file (elle reste consultable dans le dossier)
+  const { count: stale } = await supabase.from("prescriptions").select("id", { count: "exact", head: true })
+    .in("status", ["a_dispenser", "partielle"]).lt("created_at", new Date(Date.now() - 7 * 86_400_000).toISOString());
   type R = { id: string; number: number; status: string; created_at: string; alerts_overridden: string | null; patient: { first_name: string; last_name: string; file_number: string } | null; prescriber: { full_name: string } | null; items: { id: string }[] };
   return (
+    <>
+    {!!stale && <p className="mb-2 text-xs text-muted" data-stale={stale}>{stale} ordonnance(s) de plus de 7 jours jamais retirée(s) ne sont plus affichées : elles restent consultables dans le dossier du patient.</p>}
     <Table head={["N°", "Patient", "Prescripteur", "Reçue", "Lignes", "Statut"]} empty="Aucune ordonnance en attente.">
       {((data ?? []) as unknown as R[]).map((r) => (
         <tr key={r.id}>
@@ -181,6 +187,7 @@ async function Ordonnances() {
         </tr>
       ))}
     </Table>
+    </>
   );
 }
 

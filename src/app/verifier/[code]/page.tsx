@@ -1,9 +1,9 @@
 import { createClient } from "@/lib/supabase/server";
-import { dateFr } from "@/lib/format";
+import { dateFr, unitFr } from "@/lib/format";
 import { DOC_KIND } from "@/lib/documents";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Vérification d'un document" };
+export const metadata = { title: "Vérification d'un document ou d'une ordonnance" };
 
 type R = { kind: string; title: string; number: number; issued_at: string; clinic: string; author: string | null; patient_initials: string; start_date: string | null; end_date: string | null; valid: boolean; cancelled_at: string | null };
 
@@ -13,6 +13,11 @@ export default async function Page({ params }: { params: Promise<{ code: string 
   const supabase = await createClient();
   const { data } = await supabase.rpc("verify_document", { p_code: code });
   const d = ((data ?? []) as R[])[0];
+  if (!d) {
+    // même adresse de vérification pour les ordonnances
+    const { data: rx } = await supabase.rpc("verify_prescription", { p_code: code });
+    if (rx) return <Prescription rx={rx as Rx} />;
+  }
   return (
     <main className="mx-auto max-w-lg px-4 py-16">
       <div className="text-xs uppercase tracking-widest text-muted">Gravity Santé · vérification</div>
@@ -35,6 +40,43 @@ export default async function Page({ params }: { params: Promise<{ code: string 
           <p className="mt-4 text-xs text-muted">Pour des raisons de confidentialité, seules les initiales du patient sont affichées. Comparez avec le document présenté.</p>
         </div>
       )}
+    </main>
+  );
+}
+
+type Rx = { number: number; issued_at: string; clinic: string; prescriber: string | null; patient_initials: string; birth_year: number | null; status: string; expires_on: string;
+  items: { dci: string; strength: string | null; form: string; unit: string; quantity: number; dispensed: number; posology: string }[] };
+
+function Prescription({ rx }: { rx: Rx }) {
+  const expired = new Date(rx.expires_on + "T23:59:59") < new Date();
+  const state = rx.status === "annulee" ? "annulee" : expired ? "expiree" : rx.status === "dispensee" ? "delivree" : "valide";
+  const head = { valide: ["Ordonnance authentique", "text-ok", "border-ok"], delivree: ["Ordonnance authentique · déjà délivrée en totalité", "text-warn", "border-warn"],
+    annulee: ["Ordonnance annulée par le prescripteur", "text-danger", "border-danger"], expiree: ["Ordonnance expirée", "text-danger", "border-danger"] }[state];
+  return (
+    <main className="mx-auto max-w-lg px-4 py-16">
+      <div className="text-xs uppercase tracking-widest text-muted">Gravity Santé · vérification</div>
+      <div className={`mt-4 rounded-xl border-2 bg-white p-6 ${head[2]}`} data-verify={`ordonnance-${state}`}>
+        <h1 className={`text-xl font-bold ${head[1]}`}>{head[0]}</h1>
+        <dl className="mt-4 space-y-1 text-sm">
+          <div><dt className="inline text-muted">Ordonnance : </dt><dd className="inline">n° {rx.number} du {dateFr(rx.issued_at)}</dd></div>
+          <div><dt className="inline text-muted">Prescripteur : </dt><dd className="inline">{rx.prescriber ?? "—"}, {rx.clinic}</dd></div>
+          <div><dt className="inline text-muted">Patient : </dt><dd className="inline">{rx.patient_initials}{rx.birth_year ? `, né(e) en ${rx.birth_year}` : ""}</dd></div>
+          <div><dt className="inline text-muted">Valable jusqu&apos;au : </dt><dd className="inline">{dateFr(rx.expires_on)}</dd></div>
+        </dl>
+        <table className="mt-4 w-full text-left text-sm">
+          <thead><tr className="border-b border-line text-xs text-muted"><th className="py-1">Médicament</th><th>Prescrit</th><th>Déjà délivré</th></tr></thead>
+          <tbody>
+            {rx.items.map((i, k) => (
+              <tr key={k} className="border-b border-line align-top" data-ligne={i.dci}>
+                <td className="py-1.5"><b>{i.dci}</b> {i.strength} <span className="text-muted">({i.form})</span><div className="text-xs text-muted">{i.posology}</div></td>
+                <td>{i.quantity} {unitFr(i.unit, i.quantity)}</td>
+                <td className={i.dispensed >= i.quantity ? "font-semibold text-warn" : ""}>{i.dispensed}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="mt-4 text-xs text-muted">Comparez cette liste avec l&apos;ordonnance présentée : tout médicament ajouté ou toute quantité modifiée signale une falsification. Les quantités déjà délivrées l&apos;ont été par la pharmacie de l&apos;établissement.</p>
+      </div>
     </main>
   );
 }
