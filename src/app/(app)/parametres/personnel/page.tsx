@@ -6,6 +6,7 @@ import { fcfa } from "@/lib/format";
 import { ROLE_LABEL } from "@/lib/labels";
 import type { Role } from "@/lib/types";
 import { createStaff, updateStaff } from "../actions";
+import { PROFESSION } from "@/lib/professions";
 
 export const metadata = { title: "Personnel" };
 
@@ -49,6 +50,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                     <DepSelect value={p.department_id} />
                     <Input name="consultation_fee" type="number" min={0} defaultValue={p.consultation_fee} aria-label="Tarif de consultation" />
                     <Select name="active" defaultValue={p.active ? "1" : "0"}><option value="1">Compte actif</option><option value="0">Désactiver le compte</option></Select>
+                    <fieldset className="rounded border border-line p-2 text-xs" data-registre-form>
+                      <legend className="px-1 font-semibold">Registre des professionnels</legend>
+                      <Select name="profession" defaultValue={p.profession ?? ""}><option value="">— Profession —</option>{Object.entries(PROFESSION).map(([k, x]) => <option key={k} value={k}>{x.label}</option>)}</Select>
+                      <Input name="specialty" defaultValue={p.specialty ?? ""} placeholder="Spécialité" className="mt-1" />
+                      <Input name="order_body" defaultValue={p.order_body ?? ""} placeholder="Ordre (laisser vide = selon la profession)" className="mt-1" />
+                      <Input name="order_number" defaultValue={p.order_number ?? ""} placeholder="N° d'inscription à l'Ordre" className="mt-1" />
+                      <label className="mt-1 block">Autorisation d&apos;exercer jusqu&apos;au <Input type="date" name="license_until" defaultValue={p.license_until ?? ""} /></label>
+                      <Select name="order_verified" defaultValue={p.order_verified_at ? "1" : "0"} className="mt-1"><option value="0">Inscription non vérifiée</option><option value="1">Inscription vérifiée auprès de l&apos;Ordre</option></Select>
+                    </fieldset>
                     {!["admin", "direction"].includes(p.role) && (
                       <fieldset className="rounded border border-line p-2 text-xs" data-scope-form>
                         <label className="flex items-center gap-1 font-semibold"><input type="checkbox" name="unit_scope" value="1" defaultChecked={p.unit_scope} /> Accès limité à ses unités</label>

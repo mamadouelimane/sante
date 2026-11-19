@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/session";
+import { PROFESSION } from "@/lib/professions";
 import { str, toInt } from "@/lib/format";
 import { ALL_ROLES, type Role } from "@/lib/types";
 import { parseParams } from "@/lib/lab";
@@ -133,6 +134,8 @@ export async function updateStaff(f: FormData) {
     full_name: str(f.get("full_name")) ?? "", phone: str(f.get("phone")), role: ROLES.includes(role) ? role : "accueil",
     department_id: str(f.get("department_id")), consultation_fee: Math.max(0, toInt(f.get("consultation_fee"))), active: f.get("active") !== "0",
     unit_scope: f.get("unit_scope") === "1", ward_ids: f.getAll("ward_ids").map(String).filter(Boolean),
+    profession: str(f.get("profession")), specialty: str(f.get("specialty")), order_body: str(f.get("order_body")) ?? (PROFESSION[String(f.get("profession"))]?.body || null), order_number: str(f.get("order_number")),
+    license_until: str(f.get("license_until")), ...(f.get("order_verified") === "1" ? { order_verified_at: new Date().toISOString() } : f.get("order_verified") === "0" ? { order_verified_at: null } : {}),
   }).eq("id", id);
   if (!error && f.get("unit_scope") === "1" && !f.getAll("ward_ids").length) back("/parametres/personnel", "Accès limité enregistré sans unité : ce soignant ne verra que les urgences et ses propres patients du jour.");
   back("/parametres/personnel", error?.message);

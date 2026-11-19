@@ -15,7 +15,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const staff = await getStaff();
   const { id } = await params;
   const supabase = await createClient();
-  const { data: d } = await supabase.from("death_certificates").select("*, patient:patients(first_name, last_name, file_number, birth_date, sex, address)").eq("id", id).maybeSingle();
+  const { data: d } = await supabase.from("death_certificates").select("*, signer:profiles!death_certificates_certified_by_fkey(order_number), patient:patients(first_name, last_name, file_number, birth_date, sex, address)").eq("id", id).maybeSingle();
   if (!d || d.status !== "certifie") notFound();
   const p = d.patient as { first_name: string; last_name: string; file_number: string; birth_date: string | null; sex: string | null; address: string | null };
   const h = await headers();
@@ -32,7 +32,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <p className="mt-3 text-[15px]">Obstacle médico-légal à l&apos;inhumation : <b>{d.medicolegal_obstacle ? "OUI" : "non"}</b>.</p>
         <div className="mt-6 flex items-end justify-between text-sm">
           <div className="flex items-center gap-3"><div className="h-24 w-24" dangerouslySetInnerHTML={{ __html: qr }} /><div className="text-xs text-muted">Vérifiable en ligne<br />code <b className="font-mono text-ink">{d.verification_code}</b></div></div>
-          <div className="text-right">Fait le {dateFr(d.certified_at)}<br /><b>{d.certifier_name}</b><div className="mt-12 text-muted">Signature et cachet</div></div>
+          <div className="text-right">Fait le {dateFr(d.certified_at)}<br /><b>{d.certifier_name}</b>{(d.signer as { order_number: string | null } | null)?.order_number ? <><br />N° d&apos;Ordre {(d.signer as { order_number: string }).order_number}</> : null}<div className="mt-12 text-muted">Signature et cachet</div></div>
         </div>
         {medical && (
           <section className="mt-10 border-t-2 border-dashed border-line pt-6" style={{ breakBefore: "page" }}>

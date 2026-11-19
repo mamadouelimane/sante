@@ -19,6 +19,8 @@ const csp = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // pièces jointes du dossier (scans, photos) : jusqu'à 5 Mo par fichier
+  experimental: { serverActions: { bodySizeLimit: "6mb" } },
   async headers() {
     return [{
       source: "/:path*",

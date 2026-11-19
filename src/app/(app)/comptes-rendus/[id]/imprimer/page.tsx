@@ -14,7 +14,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const staff = await getStaff();
   const { id } = await params;
   const supabase = await createClient();
-  const { data: r } = await supabase.from("clinical_reports").select("number, kind, title, body, status, signer_name, signed_at, signature_hash, verification_code, created_at, patient:patients(first_name, last_name, file_number, birth_date)").eq("id", id).maybeSingle();
+  const { data: r } = await supabase.from("clinical_reports").select("number, kind, title, body, status, signer_name, signed_at, signature_hash, verification_code, created_at, signer:profiles!clinical_reports_signed_by_fkey(order_number), patient:patients(first_name, last_name, file_number, birth_date)").eq("id", id).maybeSingle();
   if (!r || r.status !== "signe") notFound();
   const p = r.patient as unknown as { first_name: string; last_name: string; file_number: string; birth_date: string | null };
   const h = await headers();
@@ -35,7 +35,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         <div className="flex items-end justify-between gap-6 text-sm">
           <div className="flex items-center gap-3">
             <div className="h-24 w-24" dangerouslySetInnerHTML={{ __html: qr }} />
-            <div className="text-xs leading-snug text-muted">Signé électroniquement<br />par {r.signer_name}<br />le {dateTimeFr(r.signed_at!)}<br />Code <b className="font-mono text-ink">{r.verification_code}</b></div>
+            <div className="text-xs leading-snug text-muted">Signé électroniquement<br />par {r.signer_name}<br />le {dateTimeFr(r.signed_at!)}{(r.signer as unknown as { order_number: string | null } | null)?.order_number ? <><br />N° d&apos;Ordre {(r.signer as unknown as { order_number: string }).order_number}</> : null}<br />Code <b className="font-mono text-ink">{r.verification_code}</b></div>
           </div>
           <div className="max-w-[16rem] break-all text-right text-[10px] text-muted">Empreinte SHA-256<br /><span className="font-mono">{r.signature_hash}</span></div>
         </div>

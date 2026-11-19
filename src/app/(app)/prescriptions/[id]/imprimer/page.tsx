@@ -14,7 +14,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { id } = await params;
   const supabase = await createClient();
   const { data: rx } = await supabase.from("prescriptions")
-    .select("number, created_at, notes, verification_code, patient:patients(first_name, last_name, file_number, birth_date), prescriber:profiles!prescriptions_prescriber_id_fkey(full_name), items:prescription_items(dose, route, frequency, duration_days, quantity, instructions, drug:drugs(dci, form, strength, unit))")
+    .select("number, created_at, notes, verification_code, patient:patients(first_name, last_name, file_number, birth_date), prescriber:profiles!prescriptions_prescriber_id_fkey(full_name, specialty, order_number), items:prescription_items(dose, route, frequency, duration_days, quantity, instructions, drug:drugs(dci, form, strength, unit))")
     .eq("id", id).maybeSingle();
   if (!rx) notFound();
   const p = rx.patient as unknown as { first_name: string; last_name: string; file_number: string; birth_date: string | null };
@@ -50,6 +50,8 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           </div>
           <div className="text-right">
           <div className="font-semibold">{(rx.prescriber as unknown as { full_name: string } | null)?.full_name ?? ""}</div>
+          {(rx.prescriber as unknown as { specialty: string | null; order_number: string | null } | null)?.specialty && <div className="text-xs">{(rx.prescriber as unknown as { specialty: string }).specialty}</div>}
+          {(rx.prescriber as unknown as { order_number: string | null } | null)?.order_number && <div className="text-xs" data-ordre>N° d&apos;Ordre {(rx.prescriber as unknown as { order_number: string }).order_number}</div>}
           <div className="mt-16 text-muted">Signature et cachet</div>
           </div>
         </div>
