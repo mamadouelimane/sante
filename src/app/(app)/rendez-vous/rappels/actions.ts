@@ -1,5 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/session";
 import { runReminders } from "@/lib/messaging";
@@ -9,10 +10,14 @@ export async function sendNow() {
   const staff = await requireRole(["admin", "accueil"]);
   const supabase = await createClient();
   let err: string | null = null;
+  const h = await headers();
+  const base = process.env.NEXT_PUBLIC_SITE_URL ?? `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`;
   const r = await runReminders(staff.clinic_id, async () => {
     const { data, error } = await supabase.rpc("queue_appointment_reminders", { p_clinic: staff.clinic_id });
     if (error) err = error.message;
-    return (data as number) ?? 0;
+    const { data: s, error: e2 } = await supabase.rpc("queue_satisfaction", { p_clinic: staff.clinic_id, p_base: base });
+    if (e2) err = e2.message;
+    return ((data as number) ?? 0) + ((s as number) ?? 0);
   });
   if (err) redirect(`/rendez-vous/rappels?erreur=${encodeURIComponent(err)}`);
   redirect(`/rendez-vous/rappels?prepares=${r.queued}&envoyes=${r.sent}&simules=${r.simulated}&echecs=${r.failed}`);

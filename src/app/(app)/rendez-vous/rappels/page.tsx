@@ -15,12 +15,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const sp = await searchParams;
   const supabase = await createClient();
   const [{ data: msgs }, { data: st }, { data: settings }] = await Promise.all([
-    supabase.from("outbound_messages").select("id, channel, to_phone, body, status, attempts, error, created_at, sent_at, patient_id, patient:patients(first_name, last_name, file_number), appt:appointments(start_at)").order("created_at", { ascending: false }).limit(100),
+    supabase.from("outbound_messages").select("id, kind, channel, to_phone, body, status, attempts, error, created_at, sent_at, patient_id, patient:patients(first_name, last_name, file_number), appt:appointments(start_at)").order("created_at", { ascending: false }).limit(100),
     supabase.rpc("reminder_stats", { p_days: 30 }),
     supabase.from("messaging_settings").select("mode, channel, hours_before").maybeSingle(),
   ]);
   const s = (st ?? {}) as Record<string, number>;
-  type M = { id: string; channel: string; to_phone: string; body: string; status: string; attempts: number; error: string | null; created_at: string; sent_at: string | null; patient_id: string; patient: { first_name: string; last_name: string; file_number: string } | null; appt: { start_at: string } | null };
+  type M = { id: string; kind: string; channel: string; to_phone: string; body: string; status: string; attempts: number; error: string | null; created_at: string; sent_at: string | null; patient_id: string; patient: { first_name: string; last_name: string; file_number: string } | null; appt: { start_at: string } | null };
   const mode = settings?.mode ?? "desactive";
   return (
     <>
@@ -44,7 +44,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           <tr key={m.id} data-message={m.status}>
             <Td>{dateTimeFr(m.created_at)}</Td>
             <Td><Link className="text-primary" href={`/patients/${m.patient_id}`}>{m.patient ? fullName(m.patient) : "—"}</Link></Td>
-            <Td>{m.appt ? dateTimeFr(m.appt.start_at) : "—"}</Td>
+            <Td>{m.kind === "satisfaction" ? <span className="text-muted">Questionnaire de satisfaction</span> : m.appt ? dateTimeFr(m.appt.start_at) : "—"}</Td>
             <Td className="font-mono text-xs">{m.to_phone}</Td>
             <Td className="max-w-md text-xs text-muted">{m.body}</Td>
             <Td><Badge tone={MSG_STATUS[m.status]?.tone}>{MSG_STATUS[m.status]?.label}</Badge>{m.error ? <span className="block text-xs text-danger">{m.error}{m.attempts ? ` (essai ${m.attempts})` : ""}</span> : null}</Td>

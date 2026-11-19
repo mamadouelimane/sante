@@ -34,6 +34,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           <Field label="Message" hint={`Champs : ${PLACEHOLDERS.join(" ")}. Un SMS compte 160 caractères.`} className="sm:col-span-4"><Textarea name="template" rows={3} defaultValue={template} /></Field>
           <div className="rounded-lg bg-bg p-3 text-sm sm:col-span-4" data-apercu><b>Aperçu ({preview.length} caractères{preview.length > 160 ? `, ${Math.ceil(preview.length / 153)} SMS` : ""}) :</b> {preview}</div>
           <p className="font-mono text-xs text-muted sm:col-span-4">POST {"{adresse}"} {"{ to: \"+221…\", message, channel, sender }"} → 2xx {"{ id }"} ; 3 essais au plus par message.</p>
+          <fieldset className="grid gap-3 rounded-lg border border-line p-3 sm:col-span-4">
+            <legend className="px-1 text-sm font-semibold">Satisfaction des patients</legend>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="satisfaction_enabled" value="1" defaultChecked={s?.satisfaction_enabled ?? false} /> Envoyer un questionnaire après chaque consultation terminée (le lendemain, une seule fois ; pas pour les dossiers protégés ni les patients ayant refusé les messages)</label>
+            <Field label="Message" hint="Champs : {etablissement} {lien}"><Textarea name="satisfaction_template" rows={2} defaultValue={s?.satisfaction_template ?? "Merci de votre visite à {etablissement}. Votre avis nous aide à mieux vous soigner (1 minute) : {lien}"} /></Field>
+          </fieldset>
           <div><Submit>Enregistrer</Submit></div>
         </form>
       </Card>

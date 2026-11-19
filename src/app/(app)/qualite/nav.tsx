@@ -3,7 +3,7 @@ import { cx } from "@/components/ui";
 
 export function QualityNav({ current, full }: { current: string; full: boolean }) {
   const tabs = full
-    ? [["/qualite", "Indicateurs"], ["/qualite/evenements", "Événements indésirables"], ["/qualite/plan-actions", "Plan d'actions"], ["/qualite/declarer", "Déclarer"]]
+    ? [["/qualite", "Indicateurs"], ["/qualite/evenements", "Événements indésirables"], ["/qualite/plan-actions", "Plan d'actions"], ["/qualite/satisfaction", "Satisfaction des patients"], ["/qualite/declarer", "Déclarer"]]
     : [["/qualite/declarer", "Déclarer un événement"], ["/qualite/evenements", "Mes déclarations"], ["/qualite/plan-actions", "Mes actions"]];
   return (
     <div className="mb-6 flex gap-1 overflow-x-auto border-b border-line print:hidden">
