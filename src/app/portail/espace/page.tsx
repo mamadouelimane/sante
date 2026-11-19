@@ -1,0 +1,156 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { createServiceClient } from "@/lib/supabase/server";
+import { dateFr, dateTimeFr, fcfa } from "@/lib/format";
+import { portalSession, resultRows } from "@/lib/portal";
+import { portalLogout, portalPay } from "../actions";
+
+export const dynamic = "force-dynamic";
+export const metadata = { title: "Mon dossier — portail patient", robots: { index: false } };
+
+const TABS = [["accueil", "Accueil"], ["resultats", "Résultats"], ["ordonnances", "Ordonnances"], ["factures", "Factures"], ["rendez-vous", "Rendez-vous"]] as const;
+const ERR: Record<string, string> = { operateur: "Ce moyen de paiement n'est pas proposé par l'établissement.", facture: "Facture introuvable.", reglee: "Cette facture est déjà réglée.", paiement: "Le paiement n'a pas pu être lancé. Réessayez ou réglez à la caisse." };
+
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  const s = await portalSession();
+  if (!s) redirect("/portail?erreur=session");
+  const sp = await searchParams;
+  const vue = TABS.some(([k]) => k === sp.vue) ? sp.vue : "accueil";
+  const db = createServiceClient();
+  const pid = s.patient_id;
+  const [{ data: p }, { data: clinic }, { data: labs }, { data: imgs }, { data: rx }, { data: inv }, { data: rdv }, { data: pay }] = await Promise.all([
+    db.from("patients").select("first_name, last_name, file_number, birth_date, blood_group, allergies").eq("id", pid).single(),
+    db.from("clinics").select("name, phone, address").eq("id", s.clinic_id).single(),
+    db.from("lab_orders").select("id, created_at, items:lab_order_items(id, test_name, parameters), result:lab_results(results, comment, validated_at)").eq("patient_id", pid).eq("status", "validee").order("created_at", { ascending: false }).limit(50),
+    db.from("imaging_orders").select("id, exam_name, validated_at, conclusion").eq("patient_id", pid).eq("status", "validee").order("validated_at", { ascending: false }).limit(30),
+    db.from("prescriptions").select("id, number, created_at, status, verification_code, prescriber:profiles!prescriptions_prescriber_id_fkey(full_name), items:prescription_items(id, dose, route, frequency, duration_days, quantity, instructions, drug:drugs(dci, strength, form))")
+      .eq("patient_id", pid).neq("status", "annulee").order("created_at", { ascending: false }).limit(30),
+    db.from("invoices").select("id, number, issued_at, total, payer_amount, paid, status, verification_code").eq("patient_id", pid).neq("status", "annulee").order("issued_at", { ascending: false }).limit(50),
+    db.from("appointments").select("id, start_at, status, reason, doctor:profiles!appointments_doctor_id_fkey(full_name)").eq("patient_id", pid).gte("start_at", new Date(Date.now() - 86400000).toISOString()).neq("status", "annule").order("start_at").limit(20),
+    db.from("payment_accounts").select("provider").eq("clinic_id", s.clinic_id).eq("enabled", true),
+  ]);
+  type L = { id: string; created_at: string; items: { id: string; test_name: string; parameters: { name: string; unit?: string; min?: number; max?: number }[] | null }[]; result: { results: Record<string, Record<string, string>>; comment: string | null; validated_at: string } | { results: Record<string, Record<string, string>>; comment: string | null; validated_at: string }[] | null };
+  const labList = ((labs ?? []) as unknown as L[]).map((l) => ({ ...l, result: Array.isArray(l.result) ? l.result[0] : l.result }));
+  const invList = (inv ?? []).map((i) => ({ ...i, rest: Math.max(0, i.total - i.payer_amount - i.paid) }));
+  const due = invList.reduce((t, i) => t + i.rest, 0);
+  const providers = (pay ?? []).map((x) => x.provider as "wave" | "orange_money");
+  const tab = (k: string, l: string) => <Link key={k} href={`/portail/espace?vue=${k}`} className={`whitespace-nowrap rounded-full px-3 py-1 text-sm font-semibold ${vue === k ? "bg-primary text-white" : "border border-line bg-surface text-muted"}`}>{l}</Link>;
+  type R = { id: string; number: number; created_at: string; status: string; verification_code: string | null; prescriber: { full_name: string } | null; items: { id: string; dose: string; route: string; frequency: string; duration_days: number; quantity: number; instructions: string | null; drug: { dci: string; strength: string | null; form: string | null } }[] };
+  type A = { id: string; start_at: string; status: string; reason: string | null; doctor: { full_name: string } | null };
+
+  return (
+    <main className="mx-auto flex max-w-3xl flex-col gap-5 px-4 py-6">
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <p className="text-sm text-muted">{clinic?.name}</p>
+          <h1 className="text-xl font-bold" data-patient>{p?.first_name} {p?.last_name}</h1>
+          <p className="text-xs text-muted">Dossier {p?.file_number}{p?.birth_date ? ` · né(e) le ${dateFr(p.birth_date)}` : ""}</p>
+        </div>
+        <form action={portalLogout}><button className="rounded-lg border border-line px-3 py-1.5 text-sm">Se déconnecter</button></form>
+      </header>
+      <nav className="flex gap-2 overflow-x-auto pb-1">{TABS.map(([k, l]) => tab(k, l))}</nav>
+      {sp.erreur && <p className="rounded-lg bg-danger-soft p-3 text-sm text-danger">{ERR[sp.erreur] ?? "Erreur."}</p>}
+
+      {vue === "accueil" && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Link href="/portail/espace?vue=resultats" className="rounded-xl border border-line bg-surface p-4"><div className="text-2xl font-bold">{labList.length + (imgs?.length ?? 0)}</div><div className="text-sm text-muted">résultat(s) disponible(s)</div></Link>
+          <Link href="/portail/espace?vue=ordonnances" className="rounded-xl border border-line bg-surface p-4"><div className="text-2xl font-bold">{rx?.length ?? 0}</div><div className="text-sm text-muted">ordonnance(s)</div></Link>
+          <Link href="/portail/espace?vue=factures" className="rounded-xl border border-line bg-surface p-4"><div className="text-2xl font-bold" data-reste>{fcfa(due)}</div><div className="text-sm text-muted">reste à payer</div></Link>
+          <Link href="/portail/espace?vue=rendez-vous" className="rounded-xl border border-line bg-surface p-4"><div className="text-2xl font-bold">{rdv?.length ?? 0}</div><div className="text-sm text-muted">rendez-vous à venir</div></Link>
+          {p?.allergies?.length ? <p className="rounded-xl bg-danger-soft p-3 text-sm text-danger sm:col-span-2">Allergies enregistrées : {p.allergies.join(", ")}</p> : null}
+          <p className="text-xs text-muted sm:col-span-2">Les résultats apparaissent ici après validation par le biologiste ou le radiologue. Pour toute question sur un résultat, parlez-en à votre médecin{clinic?.phone ? ` ou appelez le ${clinic.phone}` : ""}.</p>
+        </div>
+      )}
+
+      {vue === "resultats" && (
+        <div className="flex flex-col gap-4">
+          {labList.length === 0 && !imgs?.length && <p className="text-sm text-muted">Aucun résultat validé.</p>}
+          {labList.map((l) => (
+            <section key={l.id} className="rounded-xl border border-line bg-surface p-4" data-resultat>
+              <h2 className="font-semibold">Analyses du {dateFr(l.created_at)}</h2>
+              <p className="mb-2 text-xs text-muted">Validées le {dateTimeFr(l.result?.validated_at)}</p>
+              {l.items.map((it) => {
+                const rows = resultRows(it.parameters, l.result?.results?.[it.id]);
+                return (
+                  <div key={it.id} className="mb-2">
+                    <h3 className="text-sm font-semibold">{it.test_name}</h3>
+                    <table className="w-full text-sm"><tbody>
+                      {rows.map((r) => (
+                        <tr key={r.name} className="border-b border-line/50 last:border-0">
+                          <td className="py-1">{r.name}</td>
+                          <td className={`py-1 text-right font-semibold tabular-nums ${r.flag ? "text-danger" : ""}`} data-valeur={r.name}>{r.value} {r.unit}{r.flag ? (r.flag === "haut" ? " ↑" : " ↓") : ""}</td>
+                          <td className="py-1 pl-3 text-right text-xs text-muted">{r.range}</td>
+                        </tr>
+                      ))}
+                    </tbody></table>
+                  </div>
+                );
+              })}
+              {l.result?.comment && <p className="text-sm italic">{l.result.comment}</p>}
+            </section>
+          ))}
+          {(imgs ?? []).map((i) => (
+            <section key={i.id} className="rounded-xl border border-line bg-surface p-4">
+              <h2 className="font-semibold">{i.exam_name}</h2><p className="mb-2 text-xs text-muted">Compte rendu validé le {dateTimeFr(i.validated_at)}</p>
+              <p className="whitespace-pre-line text-sm">{i.conclusion}</p>
+            </section>
+          ))}
+        </div>
+      )}
+
+      {vue === "ordonnances" && (
+        <div className="flex flex-col gap-4">
+          {(rx ?? []).length === 0 && <p className="text-sm text-muted">Aucune ordonnance.</p>}
+          {((rx ?? []) as unknown as R[]).map((r) => (
+            <section key={r.id} className="rounded-xl border border-line bg-surface p-4" data-ordonnance>
+              <h2 className="font-semibold">Ordonnance n° {r.number} du {dateFr(r.created_at)}</h2>
+              <p className="mb-2 text-xs text-muted">{r.prescriber?.full_name}{r.verification_code ? ` · code de vérification ${r.verification_code}` : ""}</p>
+              <ul className="space-y-1 text-sm">{r.items.map((i) => (
+                <li key={i.id}><b>{i.drug.dci} {i.drug.strength ?? ""}</b> — {i.dose}, {i.frequency}, pendant {i.duration_days} jour(s){i.instructions ? ` (${i.instructions})` : ""}</li>
+              ))}</ul>
+              {r.verification_code && <p className="mt-2 text-xs text-muted">Le pharmacien peut vérifier l&apos;authenticité sur <Link className="underline" href={`/verifier/${r.verification_code}`}>la page de vérification</Link>.</p>}
+            </section>
+          ))}
+        </div>
+      )}
+
+      {vue === "factures" && (
+        <div className="flex flex-col gap-3">
+          <p className="text-sm">Reste à payer : <b>{fcfa(due)}</b></p>
+          {invList.length === 0 && <p className="text-sm text-muted">Aucune facture.</p>}
+          {invList.map((i) => (
+            <section key={i.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4" data-facture={i.number}>
+              <div>
+                <h2 className="font-semibold">Facture n° {i.number} — {dateFr(i.issued_at)}</h2>
+                <p className="text-xs text-muted">Total {fcfa(i.total)}{i.payer_amount ? ` · pris en charge ${fcfa(i.payer_amount)}` : ""} · payé {fcfa(i.paid)}</p>
+              </div>
+              {i.rest > 0 ? (
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-semibold text-danger">{fcfa(i.rest)}</span>
+                  {providers.map((pr) => (
+                    <form key={pr} action={portalPay.bind(null, i.id, pr)}><button className="rounded-lg bg-primary px-3 py-1.5 text-sm font-semibold text-white">Payer par {pr === "wave" ? "Wave" : "Orange Money"}</button></form>
+                  ))}
+                  {providers.length === 0 && <span className="text-xs text-muted">À régler à la caisse</span>}
+                </div>
+              ) : <span className="text-sm font-semibold text-ok">Réglée</span>}
+            </section>
+          ))}
+        </div>
+      )}
+
+      {vue === "rendez-vous" && (
+        <div className="flex flex-col gap-3">
+          {(rdv ?? []).length === 0 && <p className="text-sm text-muted">Aucun rendez-vous à venir.</p>}
+          {((rdv ?? []) as unknown as A[]).map((a) => (
+            <section key={a.id} className="rounded-xl border border-line bg-surface p-4" data-rdv>
+              <h2 className="font-semibold">{dateTimeFr(a.start_at)}</h2>
+              <p className="text-sm">{a.doctor?.full_name ?? ""}{a.reason ? ` — ${a.reason}` : ""}</p>
+            </section>
+          ))}
+          <p className="text-xs text-muted">Pour déplacer ou annuler un rendez-vous, appelez l&apos;établissement{clinic?.phone ? ` au ${clinic.phone}` : ""}.</p>
+        </div>
+      )}
+      <p className="text-center text-xs text-muted">Session fermée automatiquement après 30 minutes sans activité.</p>
+    </main>
+  );
+}
