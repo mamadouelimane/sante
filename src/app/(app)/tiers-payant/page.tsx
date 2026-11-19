@@ -1,11 +1,9 @@
 import Link from "next/link";
 import { Badge, LinkButton, Notice, PageHeader, Stat, Table, Td } from "@/components/ui";
-import { Submit } from "@/components/submit";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateFr, fcfa, fullName } from "@/lib/format";
 import { BATCH_STATUS, PAYER_KIND } from "@/lib/labels";
-import { createBatch } from "./actions";
 
 export const metadata = { title: "Tiers payant" };
 
@@ -45,7 +43,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             <Td className="font-medium">{p.name}</Td><Td>{PAYER_KIND[p.kind]}</Td><Td className="tabular-nums">{p.rate} %</Td>
             <Td className="tabular-nums">{fcfa(sum(p.id, "a_envoyer"))} <span className="text-xs text-muted">({cnt(p.id, "a_envoyer")} fact.)</span></Td>
             <Td className="tabular-nums">{fcfa(sum(p.id, "envoyee"))}</Td>
-            <Td>{write && cnt(p.id, "a_envoyer") > 0 && <form action={createBatch.bind(null, p.id)}><Submit className="px-3 py-1" pendingText="…">Créer le bordereau</Submit></form>}</Td>
+            <Td>{cnt(p.id, "a_envoyer") > 0 && <LinkButton className="px-3 py-1" href={`/tiers-payant/controle?payeur=${p.id}`}>{write ? "Contrôler et créer le bordereau" : "Contrôler"}</LinkButton>}</Td>
           </tr>
         ))}
       </Table>

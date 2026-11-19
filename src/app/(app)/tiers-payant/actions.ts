@@ -16,6 +16,17 @@ export async function createBatch(payerId: string) {
   redirect(`/tiers-payant/${data}?ok=cree`);
 }
 
+/** Bordereau après contrôle : les factures cochées sont écartées et restent à transmettre. */
+export async function createCheckedBatch(payerId: string, f: FormData) {
+  await requireRole(["admin", "caisse"]);
+  const supabase = await createClient();
+  const exclude = f.getAll("exclude").map(String);
+  const { data, error } = await supabase.rpc("create_claim_batch", { p_payer: payerId, p_exclude: exclude });
+  if (error) redirect(`/tiers-payant/controle?payeur=${payerId}&erreur=${enc(error.message)}`);
+  revalidatePath("/tiers-payant");
+  redirect(`/tiers-payant/${data}?ok=cree${exclude.length ? `&ecartees=${exclude.length}` : ""}`);
+}
+
 export async function markSent(batchId: string) {
   await requireRole(["admin", "caisse"]);
   const supabase = await createClient();

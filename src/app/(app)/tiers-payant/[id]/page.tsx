@@ -33,7 +33,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <div className="no-print">
         <PageHeader title={`Bordereau n° ${b.number} — ${payer.name}`} subtitle={`Créé le ${dateTimeFr(b.created_at)} · ${list.length} facture(s) · ${fcfa(b.total)}`}
           actions={<><Badge tone={BATCH_STATUS[b.status]?.tone}>{BATCH_STATUS[b.status]?.label}</Badge><PrintButton /><Link className="text-sm text-primary" href="/tiers-payant">← Tiers payant</Link></>} />
-        {sp.ok && <Notice tone="ok">{OK[sp.ok]}</Notice>}
+        {sp.ok && <Notice tone="ok">{OK[sp.ok]}{sp.ecartees ? ` ${sp.ecartees} facture(s) écartée(s) restent à transmettre après correction.` : ""}</Notice>}
         {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       </div>
       <article className="print-area mb-6 rounded-xl border border-line bg-white p-8 text-sm">
