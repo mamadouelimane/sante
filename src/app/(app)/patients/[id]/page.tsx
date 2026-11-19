@@ -77,6 +77,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             {can(staff, ["admin", "medecin", "infirmier", "direction"]) && a !== null && a < 5 && <LinkButton variant="secondary" href={`/patients/${id}/pcime`}>PCIME</LinkButton>}
             {can(staff, ["admin", "medecin", "infirmier", "direction"]) && <LinkButton variant="secondary" href={`/patients/${id}/programmes`}>Programmes</LinkButton>}
             {can(staff, ["admin", "accueil", "caisse", "medecin", "infirmier", "direction"]) && <LinkButton variant="secondary" href={`/patients/${id}/droits`}>Droits et identité nationale</LinkButton>}
+            {can(staff, ["admin", "medecin", "infirmier", "accueil"]) && !p.deceased_at && <LinkButton variant="secondary" href={`/patients/${id}/bracelet`}>Bracelet</LinkButton>}
+            {can(staff, ["admin", "medecin", "infirmier", "accueil"]) && !p.deceased_at && !current && <LinkButton variant="secondary" href={`/admissions/pre-admissions?patient=${id}`}>Pré-admission</LinkButton>}
             {can(staff, ["admin", "caisse", "accueil", "medecin"]) && <LinkButton variant="secondary" href={`/devis/nouveau?patient=${id}`}>Devis</LinkButton>}
             {can(staff, ["admin", "medecin", "infirmier", "accueil", "labo", "imagerie"]) && <LinkButton variant="secondary" href={`/patients/${id}/pieces`}>Pièces jointes</LinkButton>}
             {can(staff, ["admin", "medecin", "infirmier", "direction"]) && a !== null && a >= 12 && a <= 55 && <LinkButton variant="secondary" href={`/patients/${id}/planification`}>Planification familiale</LinkButton>}

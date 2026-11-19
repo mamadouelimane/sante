@@ -34,7 +34,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <PageHeader title="Hospitalisations" subtitle="Séjours en cours, entrées et sorties"
-        actions={<><LinkButton variant="secondary" href="/lits">Tableau des lits</LinkButton><LinkButton href="/admissions/nouvelle">+ Admission</LinkButton></>} />
+        actions={<><LinkButton variant="secondary" href="/admissions/pre-admissions">Pré-admissions</LinkButton><LinkButton variant="secondary" href="/lits">Tableau des lits</LinkButton><LinkButton href="/admissions/nouvelle">+ Admission</LinkButton></>} />
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <div className="mb-6 grid gap-4 sm:grid-cols-4">
         <Stat label="Patients hospitalisés" value={current ?? "—"} hint={vue === "en_cours" ? (sp.unite ? "dans cette unité" : "toutes unités") : "voir l'onglet En cours"} />
