@@ -8,6 +8,13 @@ export const DOC_KIND: Record<string, string> = {
   certificat_vaccination: "Certificat de vaccination",
   courrier: "Courrier à un confrère",
   compte_rendu: "Compte rendu",
+  certificat_lesions: "Certificat de constatation de lésions (ITT)",
+  attestation_hospitalisation: "Attestation d'hospitalisation",
+  attestation_presence: "Attestation de présence",
+};
+/** Documents qui portent une période (début, fin). */
+export const DOC_WITH_DATES: Record<string, [string, string]> = {
+  arret_travail: ["Du", "Au (inclus)"], certificat_lesions: ["ITT du", "au (inclus)"], attestation_hospitalisation: ["Entrée le", "Sortie le"],
 };
 
 type P = { first_name: string; last_name: string; sex: string | null; birth_date: string | null };
@@ -31,6 +38,12 @@ export function template(kind: string, p: P, doctor: string, extra: { vaccines?:
       return `Je soussigné(e), ${doctor}, certifie que ${who(p)}, a reçu les vaccinations suivantes, inscrites au carnet de l'établissement :\n\n${(extra.vaccines ?? []).join("\n") || "(aucune vaccination enregistrée)"}`;
     case "courrier":
       return `Cher(e) confrère,\n\nJe vous adresse ${who(p)}, pour : \n\nAntécédents : \nTraitement en cours : \n\nJe vous remercie de votre avis et vous prie de croire, cher(e) confrère, à l'assurance de mes sentiments les meilleurs.`;
+    case "certificat_lesions":
+      return `Je soussigné(e), ${doctor}, certifie avoir examiné ce jour ${who(p)}, qui déclare avoir été victime de : \n\nDoléances : \n\nÀ l'examen, je constate : \n\nCes lésions entraînent, sauf complication, une incapacité totale de travail (ITT) pour la période indiquée ci-dessous.\n\nCertificat établi à la demande de l'intéressé(e) et remis en main propre pour servir et valoir ce que de droit.`;
+    case "attestation_hospitalisation":
+      return `Je soussigné(e), ${doctor}, atteste que ${who(p)}, a été hospitalisé(e) dans notre établissement pendant la période indiquée ci-dessous.\n\nAttestation délivrée à la demande de l'intéressé(e) pour servir et valoir ce que de droit.`;
+    case "attestation_presence":
+      return `Je soussigné(e), ${doctor}, atteste que ${who(p)}, s'est présenté(e) en consultation dans notre établissement le ${today}, de ___ h ___ à ___ h ___.\n\nAttestation délivrée pour servir et valoir ce que de droit.`;
     default:
       return `Patient : ${who(p)}\n\nIndication : \n\nRésultats : \n\nConclusion : `;
   }

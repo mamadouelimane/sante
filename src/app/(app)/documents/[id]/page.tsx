@@ -48,6 +48,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         {d.recipient && <p className="mb-4 text-sm">À l&apos;attention de : <b>{d.recipient}</b></p>}
         <div className="whitespace-pre-line leading-relaxed">{d.body}</div>
         {d.kind === "arret_travail" && <p className="mt-4 font-semibold">Arrêt de travail du {dateFr(d.start_date)} au {dateFr(d.end_date)} inclus, soit {days} jour(s).</p>}
+        {d.kind === "certificat_lesions" && <p className="mt-4 font-semibold" data-itt>Incapacité totale de travail (ITT) : {days} jour(s), du {dateFr(d.start_date)} au {dateFr(d.end_date)} inclus, sauf complication.</p>}
+        {d.kind === "attestation_hospitalisation" && <p className="mt-4 font-semibold">Hospitalisation du {dateFr(d.start_date)} au {dateFr(d.end_date)}, soit {days} jour(s).</p>}
         <footer className="mt-10 flex items-end justify-between gap-6">
           <div className="flex items-center gap-3">
             <div className="h-24 w-24" dangerouslySetInnerHTML={{ __html: qr }} />

@@ -41,6 +41,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           {can(staff, ["admin", "pharmacie"]) && <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/pharmacie/comptoir">Vente au comptoir</Link>}
           {can(staff, ["admin", "pharmacie", "medecin"]) && <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/pharmacie/preparations">Préparations</Link>}
           <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/pharmacie/vigilance">Pharmacovigilance</Link>
+          {can(staff, ["admin", "pharmacie", "direction"]) && <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/pharmacie/inventaire">Inventaire</Link>}
           {can(staff, ["admin", "pharmacie", "direction"]) && <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/pharmacie/catalogue-national">Catalogue national</Link>}
           <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/prescriptions/indicateurs">Indicateurs de prescription</Link></> : undefined} />
       {sp.ok && <Notice tone="ok">Enregistré.</Notice>}

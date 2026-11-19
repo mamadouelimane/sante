@@ -8,7 +8,7 @@ import { str, toInt } from "@/lib/format";
 import { VACCINES } from "@/lib/vaccines";
 
 const enc = encodeURIComponent;
-const KINDS = ["certificat_medical", "arret_travail", "certificat_aptitude", "certificat_grossesse", "certificat_vaccination", "courrier", "compte_rendu"];
+const KINDS = ["certificat_medical", "arret_travail", "certificat_aptitude", "certificat_grossesse", "certificat_vaccination", "courrier", "compte_rendu", "certificat_lesions", "attestation_hospitalisation", "attestation_presence"];
 
 export async function addVaccination(patientId: string, f: FormData) {
   const staff = await requireRole(["admin", "medecin", "infirmier"]);

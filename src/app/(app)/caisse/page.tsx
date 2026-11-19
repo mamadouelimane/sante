@@ -7,6 +7,8 @@ import { dateTimeFr, fcfa, fullName, timeFr } from "@/lib/format";
 import { PAY_METHOD, PAY_METHOD_ALL } from "@/lib/labels";
 import { closeSession, openSession } from "./actions";
 
+const EXTRA: Record<string, string> = { avances_especes: "Avances (espèces)", remboursements_especes: "Remboursements d'avances", ventes_comptoir_especes: "Ventes pharmacie (espèces)" };
+
 export const metadata = { title: "Caisse" };
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
@@ -75,7 +77,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       )}
 
       <h2 className="mb-3 mt-8 text-lg font-semibold">Caisses clôturées{can(staff, ["admin", "direction"]) ? "" : " (les miennes)"}</h2>
-      <Table head={["Caissier", "Ouverture", "Clôture", "Encaissé", "Espèces attendues", "Comptées", "Écart"]} empty="Aucune caisse clôturée.">
+      <Table head={["Caissier", "Ouverture", "Clôture", "Encaissé", "Espèces attendues", "Comptées", "Écart", ""]} empty="Aucune caisse clôturée.">
         {(history ?? []).map((h) => {
           const totals = (h.totals ?? {}) as Record<string, number>;
           const sum = Object.values(totals).reduce((s, v) => s + Number(v), 0);
@@ -83,9 +85,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             <tr key={h.id}>
               <Td>{(h.cashier as unknown as { full_name: string } | null)?.full_name}</Td>
               <Td className="tabular-nums">{dateTimeFr(h.opened_at)}</Td><Td className="tabular-nums">{dateTimeFr(h.closed_at)}</Td>
-              <Td className="tabular-nums">{fcfa(sum)}<div className="text-xs text-muted">{Object.entries(totals).map(([k, v]) => `${PAY_METHOD_ALL[k]} ${fcfa(Number(v))}`).join(" · ")}</div></Td>
+              <Td className="tabular-nums">{fcfa(sum)}<div className="text-xs text-muted">{Object.entries(totals).filter(([, v]) => Number(v) !== 0).map(([k, v]) => `${PAY_METHOD_ALL[k] ?? EXTRA[k] ?? k} ${fcfa(Number(v))}`).join(" · ")}</div></Td>
               <Td className="tabular-nums">{fcfa(h.expected_cash)}</Td><Td className="tabular-nums">{fcfa(h.counted_cash)}</Td>
               <Td>{h.difference === 0 ? <Badge tone="ok">0</Badge> : <><Badge tone="danger">{fcfa(h.difference)}</Badge><div className="text-xs text-muted">{h.notes}</div></>}</Td>
+              <Td><Link className="text-sm text-primary underline" href={`/caisse/${h.id}/imprimer`} data-arrete-lien>Arrêté</Link></Td>
             </tr>
           );
         })}

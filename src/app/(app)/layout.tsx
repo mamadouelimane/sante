@@ -52,6 +52,7 @@ const NAV: { href: string; label: string; icon: string; roles: Role[] }[] = [
   { href: "/maintenance", label: "Maintenance", icon: "⚒", roles: ALL_ROLES },
   { href: "/mon-espace", label: "Mon espace", icon: "☻", roles: ALL_ROLES },
   { href: "/formation", label: "Formation", icon: "✎", roles: ALL_ROLES },
+  { href: "/editions", label: "Éditions", icon: "⎙", roles: ALL_ROLES },
   { href: "/rapports", label: "Rapports", icon: "▤", roles: ["admin", "direction"] },
   { href: "/securite", label: "Sécurité", icon: "⚿", roles: ["admin", "direction"] },
   { href: "/parametres", label: "Paramètres", icon: "⚙", roles: ["admin"] },

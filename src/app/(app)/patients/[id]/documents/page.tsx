@@ -5,7 +5,7 @@ import { Submit } from "@/components/submit";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateFr, dateTimeFr, fullName, todayISO } from "@/lib/format";
-import { DOC_KIND, template } from "@/lib/documents";
+import { DOC_KIND, DOC_WITH_DATES, template } from "@/lib/documents";
 import { VACCINES } from "@/lib/vaccines";
 import { createDocument } from "../../dossier-actions";
 
@@ -23,6 +23,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     kind === "certificat_vaccination" ? supabase.from("vaccinations").select("vaccine, dose, given_on").eq("patient_id", id).order("given_on") : Promise.resolve({ data: [] as { vaccine: string; dose: number; given_on: string }[] }),
   ]);
   if (!p) notFound();
+  const { data: stay } = kind === "attestation_hospitalisation"
+    ? await supabase.from("admissions").select("admitted_at, discharged_at").eq("patient_id", id).order("admitted_at", { ascending: false }).limit(1).maybeSingle()
+    : { data: null };
   const write = can(staff, ["admin", "medecin"]);
   const vaccines = (vac ?? []).map((v) => `- ${VACCINES[v.vaccine] ?? v.vaccine}, dose ${v.dose} : ${dateFr(v.given_on)}`);
 
@@ -54,9 +57,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               <form action={createDocument.bind(null, id)} className="flex flex-col gap-3">
                 <input type="hidden" name="kind" value={kind} />
                 <Field label="Titre"><Input name="title" required defaultValue={DOC_KIND[kind]} /></Field>
-                {kind === "arret_travail" && <div className="grid gap-3 sm:grid-cols-2">
-                  <Field label="Du"><Input type="date" name="start_date" required defaultValue={todayISO()} /></Field>
-                  <Field label="Au (inclus)"><Input type="date" name="end_date" required /></Field>
+                {DOC_WITH_DATES[kind] && <div className="grid gap-3 sm:grid-cols-2">
+                  <Field label={DOC_WITH_DATES[kind][0]}><Input type="date" name="start_date" required defaultValue={kind === "attestation_hospitalisation" ? stay?.admitted_at?.slice(0, 10) ?? todayISO() : todayISO()} /></Field>
+                  <Field label={DOC_WITH_DATES[kind][1]}><Input type="date" name="end_date" required defaultValue={kind === "attestation_hospitalisation" ? stay?.discharged_at?.slice(0, 10) ?? "" : ""} /></Field>
                 </div>}
                 {kind === "courrier" && <Field label="Destinataire"><Input name="recipient" required placeholder="Dr Ba, service de cardiologie, Hôpital Principal" /></Field>}
                 <Field label="Contenu" hint="Le document délivré ne se modifie plus : en cas d'erreur, il s'annule et se refait."><Textarea name="body" rows={12} required defaultValue={template(kind, p, staff.full_name, { vaccines })} /></Field>
