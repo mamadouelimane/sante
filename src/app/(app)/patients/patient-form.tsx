@@ -5,7 +5,7 @@ type P = {
   first_name?: string; last_name?: string; sex?: string | null; birth_date?: string | null; phone?: string | null;
   address?: string | null; emergency_contact?: string | null; insurance?: string | null; nin?: string | null;
   tariff_category_id?: string | null; payer_id?: string | null; coverage_rate?: number | null; member_number?: string | null; rights_until?: string | null;
-  allergies?: string[] | null; conditions?: string[] | null; blood_group?: string | null; confidential?: boolean; share_consent?: string;
+  allergies?: string[] | null; conditions?: string[] | null; blood_group?: string | null; confidential?: boolean; share_consent?: string; reminders_opt_out?: boolean;
 };
 export type PayerOpt = { id: string; name: string; kind: string; rate: number };
 
@@ -70,6 +70,10 @@ export function PatientFields({ p = {}, payers = [], categories = [] }: { p?: P;
             <option value="non_demande">Pas encore demandé</option><option value="accorde">Le patient accepte le partage</option><option value="refuse">Le patient refuse le partage</option>
           </Select>
         </Field>
+        <label className="flex items-start gap-2 text-sm sm:col-span-2">
+          <input type="checkbox" name="reminders_opt_out" value="1" defaultChecked={p.reminders_opt_out} className="mt-1 h-4 w-4" />
+          <span>Le patient <b>refuse les rappels</b> de rendez-vous par SMS ou WhatsApp.</span>
+        </label>
         <label className="flex items-start gap-2 text-sm sm:col-span-2">
           <input type="checkbox" name="confidential" value="1" defaultChecked={p.confidential} className="mt-1 h-4 w-4" />
           <span><b>Dossier protégé</b> (personnalité, victime, VIH, santé mentale…) : visible seulement par l&apos;administration et le créateur ; les autres doivent justifier un accès d&apos;urgence.</span>

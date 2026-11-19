@@ -1,0 +1,42 @@
+import Link from "next/link";
+import { Badge, Card, Field, Input, Notice, Select, Textarea } from "@/components/ui";
+import { Submit } from "@/components/submit";
+import { createClient } from "@/lib/supabase/server";
+import { getStaff } from "@/lib/session";
+import { PLACEHOLDERS } from "@/lib/messaging";
+import { saveMessaging } from "./actions";
+
+export const metadata = { title: "Rappels SMS et WhatsApp" };
+const DEFAULT = "Bonjour {prenom}, rappel de votre rendez-vous le {date} à {heure} avec {medecin} à {etablissement}. En cas d'empêchement, appelez le {telephone}.";
+
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  const sp = await searchParams;
+  const staff = await getStaff();
+  const supabase = await createClient();
+  const { data: s } = await supabase.from("messaging_settings").select("*").maybeSingle();
+  const template = s?.template ?? DEFAULT;
+  const preview = template.replace("{prenom}", "Awa").replace("{date}", "21/11/2026").replace("{heure}", "09h30").replace("{medecin}", "Dr Ndiaye")
+    .replace("{etablissement}", staff.clinic.name).replace("{telephone}", staff.clinic.phone ?? "");
+  const token = !!process.env.GRAVITY_SMS_TOKEN;
+  return (
+    <div className="flex flex-col gap-6">
+      {sp.ok && <Notice tone="ok">Réglages enregistrés.</Notice>}
+      {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
+      {!s && <Notice tone="info">Rappels pas encore activés : enregistrez ces réglages (la simulation permet d&apos;essayer sans envoyer de message).</Notice>}
+      <Card title="Rappels de rendez-vous">
+        <div className="mb-3 flex flex-wrap gap-2 text-sm"><Badge tone={token ? "ok" : "neutral"}>Jeton GRAVITY_SMS_TOKEN {token ? "présent" : "absent"}</Badge><Link className="text-primary" href="/rendez-vous/rappels">File des rappels</Link></div>
+        <form action={saveMessaging} className="grid gap-3 sm:grid-cols-4">
+          <Field label="Mode"><Select name="mode" defaultValue={s?.mode ?? "simulation"}><option value="simulation">Simulation (rien ne part)</option><option value="api">Passerelle d&apos;envoi</option><option value="desactive">Désactivé</option></Select></Field>
+          <Field label="Canal"><Select name="channel" defaultValue={s?.channel ?? "sms"}><option value="sms">SMS</option><option value="whatsapp">WhatsApp</option></Select></Field>
+          <Field label="Expéditeur (11 car.)"><Input name="sender" maxLength={11} defaultValue={s?.sender ?? ""} placeholder="CS RUFISQUE" /></Field>
+          <Field label="Fenêtre (heures)" hint="La tâche passe chaque soir vers 17 h."><Input name="hours_before" type="number" min={2} max={72} defaultValue={s?.hours_before ?? 36} /></Field>
+          <Field label="Adresse de la passerelle (agrégateur SMS ou WhatsApp Business)" className="sm:col-span-4"><Input name="endpoint" type="url" placeholder="https://…" defaultValue={s?.endpoint ?? ""} /></Field>
+          <Field label="Message" hint={`Champs : ${PLACEHOLDERS.join(" ")}. Un SMS compte 160 caractères.`} className="sm:col-span-4"><Textarea name="template" rows={3} defaultValue={template} /></Field>
+          <div className="rounded-lg bg-bg p-3 text-sm sm:col-span-4" data-apercu><b>Aperçu ({preview.length} caractères{preview.length > 160 ? `, ${Math.ceil(preview.length / 153)} SMS` : ""}) :</b> {preview}</div>
+          <p className="font-mono text-xs text-muted sm:col-span-4">POST {"{adresse}"} {"{ to: \"+221…\", message, channel, sender }"} → 2xx {"{ id }"} ; 3 essais au plus par message.</p>
+          <div><Submit>Enregistrer</Submit></div>
+        </form>
+      </Card>
+    </div>
+  );
+}

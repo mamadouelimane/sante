@@ -32,6 +32,7 @@ async function patientFields(f: FormData) {
     conditions: list(f.get("conditions")),
     blood_group: str(f.get("blood_group")),
     confidential: f.get("confidential") === "1",
+    reminders_opt_out: f.get("reminders_opt_out") === "1",
     consent_at: ["accorde", "refuse"].includes(String(f.get("share_consent"))) ? new Date().toISOString() : null,
     share_consent: ["accorde", "refuse"].includes(String(f.get("share_consent"))) ? String(f.get("share_consent")) : "non_demande",
     first_name: str(f.get("first_name")) ?? "",

@@ -1,0 +1,56 @@
+import Link from "next/link";
+import { Badge, Notice, PageHeader, Stat, Table, Td } from "@/components/ui";
+import { Submit } from "@/components/submit";
+import { can, requireRole } from "@/lib/session";
+import { createClient } from "@/lib/supabase/server";
+import { dateTimeFr, fullName } from "@/lib/format";
+import { MSG_STATUS } from "@/lib/messaging";
+import { sendNow } from "./actions";
+
+export const metadata = { title: "Rappels de rendez-vous" };
+const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)} %` : "—");
+
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  const staff = await requireRole(["admin", "accueil", "direction"]);
+  const sp = await searchParams;
+  const supabase = await createClient();
+  const [{ data: msgs }, { data: st }, { data: settings }] = await Promise.all([
+    supabase.from("outbound_messages").select("id, channel, to_phone, body, status, attempts, error, created_at, sent_at, patient_id, patient:patients(first_name, last_name, file_number), appt:appointments(start_at)").order("created_at", { ascending: false }).limit(100),
+    supabase.rpc("reminder_stats", { p_days: 30 }),
+    supabase.from("messaging_settings").select("mode, channel, hours_before").maybeSingle(),
+  ]);
+  const s = (st ?? {}) as Record<string, number>;
+  type M = { id: string; channel: string; to_phone: string; body: string; status: string; attempts: number; error: string | null; created_at: string; sent_at: string | null; patient_id: string; patient: { first_name: string; last_name: string; file_number: string } | null; appt: { start_at: string } | null };
+  const mode = settings?.mode ?? "desactive";
+  return (
+    <>
+      <PageHeader title="Rappels de rendez-vous" subtitle={`${settings?.channel === "whatsapp" ? "WhatsApp" : "SMS"} · ${mode === "simulation" ? "mode simulation (aucun message ne part)" : mode === "api" ? "envoi par la passerelle" : "désactivés"} · chaque soir pour les rendez-vous des ${settings?.hours_before ?? 36} heures suivantes`}
+        actions={<>
+          {can(staff, ["admin", "accueil"]) && mode !== "desactive" && <form action={sendNow}><Submit pendingText="Envoi…">Préparer et envoyer maintenant</Submit></form>}
+          {can(staff, ["admin"]) && <Link className="text-sm text-primary" href="/parametres/messages">Réglages</Link>}
+          <Link className="text-sm text-primary" href="/rendez-vous">Rendez-vous</Link>
+        </>} />
+      {sp.prepares && <Notice tone={Number(sp.echecs) > 0 ? "warn" : "ok"}>{sp.prepares} rappel(s) préparé(s) · {sp.envoyes} envoyé(s){Number(sp.simules) ? ` · ${sp.simules} simulé(s)` : ""}{Number(sp.echecs) ? ` · ${sp.echecs} échec(s), nouvel essai automatique (3 au plus)` : ""}.</Notice>}
+      {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
+      {mode === "desactive" && <Notice tone="info">Les rappels sont désactivés.{can(staff, ["admin"]) ? <> <Link className="text-primary" href="/parametres/messages">Les activer</Link></> : null}</Notice>}
+      <div className="mb-6 grid gap-4 sm:grid-cols-4" data-stats>
+        <Stat label="Rappels partis (30 j)" value={(s.envoyes ?? 0) + (s.simules ?? 0)} hint={`${s.envoyes ?? 0} envoyés · ${s.simules ?? 0} simulés · ${s.echecs ?? 0} échecs`} />
+        <Stat label="Absences avec rappel" value={pct(s.absences_avec_rappel ?? 0, s.rdv_avec_rappel ?? 0)} hint={`${s.absences_avec_rappel ?? 0} sur ${s.rdv_avec_rappel ?? 0} rendez-vous`} />
+        <Stat label="Absences sans rappel" value={pct(s.absences_sans_rappel ?? 0, s.rdv_sans_rappel ?? 0)} hint={`${s.absences_sans_rappel ?? 0} sur ${s.rdv_sans_rappel ?? 0} rendez-vous`} />
+        <Stat label="Patients ayant refusé les rappels" value={s.patients_refus ?? 0} />
+      </div>
+      <Table head={["Préparé le", "Patient", "Rendez-vous", "Numéro", "Message", "Statut"]} empty="Aucun rappel.">
+        {((msgs ?? []) as unknown as M[]).map((m) => (
+          <tr key={m.id} data-message={m.status}>
+            <Td>{dateTimeFr(m.created_at)}</Td>
+            <Td><Link className="text-primary" href={`/patients/${m.patient_id}`}>{m.patient ? fullName(m.patient) : "—"}</Link></Td>
+            <Td>{m.appt ? dateTimeFr(m.appt.start_at) : "—"}</Td>
+            <Td className="font-mono text-xs">{m.to_phone}</Td>
+            <Td className="max-w-md text-xs text-muted">{m.body}</Td>
+            <Td><Badge tone={MSG_STATUS[m.status]?.tone}>{MSG_STATUS[m.status]?.label}</Badge>{m.error ? <span className="block text-xs text-danger">{m.error}{m.attempts ? ` (essai ${m.attempts})` : ""}</span> : null}</Td>
+          </tr>
+        ))}
+      </Table>
+    </>
+  );
+}

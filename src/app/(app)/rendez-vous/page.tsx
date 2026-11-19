@@ -53,7 +53,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <PageHeader title="Rendez-vous" subtitle={dayLabel}
-        actions={!showNew && <LinkButton href={`/rendez-vous?nouveau=1&date=${date}`}>+ Nouveau rendez-vous</LinkButton>} />
+        actions={<><LinkButton variant="secondary" href="/rendez-vous/rappels">Rappels SMS</LinkButton>{!showNew && <LinkButton href={`/rendez-vous?nouveau=1&date=${date}`}>+ Nouveau rendez-vous</LinkButton>}</>} />
       {sp.ok && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger">{ERR[sp.erreur] ?? sp.erreur}</Notice>}
 
