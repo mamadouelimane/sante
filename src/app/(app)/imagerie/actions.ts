@@ -1,4 +1,5 @@
 "use server";
+import { viewerLink } from "@/lib/pacs";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
@@ -104,4 +105,23 @@ function safeUrl(v: FormDataEntryValue | null) {
   const s = str(v);
   if (!s) return null;
   try { const u = new URL(s); return ["http:", "https:"].includes(u.protocol) ? u.toString() : null; } catch { return null; }
+}
+
+/** Télé-radiologie : demande de lecture par un radiologue d'un établissement partenaire (télé-expertise). */
+export async function requestRemoteReading(orderId: string, f: FormData) {
+  await requireRole(["admin", "medecin", "imagerie"]);
+  const supabase = await createClient();
+  const { data: o } = await supabase.from("imaging_orders").select("number, exam_name, modality, clinical_info, question, patient_id, urgency, study_uid, study_instances").eq("id", orderId).maybeSingle();
+  if (!o) redirect(`/imagerie/${orderId}?erreur=${encodeURIComponent("Examen introuvable.")}`);
+  const { data: s } = await supabase.from("pacs_settings").select("viewer_url").maybeSingle();
+  const link = viewerLink(s?.viewer_url, o!.study_uid);
+  const summary = [`Examen : ${o!.exam_name} (n° d'accès ${o!.number})`, `Renseignements cliniques : ${o!.clinical_info}`,
+    o!.study_uid ? `Étude DICOM : ${o!.study_uid}${o!.study_instances ? ` (${o!.study_instances} images)` : ""}` : "Images non encore reçues par le PACS",
+    link ? `Visionneuse : ${link}` : "", str(f.get("note")) ?? ""].filter(Boolean).join("\n");
+  const { data, error } = await supabase.rpc("request_expertise", {
+    p_patient: o!.patient_id, p_facility: String(f.get("facility_id") ?? ""), p_specialty: "Radiologie", p_urgency: o!.urgency === "urgente" ? "urgente" : "normale",
+    p_question: o!.question ? `Lecture et interprétation demandées : ${o!.question}` : `Lecture et interprétation de l'examen : ${o!.exam_name}`, p_summary: summary, p_share_identity: false,
+  });
+  if (error) redirect(`/imagerie/${orderId}?erreur=${encodeURIComponent(error.message)}`);
+  redirect(`/telesante/expertise/${data}?ok=envoyee`);
 }

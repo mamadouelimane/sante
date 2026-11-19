@@ -6,7 +6,8 @@ import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { age, dateTimeFr, fcfa, fullName } from "@/lib/format";
 import { IMAGING_STATUS, MODALITY } from "@/lib/labels";
-import { addAddendum, cancelImaging, performImaging, saveReport, scheduleImaging } from "../actions";
+import { addAddendum, cancelImaging, performImaging, requestRemoteReading, saveReport, scheduleImaging } from "../actions";
+import { viewerLink } from "@/lib/pacs";
 
 export const metadata = { title: "Examen d'imagerie" };
 const OK: Record<string, string> = {
@@ -31,6 +32,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const doctor = can(staff, ["admin", "medecin"]);
   const open = !["validee", "annulee"].includes(o.status);
   await supabase.rpc("log_access", { p_patient: p.id, p_resource: "imagerie", p_resource_id: id });
+  const [{ data: pacs }, { data: partners }] = await Promise.all([
+    supabase.from("pacs_settings").select("mode, viewer_url").maybeSingle(),
+    supabase.from("partner_facilities").select("id, name").eq("active", true).not("linked_clinic_id", "is", null).order("name"),
+  ]);
+  const viewer = viewerLink(pacs?.viewer_url, o.study_uid);
 
   return (
     <>
@@ -55,12 +61,26 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               {o.performed_at && <div><dt className="text-muted">Réalisé</dt><dd>{dateTimeFr(o.performed_at)} · {who(o.performer)}</dd></div>}
               {o.dose && <div><dt className="text-muted">Dose délivrée</dt><dd>{o.dose}</dd></div>}
               {o.technique && <div className="sm:col-span-2"><dt className="text-muted">Technique</dt><dd>{o.technique}</dd></div>}
+              {o.study_uid && <div className="sm:col-span-2" data-etude><dt className="text-muted">Étude DICOM</dt><dd>Reçue le {dateTimeFr(o.study_received_at)}{o.study_series ? ` · ${o.study_series} série(s)` : ""}{o.study_instances ? ` · ${o.study_instances} image(s)` : ""} · <span className="font-mono text-xs">{o.study_uid}</span>
+                {viewer && <> · <a className="font-semibold text-primary underline" href={viewer} target="_blank" rel="noreferrer" data-visionneuse>Ouvrir dans la visionneuse</a></>}</dd></div>}
+              {!o.study_uid && pacs?.mode === "actif" && <div className="sm:col-span-2"><dt className="text-muted">Images</dt><dd className="text-muted">N° d&apos;accès DICOM <span className="font-mono">{o.number}</span> : en attente des images du PACS.</dd></div>}
               {o.pacs_url && <div className="sm:col-span-2"><dt className="text-muted">Images</dt><dd><a className="text-primary underline" href={o.pacs_url} target="_blank" rel="noreferrer">Ouvrir les images (PACS)</a></dd></div>}
               {o.cancel_reason && <div className="sm:col-span-2"><dt className="text-muted">Motif d&apos;annulation</dt><dd>{o.cancel_reason}</dd></div>}
             </dl>
             {prep && open && <p className="mt-4 rounded-lg bg-warn-soft p-3 text-sm"><b>Préparation du patient :</b> {prep}</p>}
             {p.allergies?.length > 0 && <p className="mt-2 text-sm text-danger">Allergies : {p.allergies.join(", ")}</p>}
           </Card>
+
+          {o.status === "realisee" && can(staff, ["admin", "medecin", "imagerie"]) && (partners ?? []).length > 0 && (
+            <Card title="Lecture à distance (télé-radiologie)">
+              <form action={requestRemoteReading.bind(null, o.id)} className="flex flex-wrap items-end gap-3" data-teleradio>
+                <Field label="Radiologie de l'établissement partenaire"><select name="facility_id" required className="rounded-lg border border-line px-3 py-2 text-sm">{(partners ?? []).map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></Field>
+                <Field label="Précision (facultatif)"><Input name="note" placeholder="Comparer avec l'examen de mars" /></Field>
+                <Submit variant="secondary">Demander la lecture</Submit>
+              </form>
+              <p className="mt-2 text-xs text-muted">Le cas est transmis anonymisé avec le lien de la visionneuse ; le compte rendu reste rédigé et signé ici à partir de l&apos;avis reçu.</p>
+            </Card>
+          )}
 
           {(o.status === "realisee" || o.status === "validee") && (
             <Card title={o.status === "validee" ? "Compte rendu validé" : "Compte rendu"}>
