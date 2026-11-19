@@ -29,7 +29,9 @@ export async function callPatient(visitId: string) {
   const supabase = await createClient();
   const patch: Record<string, unknown> = { status: "en_cours", started_at: new Date().toISOString() };
   if (staff.role === "medecin") patch.doctor_id = staff.id;
-  await supabase.from("opd_visits").update(patch).eq("id", visitId).eq("status", "attente");
+  const { data: called } = await supabase.from("opd_visits").update(patch).eq("id", visitId).eq("status", "attente").select("id");
+  // annonce sur l'écran de la salle d'attente (n° de passage → salle du soignant)
+  if ((called ?? []).length) await supabase.rpc("announce_visit", { p_visit: visitId });
   redirect(`/opd/${visitId}`);
 }
 
