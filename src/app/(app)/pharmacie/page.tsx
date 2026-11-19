@@ -37,7 +37,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <PageHeader title="Pharmacie" subtitle="Délivrance, stock par lot, catalogue"
-        actions={can(staff, ["admin", "direction", "medecin", "pharmacie"]) ? <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/prescriptions/indicateurs">Indicateurs de prescription</Link> : undefined} />
+        actions={can(staff, ["admin", "direction", "medecin", "pharmacie"]) ? <>
+          {can(staff, ["admin", "pharmacie", "direction"]) && <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/pharmacie/catalogue-national">Catalogue national</Link>}
+          <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/prescriptions/indicateurs">Indicateurs de prescription</Link></> : undefined} />
       {sp.ok && <Notice tone="ok">Enregistré.</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <div className="mb-6 grid gap-4 sm:grid-cols-4">

@@ -127,7 +127,7 @@ export async function seedDemo(opts) {
   // [dci, forme, dose, fréquence, durée, quantité, indication (antibiotique)]
   const RL = (dci, form, dose, frequency, duration, quantity, indication = "") => ({ drugId: D(dci, form), dose, route: form === "injectable" ? "intraveineuse" : form === "aérosol" ? "inhalée" : "orale", frequency, duration, quantity, instructions: "", indication });
   const RX = {
-    palu: () => [RL("Artéméther + luméfantrine", "comprimé", "4 comprimés", "2 fois par jour", 3, 24), RL("Paracétamol", "comprimé", "2 comprimés", "si douleur ou fièvre", 3, 12)],
+    palu: () => [RL("Artéméther + luméfantrine", "comprimé", "4 comprimés", "2 fois par jour", 3, 1), RL("Paracétamol", "comprimé", "2 comprimés", "si douleur ou fièvre", 3, 12)],
     fievre: () => [RL("Paracétamol", "comprimé", "2 comprimés", "3 fois par jour", 3, 18)],
     pneumo: () => chance(0.12) ? [RL("Ceftriaxone", "injectable", "1 g", "1 fois par jour", 5, 5, "Pneumopathie sévère"), RL("Paracétamol", "comprimé", "2 comprimés", "3 fois par jour", 3, 18)]
       : [chance(0.25) ? RL("Amoxicilline + acide clavulanique", "comprimé", "1 comprimé", "2 fois par jour", 7, 14, "Pneumopathie communautaire") : RL("Amoxicilline", "gélule", "2 gélules", "3 fois par jour", 7, 42, "Pneumopathie communautaire"),
