@@ -2,7 +2,7 @@ import { Button, Card, Input, LinkButton, PageHeader, Stat, Table, Td } from "@/
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateFr, fcfa } from "@/lib/format";
-import { PAY_METHOD } from "@/lib/labels";
+import { PAY_METHOD, PAY_METHOD_ALL } from "@/lib/labels";
 import { buildReports, period } from "@/lib/reports";
 
 export const metadata = { title: "Rapports" };
@@ -45,7 +45,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       </div>
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Encaissements par mode" actions={<LinkButton variant="ghost" href={exp("encaissements")}>CSV</LinkButton>}>
-          <RowsTable rows={r.byMethod.map((x) => ({ ...x, label: PAY_METHOD[x.label] ?? x.label }))} unit="Paiements" />
+          <RowsTable rows={r.byMethod.map((x) => ({ ...x, label: PAY_METHOD_ALL[x.label] ?? x.label }))} unit="Paiements" />
         </Card>
         <Card title="Consultations par médecin (OPD)" actions={<LinkButton variant="ghost" href={exp("opd")}>CSV</LinkButton>}>
           <RowsTable rows={r.opdByDoctor} money={false} unit="Patients vus" />

@@ -2,10 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge, Card, Field, Input, LinkButton, Notice, PageHeader, Select, Table, Td } from "@/components/ui";
 import { Submit } from "@/components/submit";
+import { applyDeposit, createCreditNote } from "@/app/(app)/patients/[id]/avances/actions";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
-import { dateTimeFr, fcfa, fullName } from "@/lib/format";
-import { INVOICE_STATUS, PAYER_STATUS, PAY_METHOD } from "@/lib/labels";
+import { dateFr, dateTimeFr, fcfa, fullName } from "@/lib/format";
+import { INVOICE_STATUS, PAYER_STATUS, PAY_METHOD, PAY_METHOD_ALL, DEPOSIT_KIND } from "@/lib/labels";
 import { BILLING } from "@/lib/types";
 import { addPayment, applyFreeCare, cancelInvoice, resubmit, toggleCoverage } from "../actions";
 import { MobilePaymentCard } from "./mobile-card";
@@ -34,6 +35,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const remaining = inv.patient_amount - inv.paid;
   const payer = inv.payer as { name: string } | null;
   const open = inv.status !== "annulee" && remaining > 0;
+  const canBill = ["admin", "caisse"].includes(staff.role);
+  const [{ data: deps }, { data: credits }] = await Promise.all([
+    open && canBill ? supabase.from("patient_deposits").select("id, number, kind, amount, applied, refunded").eq("patient_id", patient.id).eq("status", "disponible") : Promise.resolve({ data: [] }),
+    supabase.from("credit_notes").select("id, number, amount, reason, settled, credited, created_at").eq("invoice_id", id).order("created_at"),
+  ]);
+  const creditTotal = (credits ?? []).reduce((s, c) => s + c.amount, 0);
 
   return (
     <>
@@ -58,7 +65,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <Card title="Paiements">
             <Table head={["Date", "Mode", "Référence", "Reçu par", "Montant"]} empty="Aucun paiement.">
               {payments.map((p) => (
-                <tr key={p.id}><Td>{dateTimeFr(p.paid_at)}</Td><Td>{PAY_METHOD[p.method]}</Td><Td className="text-muted">{p.reference ?? "—"}</Td><Td>{p.receiver?.full_name ?? "—"}</Td><Td className="tabular-nums text-right">{fcfa(p.amount)}</Td></tr>
+                <tr key={p.id}><Td>{dateTimeFr(p.paid_at)}</Td><Td>{PAY_METHOD_ALL[p.method]}</Td><Td className="text-muted">{p.reference ?? "—"}</Td><Td>{p.receiver?.full_name ?? "—"}</Td><Td className="tabular-nums text-right">{fcfa(p.amount)}</Td></tr>
               ))}
             </Table>
           </Card>
@@ -84,6 +91,36 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 <Field label="Référence"><Input name="reference" placeholder="n° de transaction Wave, OM…" /></Field>
                 <Submit>Enregistrer le paiement</Submit>
               </form>
+            </Card>
+          )}
+          {open && canBill && (deps ?? []).length > 0 && (
+            <Card title="Imputer une avance du patient">
+              <div className="flex flex-col gap-2" data-imputation>
+                {(deps ?? []).map((d) => (
+                  <form key={d.id} action={applyDeposit.bind(null, d.id, `/factures/${id}`)} className="flex items-center justify-between gap-2 text-sm">
+                    <input type="hidden" name="invoice_id" value={id} />
+                    <span>{DEPOSIT_KIND[d.kind]} n° {d.number} — disponible {fcfa(d.amount - d.applied - d.refunded)}</span>
+                    <Submit className="px-3 py-1">Imputer</Submit>
+                  </form>
+                ))}
+              </div>
+            </Card>
+          )}
+          {inv.status !== "annulee" && (canBill || (credits ?? []).length > 0) && (
+            <Card title="Avoirs">
+              {(credits ?? []).length > 0 && (
+                <ul className="mb-3 flex flex-col gap-1 text-sm" data-avoirs>
+                  {(credits ?? []).map((c) => <li key={c.id}>Avoir n° {c.number} du {dateFr(c.created_at)} : <b>{fcfa(c.amount)}</b> — {c.reason}{c.credited ? <span className="text-muted"> ({fcfa(c.credited)} versé(s) en crédit au patient)</span> : null}</li>)}
+                </ul>
+              )}
+              {canBill && inv.patient_amount - creditTotal > 0 && (
+                <form action={createCreditNote.bind(null, id)} className="flex flex-col gap-2">
+                  <Field label={`Montant (au plus ${fcfa(inv.patient_amount - creditTotal)})`}><Input name="amount" type="number" min={1} max={inv.patient_amount - creditTotal} required /></Field>
+                  <Field label="Motif"><Input name="reason" required minLength={5} placeholder="Acte non réalisé, erreur de tarif, geste commercial…" /></Field>
+                  <Submit variant="secondary">Établir l&apos;avoir</Submit>
+                  <p className="text-xs text-muted">L&apos;avoir solde d&apos;abord le reste à payer ; si la facture est déjà réglée, il devient un crédit du patient, remboursable ou imputable.</p>
+                </form>
+              )}
             </Card>
           )}
           {(open || payments.length > 0) && <MobilePaymentCard invoiceId={id} remaining={remaining} open={open} phone={patient.phone} patientFirstName={patient.first_name} clinicName={staff.clinic.name} />}

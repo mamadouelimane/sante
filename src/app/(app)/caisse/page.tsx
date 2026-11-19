@@ -4,7 +4,7 @@ import { Submit } from "@/components/submit";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr, fcfa, fullName, timeFr } from "@/lib/format";
-import { PAY_METHOD } from "@/lib/labels";
+import { PAY_METHOD, PAY_METHOD_ALL } from "@/lib/labels";
 import { closeSession, openSession } from "./actions";
 
 export const metadata = { title: "Caisse" };
@@ -57,7 +57,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                   <tr key={p.id}>
                     <Td className="tabular-nums">{timeFr(p.paid_at)}</Td>
                     <Td>{p.invoice ? <Link className="text-primary" href={`/factures/${p.invoice.id}`}>{String(p.invoice.number).padStart(5, "0")}</Link> : "—"}</Td>
-                    <Td>{fullName(p.invoice?.patient)}</Td><Td>{PAY_METHOD[p.method]}</Td><Td className="text-muted">{p.reference ?? "—"}</Td>
+                    <Td>{fullName(p.invoice?.patient)}</Td><Td>{PAY_METHOD_ALL[p.method]}</Td><Td className="text-muted">{p.reference ?? "—"}</Td>
                     <Td className="tabular-nums text-right">{fcfa(p.amount)}</Td>
                   </tr>
                 ))}
@@ -83,7 +83,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             <tr key={h.id}>
               <Td>{(h.cashier as unknown as { full_name: string } | null)?.full_name}</Td>
               <Td className="tabular-nums">{dateTimeFr(h.opened_at)}</Td><Td className="tabular-nums">{dateTimeFr(h.closed_at)}</Td>
-              <Td className="tabular-nums">{fcfa(sum)}<div className="text-xs text-muted">{Object.entries(totals).map(([k, v]) => `${PAY_METHOD[k]} ${fcfa(Number(v))}`).join(" · ")}</div></Td>
+              <Td className="tabular-nums">{fcfa(sum)}<div className="text-xs text-muted">{Object.entries(totals).map(([k, v]) => `${PAY_METHOD_ALL[k]} ${fcfa(Number(v))}`).join(" · ")}</div></Td>
               <Td className="tabular-nums">{fcfa(h.expected_cash)}</Td><Td className="tabular-nums">{fcfa(h.counted_cash)}</Td>
               <Td>{h.difference === 0 ? <Badge tone="ok">0</Badge> : <><Badge tone="danger">{fcfa(h.difference)}</Badge><div className="text-xs text-muted">{h.notes}</div></>}</Td>
             </tr>

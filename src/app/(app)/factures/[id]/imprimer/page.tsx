@@ -6,7 +6,7 @@ import { PrintHeader } from "@/components/print-header";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr, fcfa, fullName } from "@/lib/format";
-import { INVOICE_STATUS, PAY_METHOD } from "@/lib/labels";
+import { INVOICE_STATUS, PAY_METHOD, PAY_METHOD_ALL } from "@/lib/labels";
 import { BILLING } from "@/lib/types";
 
 export const metadata = { title: "Facture" };
@@ -47,7 +47,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <div className="my-2 border-t border-dashed" />
           {inv.discount > 0 && <div className="flex justify-between"><span>Remise</span><span>-{fcfa(inv.discount)}</span></div>}
           <div className="flex justify-between font-bold"><span>TOTAL</span><span>{fcfa(inv.total)}</span></div>
-          {payments.map((pay) => <div key={pay.id} className="flex justify-between"><span>{PAY_METHOD[pay.method]}</span><span>{fcfa(pay.amount)}</span></div>)}
+          {payments.map((pay) => <div key={pay.id} className="flex justify-between"><span>{PAY_METHOD_ALL[pay.method]}</span><span>{fcfa(pay.amount)}</span></div>)}
           <div className="flex justify-between font-bold"><span>RESTE</span><span>{fcfa(inv.status === "annulee" ? 0 : inv.total - inv.paid)}</span></div>
           <div className="my-2 border-t border-dashed" />
           <div className="text-center">{inv.status === "annulee" ? "*** FACTURE ANNULÉE ***" : "Merci de votre confiance"}</div>
@@ -81,7 +81,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <div className="flex justify-between font-bold"><span>Reste à payer</span><span className="tabular-nums">{fcfa(inv.status === "annulee" ? 0 : inv.total - inv.paid)}</span></div>
         </div>
         {payments.length > 0 && (
-          <p className="mt-6 text-xs text-muted">Règlements : {payments.map((x) => `${PAY_METHOD[x.method]} ${fcfa(x.amount)} le ${dateTimeFr(x.paid_at)}`).join(" ; ")}</p>
+          <p className="mt-6 text-xs text-muted">Règlements : {payments.map((x) => `${PAY_METHOD_ALL[x.method]} ${fcfa(x.amount)} le ${dateTimeFr(x.paid_at)}`).join(" ; ")}</p>
         )}
         <div className="mt-10 flex items-end justify-between gap-4">
           <p className="text-xs text-muted">Statut : {INVOICE_STATUS[inv.status]?.label}. Arrêtée à la somme de {fcfa(inv.total)}.</p>

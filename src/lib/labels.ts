@@ -55,6 +55,9 @@ export const PAY_METHOD: Record<string, string> = {
   assurance: "Assurance / IPM",
   autre: "Autre",
 };
+/** Moyens internes (non proposés à l'encaissement) : imputation d'une avance, avoir. */
+export const PAY_METHOD_ALL: Record<string, string> = { ...PAY_METHOD, caution: "Imputation d'avance", avoir: "Avoir" };
+export const DEPOSIT_KIND: Record<string, string> = { caution: "Caution", provision: "Provision", avoir: "Crédit d'avoir" };
 
 type T = "neutral" | "ok" | "warn" | "danger" | "info" | "primary";
 export const BED_STATUS: Record<string, { label: string; tone: T }> = {

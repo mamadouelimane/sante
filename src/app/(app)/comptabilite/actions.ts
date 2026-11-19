@@ -16,7 +16,9 @@ export async function postPending(f: FormData) {
   const until = date(f.get("until")) ?? todayISO();
   const { data, error } = await supabase.rpc("post_pending", { p_until: until });
   if (error) redirect(`/comptabilite?erreur=${msg(error.message)}`);
-  const r = data as Record<string, number>;
+  const { data: dep, error: e2 } = await supabase.rpc("post_deposits", { p_until: until });
+  if (e2) redirect(`/comptabilite?erreur=${msg(e2.message)}`);
+  const r = { ...(data as Record<string, number>), ...(dep as Record<string, number>) };
   const n = Object.entries(r).filter(([k]) => k !== "periode_close").reduce((s, [, v]) => s + v, 0);
   revalidatePath("/comptabilite");
   redirect(`/comptabilite?ok=${msg(`${n} écriture(s) générée(s)${r.periode_close ? ` · ${r.periode_close} élément(s) daté(s) dans une période close, laissé(s) de côté` : ""}`)}`);
