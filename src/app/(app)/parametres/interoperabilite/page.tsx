@@ -31,7 +31,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       )}
       <Card title="Serveur FHIR R4 (dossier patient partagé, autres structures)">
         <p className="mb-3 text-sm text-muted">
-          Adresse : <code className="font-mono">/api/fhir</code> · ressources Patient, Encounter, Observation (constantes en LOINC), MedicationRequest (ATC), AllergyIntolerance.
+          Adresse : <code className="font-mono">/api/fhir</code> · ressources Patient (et résumé international IPS : <code className="font-mono">Patient/&#123;id&#125;/$summary</code>), Encounter, Observation (constantes et résultats de laboratoire en LOINC), MedicationRequest (ATC), Condition (CIM-10), Immunization, AllergyIntolerance ;
+          registres : Organization (établissement et partenaires), Location (unités et lits libres), Practitioner (professionnels inscrits à l&apos;Ordre).
           Lecture seule, une clé par système appelant, chaque accès inscrit au journal ; le refus de partage du patient est respecté.
         </p>
         <Table head={["Système", "Clé", "Dernière utilisation", "Statut", ""]} empty="Aucune clé.">

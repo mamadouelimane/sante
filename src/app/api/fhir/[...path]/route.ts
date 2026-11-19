@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
 import { SYS, VITAL_LOINC, bundle, outcome, patientResource } from "@/lib/fhir";
+import { SYS_ORDER, conditions, immunizations, ipsBundle, labObservations, organizationResource } from "@/lib/fhir-clinical";
+import { PROFESSION } from "@/lib/professions";
 
 // Serveur FHIR R4 en lecture, authentifié par clé d'API d'établissement.
 // Le consentement du patient est respecté : un refus de partage rend le dossier invisible.
@@ -25,13 +27,73 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ path
   const log = (patientId: string | null, resource: string) =>
     client.created_by ? db.from("access_log").insert({ clinic_id: clinic, user_id: client.created_by, patient_id: patientId, resource: `api_fhir_${resource}`, resource_id: client.id }) : Promise.resolve();
 
-  const PSEL = "id, first_name, last_name, sex, birth_date, phone, address, nin, file_number, updated_at, share_consent, allergies";
+  const PSEL = "id, first_name, last_name, sex, birth_date, phone, address, nin, national_id, file_number, updated_at, share_consent, allergies";
   // patient visible par l'API ? (même établissement, pas de refus de partage)
   async function sharedPatient(id: string) {
     const { data } = await db.from("patients").select(PSEL).eq("clinic_id", clinic).eq("id", id).maybeSingle();
     return data && data.share_consent !== "refuse" ? data : null;
   }
   const [type, id] = path;
+  const { data: clinicRow } = await db.from("clinics").select("id, name, address, phone, facility_code").eq("id", clinic).single();
+
+  // ---- registres : établissement, unités de soins, professionnels
+  if (type === "Organization") {
+    const { data: partners } = await db.from("partner_facilities").select("id, name, level, region, district, phone").eq("clinic_id", clinic).eq("active", true);
+    const orgs = [organizationResource(clinicRow!), ...(partners ?? []).map((f: { id: string; name: string; level: string | null; region: string | null; district: string | null; phone: string | null }) => ({
+      resourceType: "Organization", id: f.id, active: true, name: f.name,
+      type: [{ text: f.level ? `Établissement partenaire (${f.level})` : "Établissement partenaire" }],
+      ...(f.phone ? { telecom: [{ system: "phone", value: f.phone }] } : {}),
+      address: [{ ...(f.district ? { district: f.district } : {}), ...(f.region ? { state: f.region } : {}), country: "SN" }],
+    }))];
+    const list = id ? orgs.filter((o) => o.id === id) : orgs;
+    if (id && !list.length) return reply(outcome("not-found", "Organisation introuvable"), 404);
+    return reply(id ? list[0] : bundle(base, list));
+  }
+  if (type === "Location") {
+    const { data: wards } = await db.from("wards").select("id, name, kind, active, beds(status)").eq("clinic_id", clinic);
+    type W = { id: string; name: string; kind: string; active: boolean; beds: { status: string }[] };
+    const locs = ((wards ?? []) as W[]).map((w) => ({
+      resourceType: "Location", id: w.id, status: w.active ? "active" : "inactive", name: w.name, mode: "instance",
+      type: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/v3-RoleCode", code: w.kind === "urgences" ? "ER" : w.kind === "reanimation" ? "ICU" : w.kind === "pediatrie" ? "PEDU" : w.kind === "chirurgie" ? "SU" : w.kind === "maternite" ? "OB" : "HU" }], text: w.kind }],
+      physicalType: { coding: [{ system: "http://terminology.hl7.org/CodeSystem/location-physical-type", code: "wa", display: "Ward" }] },
+      managingOrganization: { reference: `Organization/${clinic}` },
+      extension: [{ url: "https://gravity-sante.sn/fhir/StructureDefinition/lits", extension: [
+        { url: "total", valueInteger: w.beds.length }, { url: "libres", valueInteger: w.beds.filter((b) => b.status === "libre").length }] }],
+    }));
+    const list = id ? locs.filter((l) => l.id === id) : locs;
+    if (id && !list.length) return reply(outcome("not-found", "Unité introuvable"), 404);
+    return reply(id ? list[0] : bundle(base, list));
+  }
+  if (type === "Practitioner") {
+    let q = db.from("profiles").select("id, full_name, profession, specialty, order_body, order_number, license_until, order_verified_at, active").eq("clinic_id", clinic).not("profession", "is", null);
+    if (id) q = q.eq("id", id);
+    if (sp.get("identifier")) q = q.eq("order_number", (sp.get("identifier")!.split("|").pop() ?? "").trim());
+    const { data: pros } = await q.limit(500);
+    type Pr = { id: string; full_name: string; profession: string; specialty: string | null; order_body: string | null; order_number: string | null; license_until: string | null; order_verified_at: string | null; active: boolean };
+    const res = ((pros ?? []) as Pr[]).map((x) => {
+      const parts = x.full_name.replace(/^(Dr|Pr)\.?\s+/i, "").split(/\s+/);
+      return {
+        resourceType: "Practitioner", id: x.id, active: x.active,
+        ...(x.order_number ? { identifier: [{ system: SYS_ORDER, value: x.order_number, ...(x.order_body ? { assigner: { display: x.order_body } } : {}) }] } : {}),
+        name: [{ text: x.full_name, family: parts.slice(-1)[0], given: parts.slice(0, -1) }],
+        qualification: [{
+          code: { text: `${PROFESSION[x.profession]?.label ?? x.profession}${x.specialty ? ` — ${x.specialty}` : ""}` },
+          ...(x.license_until ? { period: { end: x.license_until } } : {}),
+          ...(x.order_body ? { issuer: { display: x.order_body } } : {}),
+          extension: [{ url: "https://gravity-sante.sn/fhir/StructureDefinition/inscription-verifiee", valueBoolean: !!x.order_verified_at }],
+        }],
+      };
+    });
+    if (id && !res.length) return reply(outcome("not-found", "Professionnel introuvable"), 404);
+    return reply(id ? res[0] : bundle(base, res));
+  }
+
+  if (type === "Patient" && id && path[2] === "$summary") {
+    const p = await sharedPatient(id);
+    if (!p) return reply(outcome("not-found", "Patient introuvable ou partage refusé par le patient"), 404);
+    await log(p.id, "ips");
+    return reply(await ipsBundle(db, p, clinicRow!, base, null));
+  }
 
   if (type === "Patient") {
     if (id) {
@@ -90,29 +152,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ path
       code: { coding: [{ system: SYS.loinc, code, display }] }, subject: ref, effectiveDateTime: v.taken_at,
       valueQuantity: { value: Number(v[k]), unit, system: "http://unitsofmeasure.org", code: unit },
     })));
-    // résultats de laboratoire validés, codés en LOINC quand le paramètre l'est
-    const { data: labs } = await db.from("lab_orders").select("id, res:lab_results!inner(results, validated_at), items:lab_order_items(id, test_name, parameters, test:lab_tests(parameters))")
-      .eq("patient_id", pid).eq("status", "validee").order("created_at", { ascending: false }).limit(50);
-    type LP = { name: string; unit?: string; min?: number | null; max?: number | null; loinc?: string | null };
-    type LO = { id: string; res: { results: Record<string, Record<string, string>>; validated_at: string | null } | null; items: { id: string; test_name: string; parameters: LP[]; test: { parameters: LP[] } | null }[] };
-    const labObs = ((labs ?? []) as unknown as LO[]).flatMap((o) => o.items.flatMap((it) => {
-      const params: LP[] = Array.isArray(it.parameters) && it.parameters.length ? it.parameters : [{ name: "Résultat" }];
-      return params.flatMap((pp) => {
-        const raw = o.res?.results?.[it.id]?.[pp.name];
-        if (raw === undefined || raw === null || String(raw).trim() === "") return [];
-        const code = pp.loinc ?? (it.test?.parameters ?? []).find((x) => x.name === pp.name)?.loinc ?? null;
-        const n = parseFloat(String(raw).replace(",", "."));
-        const numeric = /^[<>]?\s*-?\d+([.,]\d+)?$/.test(String(raw).trim()) && Number.isFinite(n);
-        return [{
-          resourceType: "Observation", id: `lab-${it.id}-${encodeURIComponent(pp.name).slice(0, 40)}`, status: "final",
-          category: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/observation-category", code: "laboratory" }] }],
-          code: { ...(code ? { coding: [{ system: SYS.loinc, code, display: pp.name }] } : {}), text: `${it.test_name} — ${pp.name}` },
-          subject: ref, ...(o.res?.validated_at ? { effectiveDateTime: o.res.validated_at, issued: o.res.validated_at } : {}),
-          ...(numeric ? { valueQuantity: { value: n, ...(pp.unit ? { unit: pp.unit } : {}) } } : { valueString: String(raw) }),
-          ...((pp.min ?? null) !== null || (pp.max ?? null) !== null ? { referenceRange: [{ ...(pp.min != null ? { low: { value: pp.min, ...(pp.unit ? { unit: pp.unit } : {}) } } : {}), ...(pp.max != null ? { high: { value: pp.max, ...(pp.unit ? { unit: pp.unit } : {}) } } : {}) }] } : {}),
-        }];
-      });
-    }));
+    const labObs = await labObservations(db, pid, ref);
     return reply(bundle(base, [...obs, ...labObs]));
   }
 
@@ -128,6 +168,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ path
     }));
     return reply(bundle(base, mr));
   }
+
+  if (type === "Condition") return reply(bundle(base, await conditions(db, pid, ref)));
+  if (type === "Immunization") return reply(bundle(base, await immunizations(db, pid, ref)));
 
   if (type === "AllergyIntolerance") {
     const al = (patient.allergies ?? []).map((a: string, k: number) => ({
@@ -147,11 +190,17 @@ function capability(base: string) {
     software: { name: "Gravity Santé" }, implementation: { description: "Serveur FHIR R4 de l'établissement (lecture)", url: base },
     rest: [{ mode: "server", security: { description: "Clé d'API d'établissement (Authorization: Bearer). Le refus de partage exprimé par le patient est respecté." },
       resource: [
-        { type: "Patient", interaction: [{ code: "read" }, { code: "search-type" }], searchParam: search(["identifier", "family", "birthdate"]) },
+        { type: "Patient", interaction: [{ code: "read" }, { code: "search-type" }], searchParam: search(["identifier", "family", "birthdate"]),
+          operation: [{ name: "summary", definition: "http://hl7.org/fhir/uv/ips/OperationDefinition/summary" }] },
         { type: "Encounter", interaction: [{ code: "search-type" }], searchParam: search(["patient"]) },
         { type: "Observation", interaction: [{ code: "search-type" }], searchParam: search(["patient"]) },
         { type: "MedicationRequest", interaction: [{ code: "search-type" }], searchParam: search(["patient"]) },
         { type: "AllergyIntolerance", interaction: [{ code: "search-type" }], searchParam: search(["patient"]) },
+        { type: "Condition", interaction: [{ code: "search-type" }], searchParam: search(["patient"]) },
+        { type: "Immunization", interaction: [{ code: "search-type" }], searchParam: search(["patient"]) },
+        { type: "Organization", interaction: [{ code: "read" }, { code: "search-type" }] },
+        { type: "Location", interaction: [{ code: "read" }, { code: "search-type" }] },
+        { type: "Practitioner", interaction: [{ code: "read" }, { code: "search-type" }], searchParam: search(["identifier"]) },
       ] }],
   };
 }
