@@ -4,17 +4,21 @@ import { createServiceClient } from "@/lib/supabase/server";
 import { dateFr, dateTimeFr, fcfa } from "@/lib/format";
 import { portalSession, resultRows } from "@/lib/portal";
 import { portalLogout, portalPay } from "../actions";
+import { getLang } from "@/lib/lang";
+import { translator, type MsgKey } from "@/lib/i18n";
+import { LangSwitch } from "@/components/lang-switch";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Mon dossier — portail patient", robots: { index: false } };
 
-const TABS = [["accueil", "Accueil"], ["resultats", "Résultats"], ["ordonnances", "Ordonnances"], ["factures", "Factures"], ["rendez-vous", "Rendez-vous"]] as const;
+const TABS = [["accueil", "portail.tab.accueil"], ["resultats", "portail.tab.resultats"], ["ordonnances", "portail.tab.ordonnances"], ["factures", "portail.tab.factures"], ["rendez-vous", "portail.tab.rdv"]] as const satisfies readonly (readonly [string, MsgKey])[];
 const ERR: Record<string, string> = { operateur: "Ce moyen de paiement n'est pas proposé par l'établissement.", facture: "Facture introuvable.", reglee: "Cette facture est déjà réglée.", paiement: "Le paiement n'a pas pu être lancé. Réessayez ou réglez à la caisse." };
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const s = await portalSession();
   if (!s) redirect("/portail?erreur=session");
   const sp = await searchParams;
+  const lang = await getLang(), tr = translator(lang);
   const vue = TABS.some(([k]) => k === sp.vue) ? sp.vue : "accueil";
   const db = createServiceClient();
   const pid = s.patient_id;
@@ -46,25 +50,25 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           <h1 className="text-xl font-bold" data-patient>{p?.first_name} {p?.last_name}</h1>
           <p className="text-xs text-muted">Dossier {p?.file_number}{p?.birth_date ? ` · né(e) le ${dateFr(p.birth_date)}` : ""}</p>
         </div>
-        <form action={portalLogout}><button className="rounded-lg border border-line px-3 py-1.5 text-sm">Se déconnecter</button></form>
+        <div className="flex flex-col items-end gap-2"><LangSwitch lang={lang} back={`/portail/espace?vue=${vue}`} /><form action={portalLogout}><button className="rounded-lg border border-line px-3 py-1.5 text-sm">{tr("portail.deconnexion")}</button></form></div>
       </header>
-      <nav className="flex gap-2 overflow-x-auto pb-1">{TABS.map(([k, l]) => tab(k, l))}</nav>
+      <nav className="flex gap-2 overflow-x-auto pb-1">{TABS.map(([k, l]) => tab(k, tr(l)))}</nav>
       {sp.erreur && <p className="rounded-lg bg-danger-soft p-3 text-sm text-danger">{ERR[sp.erreur] ?? "Erreur."}</p>}
 
       {vue === "accueil" && (
         <div className="grid gap-3 sm:grid-cols-2">
-          <Link href="/portail/espace?vue=resultats" className="rounded-xl border border-line bg-surface p-4"><div className="text-2xl font-bold">{labList.length + (imgs?.length ?? 0)}</div><div className="text-sm text-muted">résultat(s) disponible(s)</div></Link>
-          <Link href="/portail/espace?vue=ordonnances" className="rounded-xl border border-line bg-surface p-4"><div className="text-2xl font-bold">{rx?.length ?? 0}</div><div className="text-sm text-muted">ordonnance(s)</div></Link>
-          <Link href="/portail/espace?vue=factures" className="rounded-xl border border-line bg-surface p-4"><div className="text-2xl font-bold" data-reste>{fcfa(due)}</div><div className="text-sm text-muted">reste à payer</div></Link>
-          <Link href="/portail/espace?vue=rendez-vous" className="rounded-xl border border-line bg-surface p-4"><div className="text-2xl font-bold">{rdv?.length ?? 0}</div><div className="text-sm text-muted">rendez-vous à venir</div></Link>
-          {p?.allergies?.length ? <p className="rounded-xl bg-danger-soft p-3 text-sm text-danger sm:col-span-2">Allergies enregistrées : {p.allergies.join(", ")}</p> : null}
+          <Link href="/portail/espace?vue=resultats" className="rounded-xl border border-line bg-surface p-4"><div className="text-2xl font-bold">{labList.length + (imgs?.length ?? 0)}</div><div className="text-sm text-muted">{tr("portail.nb_resultats")}</div></Link>
+          <Link href="/portail/espace?vue=ordonnances" className="rounded-xl border border-line bg-surface p-4"><div className="text-2xl font-bold">{rx?.length ?? 0}</div><div className="text-sm text-muted">{tr("portail.nb_ordonnances")}</div></Link>
+          <Link href="/portail/espace?vue=factures" className="rounded-xl border border-line bg-surface p-4"><div className="text-2xl font-bold" data-reste>{fcfa(due)}</div><div className="text-sm text-muted">{tr("portail.reste")}</div></Link>
+          <Link href="/portail/espace?vue=rendez-vous" className="rounded-xl border border-line bg-surface p-4"><div className="text-2xl font-bold">{rdv?.length ?? 0}</div><div className="text-sm text-muted">{tr("portail.nb_rdv")}</div></Link>
+          {p?.allergies?.length ? <p className="rounded-xl bg-danger-soft p-3 text-sm text-danger sm:col-span-2">{tr("portail.allergies", { a: p.allergies.join(", ") })}</p> : null}
           <p className="text-xs text-muted sm:col-span-2">Les résultats apparaissent ici après validation par le biologiste ou le radiologue. Pour toute question sur un résultat, parlez-en à votre médecin{clinic?.phone ? ` ou appelez le ${clinic.phone}` : ""}.</p>
         </div>
       )}
 
       {vue === "resultats" && (
         <div className="flex flex-col gap-4">
-          {labList.length === 0 && !imgs?.length && <p className="text-sm text-muted">Aucun résultat validé.</p>}
+          {labList.length === 0 && !imgs?.length && <p className="text-sm text-muted">{tr("portail.aucun")}</p>}
           {labList.map((l) => (
             <section key={l.id} className="rounded-xl border border-line bg-surface p-4" data-resultat>
               <h2 className="font-semibold">Analyses du {dateFr(l.created_at)}</h2>
@@ -100,7 +104,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
       {vue === "ordonnances" && (
         <div className="flex flex-col gap-4">
-          {(rx ?? []).length === 0 && <p className="text-sm text-muted">Aucune ordonnance.</p>}
+          {(rx ?? []).length === 0 && <p className="text-sm text-muted">{tr("portail.aucun")}</p>}
           {((rx ?? []) as unknown as R[]).map((r) => (
             <section key={r.id} className="rounded-xl border border-line bg-surface p-4" data-ordonnance>
               <h2 className="font-semibold">Ordonnance n° {r.number} du {dateFr(r.created_at)}</h2>
@@ -117,7 +121,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       {vue === "factures" && (
         <div className="flex flex-col gap-3">
           <p className="text-sm">Reste à payer : <b>{fcfa(due)}</b></p>
-          {invList.length === 0 && <p className="text-sm text-muted">Aucune facture.</p>}
+          {invList.length === 0 && <p className="text-sm text-muted">{tr("portail.aucun")}</p>}
           {invList.map((i) => (
             <section key={i.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4" data-facture={i.number}>
               <div>
@@ -128,11 +132,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold text-danger">{fcfa(i.rest)}</span>
                   {providers.map((pr) => (
-                    <form key={pr} action={portalPay.bind(null, i.id, pr)}><button className="rounded-lg bg-primary px-3 py-1.5 text-sm font-semibold text-white">Payer par {pr === "wave" ? "Wave" : "Orange Money"}</button></form>
+                    <form key={pr} action={portalPay.bind(null, i.id, pr)}><button className="rounded-lg bg-primary px-3 py-1.5 text-sm font-semibold text-white">{tr("portail.payer", { p: pr === "wave" ? "Wave" : "Orange Money" })}</button></form>
                   ))}
-                  {providers.length === 0 && <span className="text-xs text-muted">À régler à la caisse</span>}
+                  {providers.length === 0 && <span className="text-xs text-muted">{tr("portail.caisse")}</span>}
                 </div>
-              ) : <span className="text-sm font-semibold text-ok">Réglée</span>}
+              ) : <span className="text-sm font-semibold text-ok">{tr("portail.reglee")}</span>}
             </section>
           ))}
         </div>
@@ -140,7 +144,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
       {vue === "rendez-vous" && (
         <div className="flex flex-col gap-3">
-          {(rdv ?? []).length === 0 && <p className="text-sm text-muted">Aucun rendez-vous à venir.</p>}
+          {(rdv ?? []).length === 0 && <p className="text-sm text-muted">{tr("portail.aucun")}</p>}
           {((rdv ?? []) as unknown as A[]).map((a) => (
             <section key={a.id} className="rounded-xl border border-line bg-surface p-4" data-rdv>
               <h2 className="font-semibold">{dateTimeFr(a.start_at)}</h2>
@@ -150,7 +154,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           <p className="text-xs text-muted">Pour déplacer ou annuler un rendez-vous, appelez l&apos;établissement{clinic?.phone ? ` au ${clinic.phone}` : ""}.</p>
         </div>
       )}
-      <p className="text-center text-xs text-muted">Session fermée automatiquement après 30 minutes sans activité.</p>
+      <p className="text-center text-xs text-muted">{tr("portail.session")}</p>
     </main>
   );
 }

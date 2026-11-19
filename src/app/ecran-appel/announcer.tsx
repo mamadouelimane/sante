@@ -2,7 +2,7 @@
 import { useEffect, useRef } from "react";
 
 /** Annonce vocale du dernier appel (une seule fois par appel). */
-export function Announcer({ id, text }: { id: number | null; text: string }) {
+export function Announcer({ id, text, lang = "fr" }: { id: number | null; text: string; lang?: string }) {
   const last = useRef<number | null>(null);
   useEffect(() => {
     if (id === null) return;
@@ -12,7 +12,7 @@ export function Announcer({ id, text }: { id: number | null; text: string }) {
     try { sessionStorage.setItem("gs-dernier-appel", String(id)); } catch { /* navigation privée */ }
     try {
       const u = new SpeechSynthesisUtterance(text);
-      u.lang = "fr-FR"; u.rate = 0.9;
+      u.lang = lang === "en" ? "en-GB" : "fr-FR"; u.rate = 0.9;
       window.speechSynthesis.cancel(); window.speechSynthesis.speak(u);
     } catch { /* synthèse vocale indisponible */ }
   }, [id, text]);

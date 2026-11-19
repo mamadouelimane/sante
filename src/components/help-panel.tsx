@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { helpFor } from "@/lib/training";
 
 /** Bouton « Aide » présent sur tous les écrans : aide de l'écran affiché. */
-export function HelpPanel({ onOpen }: { onOpen: () => Promise<void> }) {
+export function HelpPanel({ onOpen, labels = { open: "? Aide", close: "Fermer", path: "Mon parcours de formation" } }: { onOpen: () => Promise<void>; labels?: { open: string; close: string; path: string } }) {
   const [open, setOpen] = useState(false);
   const path = usePathname();
   const h = helpFor(path);
@@ -20,13 +20,13 @@ export function HelpPanel({ onOpen }: { onOpen: () => Promise<void> }) {
           <p className="mb-2 text-muted">{h.intro}</p>
           <ol className="list-decimal space-y-1 pl-5">{h.steps.map((s) => <li key={s}>{s}</li>)}</ol>
           {h.tips?.length ? <ul className="mt-2 space-y-1 text-xs text-muted">{h.tips.map((t) => <li key={t}>💡 {t}</li>)}</ul> : null}
-          <Link href="/formation" onClick={() => setOpen(false)} className="mt-3 inline-block text-xs font-semibold text-primary underline">Mon parcours de formation</Link>
+          <Link href="/formation" onClick={() => setOpen(false)} className="mt-3 inline-block text-xs font-semibold text-primary underline">{labels.path}</Link>
         </div>
       )}
       <button
         onClick={() => { setOpen((o) => !o); if (!open) void onOpen(); }}
         className="rounded-full bg-primary px-4 py-2 text-sm font-semibold text-white shadow-lg" data-bouton-aide aria-expanded={open}>
-        {open ? "Fermer" : "? Aide"}
+        {open ? labels.close : labels.open}
       </button>
     </div>
   );

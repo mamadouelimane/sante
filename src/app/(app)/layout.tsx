@@ -11,6 +11,9 @@ import Link from "next/link";
 import { switchDemoRole } from "./demo-actions";
 import { HelpPanel } from "@/components/help-panel";
 import { markStep } from "./formation/actions";
+import { getLang } from "@/lib/lang";
+import { NAV_EN, translator } from "@/lib/i18n";
+import { LangSwitch } from "@/components/lang-switch";
 
 const NAV: { href: string; label: string; icon: string; roles: Role[] }[] = [
   { href: "/", label: "Tableau de bord", icon: "▦", roles: ALL_ROLES },
@@ -54,6 +57,9 @@ const NAV: { href: string; label: string; icon: string; roles: Role[] }[] = [
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const staff = await getStaff();
+  // personnel : français ou anglais (le wolof est proposé sur les écrans destinés aux patients)
+  const lang = (await getLang()) === "en" ? "en" : "fr", tr = translator(lang);
+  const label = (n: { href: string; label: string }) => (lang === "en" ? NAV_EN[n.href] ?? n.label : n.label);
   const supabase = await createClient();
   const { count: unread } = await supabase.from("notifications").select("id", { count: "exact", head: true }).is("acknowledged_at", null).is("read_at", null);
   const { count: critical } = await supabase.from("notifications").select("id", { count: "exact", head: true }).eq("level", "critical").is("acknowledged_at", null);
@@ -76,23 +82,24 @@ export default async function AppLayout({ children }: { children: React.ReactNod
             </form>
           )}
         <Link href="/notifications" data-bell className={`mb-4 flex items-center justify-between rounded-lg px-3 py-2 text-sm ${critical ? "bg-danger text-white" : "bg-white/10 text-white/90"}`}>
-          <span>{critical ? "⚠ Résultat critique" : "Alertes"}</span>
+          <span>{critical ? tr("app.critique") : tr("app.alertes")}</span>
           <span className="rounded-full bg-white/20 px-2 text-xs font-bold">{unread ?? 0}</span>
         </Link>
         <nav className="flex flex-1 flex-col gap-1">
           {NAV.filter((n) => n.roles.includes(staff.role)).map((n) => (
             <NavLink key={n.href} href={n.href}>
               <span className="w-5 text-center" aria-hidden>{n.icon}</span>
-              {n.label}
+              {label(n)}
             </NavLink>
           ))}
         </nav>
         <div className="border-t border-white/15 px-2 pt-4 text-sm">
           <div className="truncate font-semibold">{staff.full_name}</div>
           <div className="text-xs text-white/60">{ROLE_LABEL[staff.role]}</div>
-          <Link href="/compte/securite" className="mt-2 block text-xs text-white/70 underline hover:text-white">Mon compte et double authentification</Link>
+          <Link href="/compte/securite" className="mt-2 block text-xs text-white/70 underline hover:text-white">{tr("app.compte")}</Link>
+          <LangSwitch lang={lang} back="/" only={["fr", "en"]} className="mt-2 text-xs text-white/80" />
           <form action={signOut}>
-            <button className="mt-3 text-xs text-white/70 underline hover:text-white">Se déconnecter</button>
+            <button className="mt-3 text-xs text-white/70 underline hover:text-white">{tr("app.deconnexion")}</button>
           </form>
         </div>
       </aside>
@@ -100,10 +107,10 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <header className="no-print flex items-center justify-between border-b border-line bg-surface px-4 py-3 md:hidden">
           <span className="font-bold">{staff.clinic.name}</span>
           <details className="relative">
-            <summary className="cursor-pointer list-none rounded-lg border border-line px-3 py-1 text-sm">Menu</summary>
+            <summary className="cursor-pointer list-none rounded-lg border border-line px-3 py-1 text-sm">{tr("app.menu")}</summary>
             <nav className="absolute right-0 z-10 mt-2 flex w-56 flex-col gap-1 rounded-lg bg-primary-strong p-2 shadow-lg">
               {NAV.filter((n) => n.roles.includes(staff.role)).map((n) => (
-                <NavLink key={n.href} href={n.href}>{n.label}</NavLink>
+                <NavLink key={n.href} href={n.href}>{label(n)}</NavLink>
               ))}
               {staff.clinic.is_demo && (
                 <form action={switchDemoRole} className="flex gap-1 px-3 py-2">
@@ -113,7 +120,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
                   <button className="rounded-md bg-white/15 px-2 text-xs font-semibold text-white">OK</button>
                 </form>
               )}
-              <form action={signOut}><button className="px-3 py-2 text-left text-sm text-white/80">Se déconnecter</button></form>
+              <form action={signOut}><button className="px-3 py-2 text-left text-sm text-white/80">{tr("app.deconnexion")}</button></form>
             </nav>
           </details>
         </header>
@@ -121,7 +128,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {staff.clinic.is_demo && <div className="no-print mb-4 rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">Établissement de démonstration : toutes les données sont fictives. Rôle affiché : <b>{ROLE_LABEL[staff.role]}</b>.</div>}<OfflineStatus />
           {mci && <a href="/urgences/plan-blanc" className="no-print mb-4 block rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white" data-bandeau-plan-blanc>PLAN BLANC EN COURS — {mci.code} : {mci.title}. Rejoignez votre poste ; consignes et rappel du personnel →</a>}
           {children}</main>
-        <HelpPanel onOpen={markStep.bind(null, "aide")} />
+        <HelpPanel onOpen={markStep.bind(null, "aide")} labels={{ open: tr("app.aide"), close: tr("app.fermer"), path: tr("app.parcours") }} />
       </div>
     </div>
   );
