@@ -55,6 +55,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           {can(staff, ["admin", "medecin", "infirmier", "pharmacie"]) && <LinkButton variant="secondary" href={`/admissions/${id}/conciliation`}>Conciliation médicamenteuse</LinkButton>}
           {!open && <LinkButton variant="secondary" href={`/admissions/${id}/sortie`}>Imprimer le bulletin de sortie</LinkButton>}
           {open && can(staff, ["admin", "medecin"]) && <LinkButton variant="secondary" href={`/prescriptions/nouvelle?patient=${p.id}&sejour=${id}`}>Prescrire</LinkButton>}
+          {can(staff, ["admin", "medecin"]) && <LinkButton variant="secondary" href={`/comptes-rendus/nouveau?patient=${p.id}&sejour=${id}`}>Compte rendu</LinkButton>}
           {can(staff, BILLING) && <form action={billStay.bind(null, id)}><Submit>Facturer le séjour</Submit></form>}
         </>}
       />

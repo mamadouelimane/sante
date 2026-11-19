@@ -17,6 +17,8 @@ export default async function Page({ params }: { params: Promise<{ code: string 
     // même adresse de vérification pour les ordonnances
     const { data: rx } = await supabase.rpc("verify_prescription", { p_code: code });
     if (rx) return <Prescription rx={rx as Rx} />;
+    const { data: cr } = await supabase.rpc("verify_report", { p_code: code });
+    if (cr) return <Report r={cr as Cr} />;
   }
   return (
     <main className="mx-auto max-w-lg px-4 py-16">
@@ -76,6 +78,30 @@ function Prescription({ rx }: { rx: Rx }) {
           </tbody>
         </table>
         <p className="mt-4 text-xs text-muted">Comparez cette liste avec l&apos;ordonnance présentée : tout médicament ajouté ou toute quantité modifiée signale une falsification. Les quantités déjà délivrées l&apos;ont été par la pharmacie de l&apos;établissement.</p>
+      </div>
+    </main>
+  );
+}
+
+type Cr = { number: number; title: string; kind: string; clinic: string; signer: string | null; signed_at: string | null; patient_initials: string; status: string; hash: string | null; intact: boolean; amended: boolean };
+
+function Report({ r }: { r: Cr }) {
+  const state = r.status !== "signe" ? "non-signe" : r.intact ? "intact" : "altere";
+  const head = { intact: ["Compte rendu authentique et intact", "text-ok", "border-ok"], altere: ["Compte rendu ALTÉRÉ : son contenu ne correspond plus à la signature", "text-danger", "border-danger"],
+    "non-signe": ["Compte rendu non signé", "text-danger", "border-danger"] }[state];
+  return (
+    <main className="mx-auto max-w-lg px-4 py-16">
+      <div className="text-xs uppercase tracking-widest text-muted">Gravity Santé · vérification</div>
+      <div className={`mt-4 rounded-xl border-2 bg-white p-6 ${head[2]}`} data-verify={`cr-${state}`}>
+        <h1 className={`text-xl font-bold ${head[1]}`}>{head[0]}</h1>
+        <dl className="mt-4 space-y-1 text-sm">
+          <div><dt className="inline text-muted">Compte rendu : </dt><dd className="inline">n° {r.number} · {r.title}</dd></div>
+          <div><dt className="inline text-muted">Signé par : </dt><dd className="inline">{r.signer ?? "—"}, {r.clinic}{r.signed_at ? `, le ${dateFr(r.signed_at)}` : ""}</dd></div>
+          <div><dt className="inline text-muted">Patient : </dt><dd className="inline">{r.patient_initials}</dd></div>
+          {r.amended && <div className="font-semibold text-warn">Un addendum signé complète ce compte rendu : demandez-le à l&apos;établissement.</div>}
+        </dl>
+        {r.hash && <p className="mt-4 break-all text-xs text-muted">Empreinte SHA-256 : <span className="font-mono">{r.hash}</span></p>}
+        <p className="mt-2 text-xs text-muted">Le contenu médical n&apos;est pas affiché : comparez l&apos;empreinte avec celle imprimée sur le document.</p>
       </div>
     </main>
   );

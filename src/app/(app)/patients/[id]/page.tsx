@@ -74,6 +74,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             {can(staff, ["admin", "direction", "medecin", "infirmier", "accueil"]) && <LinkButton variant="secondary" href={`/patients/${id}/vaccination`}>Vaccination</LinkButton>}
             {can(staff, ["admin", "direction", "medecin", "infirmier"]) && <LinkButton variant="secondary" href={`/patients/${id}/courbes`}>Courbes</LinkButton>}
             {can(staff, ["admin", "medecin", "infirmier", "accueil"]) && <LinkButton variant="secondary" href={`/patients/${id}/documents`}>Certificats et courriers</LinkButton>}
+            {can(staff, ["admin", "medecin", "infirmier", "imagerie"]) && <LinkButton variant="secondary" href={`/comptes-rendus?patient=${id}`}>Comptes rendus</LinkButton>}
             {can(staff, BILLING) && <LinkButton href={`/factures/nouvelle?patient=${id}`}>+ Facture</LinkButton>}
           </>
         }
