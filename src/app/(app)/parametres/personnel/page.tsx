@@ -13,10 +13,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const sp = await searchParams;
   const me = await getStaff();
   const supabase = await createClient();
-  const [{ data }, { data: deps }] = await Promise.all([
+  const [{ data }, { data: deps }, { data: wards }] = await Promise.all([
     supabase.from("profiles").select("*, department:departments!profiles_department_id_fkey(name)").order("role").order("full_name"),
     supabase.from("departments").select("id, name").eq("active", true).order("name"),
+    supabase.from("wards").select("id, name").eq("active", true).order("name"),
   ]);
+  const wardName = new Map((wards ?? []).map((w) => [w.id, w.name]));
   const RoleSelect = ({ value = "accueil" }: { value?: string }) => (
     <Select name="role" defaultValue={value}>{(Object.keys(ROLE_LABEL) as Role[]).map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</Select>
   );
@@ -33,7 +35,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             <tr key={p.id} className={p.active ? "" : "opacity-50"}>
               <Td><div className="font-medium">{p.full_name}{p.id === me.id && " (vous)"}</div><div className="text-xs text-muted">{p.email}{p.phone ? ` · ${p.phone}` : ""}</div></Td>
               <Td><Badge tone={p.role === "admin" ? "primary" : "neutral"}>{ROLE_LABEL[p.role as Role]}</Badge>{!p.active && <span className="ml-1 text-xs text-danger">désactivé</span>}</Td>
-              <Td className="text-muted">{(p.department as { name: string } | null)?.name ?? "—"}</Td>
+              <Td className="text-muted">{(p.department as { name: string } | null)?.name ?? "—"}
+                {p.unit_scope && <div className="mt-1" data-scope={p.email}><Badge tone="warn">Accès limité : {(p.ward_ids as string[]).map((w) => wardName.get(w)).filter(Boolean).join(", ") || "urgences seulement"}</Badge></div>}</Td>
               <Td className="tabular-nums">{p.role === "medecin" ? fcfa(p.consultation_fee) : "—"}</Td>
               <Td>
                 <details>
@@ -46,6 +49,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                     <DepSelect value={p.department_id} />
                     <Input name="consultation_fee" type="number" min={0} defaultValue={p.consultation_fee} aria-label="Tarif de consultation" />
                     <Select name="active" defaultValue={p.active ? "1" : "0"}><option value="1">Compte actif</option><option value="0">Désactiver le compte</option></Select>
+                    {!["admin", "direction"].includes(p.role) && (
+                      <fieldset className="rounded border border-line p-2 text-xs" data-scope-form>
+                        <label className="flex items-center gap-1 font-semibold"><input type="checkbox" name="unit_scope" value="1" defaultChecked={p.unit_scope} /> Accès limité à ses unités</label>
+                        <p className="my-1 text-muted">Il verra aussi les urgences et ses patients du jour ; au-delà, accès d&apos;urgence justifié.</p>
+                        {(wards ?? []).map((w) => <label key={w.id} className="flex items-center gap-1"><input type="checkbox" name="ward_ids" value={w.id} defaultChecked={(p.ward_ids as string[]).includes(w.id)} /> {w.name}</label>)}
+                      </fieldset>
+                    )}
                     <Submit className="py-1">OK</Submit>
                   </form>
                 </details>

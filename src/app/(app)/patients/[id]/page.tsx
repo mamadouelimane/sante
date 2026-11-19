@@ -24,7 +24,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { data: p } = await supabase.from("patients").select("*").eq("id", id).maybeSingle();
   if (!p) {
     const { data: prot } = await supabase.rpc("protected_patient", { p_patient: id });
-    if (prot?.confidential) return <BreakGlass id={id} fileNumber={prot.file_number} error={sp.erreur} />;
+    if (prot?.confidential || prot?.out_of_scope) return <BreakGlass id={id} fileNumber={prot.file_number} error={sp.erreur} outOfScope={!prot.confidential && prot.out_of_scope} />;
     notFound();
   }
   await logAccess(id, "dossier");

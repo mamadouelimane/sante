@@ -25,11 +25,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     const key = nameKey(safe);
     query = query.or(`last_name.ilike.%${safe}%,first_name.ilike.%${safe}%,phone.ilike.%${safe}%,file_number.ilike.%${safe}%,legacy_number.ilike.%${safe}%${key.length > 1 ? `,last_key.eq.${key},first_key.eq.${key}` : ""}`);
   }
-  const { data, count } = await query;
+  const [{ data, count }, { data: scope }] = await Promise.all([query, supabase.rpc("staff_scope_wards")]);
   const pages = Math.max(1, Math.ceil((count ?? 0) / PER_PAGE));
 
   return (
     <>
+      {Array.isArray(scope) && <p className="mb-3 rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn" data-scope-notice>Accès limité : vous voyez les patients de vos unités, des urgences et vos patients du jour. Pour un autre dossier, ouvrez-le et demandez un accès d&apos;urgence justifié.</p>}
       <PageHeader title="Patients" subtitle={`${count ?? 0} patient(s)`}
         actions={<>
           {can(staff, ["admin", "accueil", "direction"]) && <LinkButton variant="secondary" href="/patients/doublons">Doublons</LinkButton>}

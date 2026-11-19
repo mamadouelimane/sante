@@ -132,7 +132,9 @@ export async function updateStaff(f: FormData) {
   const { error } = await supabase.from("profiles").update({
     full_name: str(f.get("full_name")) ?? "", phone: str(f.get("phone")), role: ROLES.includes(role) ? role : "accueil",
     department_id: str(f.get("department_id")), consultation_fee: Math.max(0, toInt(f.get("consultation_fee"))), active: f.get("active") !== "0",
+    unit_scope: f.get("unit_scope") === "1", ward_ids: f.getAll("ward_ids").map(String).filter(Boolean),
   }).eq("id", id);
+  if (!error && f.get("unit_scope") === "1" && !f.getAll("ward_ids").length) back("/parametres/personnel", "Accès limité enregistré sans unité : ce soignant ne verra que les urgences et ses propres patients du jour.");
   back("/parametres/personnel", error?.message);
 }
 
