@@ -9,6 +9,8 @@ import { IdleLogout } from "@/components/idle-logout";
 import { OfflineStatus } from "@/components/offline-status";
 import Link from "next/link";
 import { switchDemoRole } from "./demo-actions";
+import { HelpPanel } from "@/components/help-panel";
+import { markStep } from "./formation/actions";
 
 const NAV: { href: string; label: string; icon: string; roles: Role[] }[] = [
   { href: "/", label: "Tableau de bord", icon: "▦", roles: ALL_ROLES },
@@ -44,6 +46,7 @@ const NAV: { href: string; label: string; icon: string; roles: Role[] }[] = [
   { href: "/comptabilite", label: "Comptabilité", icon: "∑", roles: ["admin", "comptable", "direction"] },
   { href: "/maintenance", label: "Maintenance", icon: "⚒", roles: ALL_ROLES },
   { href: "/mon-espace", label: "Mon espace", icon: "☻", roles: ALL_ROLES },
+  { href: "/formation", label: "Formation", icon: "✎", roles: ALL_ROLES },
   { href: "/rapports", label: "Rapports", icon: "▤", roles: ["admin", "direction"] },
   { href: "/securite", label: "Sécurité", icon: "⚿", roles: ["admin", "direction"] },
   { href: "/parametres", label: "Paramètres", icon: "⚙", roles: ["admin"] },
@@ -118,6 +121,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {staff.clinic.is_demo && <div className="no-print mb-4 rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn">Établissement de démonstration : toutes les données sont fictives. Rôle affiché : <b>{ROLE_LABEL[staff.role]}</b>.</div>}<OfflineStatus />
           {mci && <a href="/urgences/plan-blanc" className="no-print mb-4 block rounded-lg bg-red-600 px-3 py-2 text-sm font-semibold text-white" data-bandeau-plan-blanc>PLAN BLANC EN COURS — {mci.code} : {mci.title}. Rejoignez votre poste ; consignes et rappel du personnel →</a>}
           {children}</main>
+        <HelpPanel onOpen={markStep.bind(null, "aide")} />
       </div>
     </div>
   );
