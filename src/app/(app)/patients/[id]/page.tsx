@@ -76,6 +76,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             {can(staff, ["admin", "direction", "medecin", "infirmier", "accueil"]) && <LinkButton variant="secondary" href={`/patients/${id}/vaccination`}>Vaccination</LinkButton>}
             {can(staff, ["admin", "medecin", "infirmier", "direction"]) && a !== null && a < 5 && <LinkButton variant="secondary" href={`/patients/${id}/pcime`}>PCIME</LinkButton>}
             {can(staff, ["admin", "medecin", "infirmier", "direction"]) && <LinkButton variant="secondary" href={`/patients/${id}/programmes`}>Programmes</LinkButton>}
+            {can(staff, ["admin", "accueil", "caisse", "medecin", "infirmier", "direction"]) && <LinkButton variant="secondary" href={`/patients/${id}/droits`}>Droits et identité nationale</LinkButton>}
             {can(staff, ["admin", "caisse", "accueil", "medecin"]) && <LinkButton variant="secondary" href={`/devis/nouveau?patient=${id}`}>Devis</LinkButton>}
             {can(staff, ["admin", "medecin", "infirmier", "accueil", "labo", "imagerie"]) && <LinkButton variant="secondary" href={`/patients/${id}/pieces`}>Pièces jointes</LinkButton>}
             {can(staff, ["admin", "medecin", "infirmier", "direction"]) && a !== null && a >= 12 && a <= 55 && <LinkButton variant="secondary" href={`/patients/${id}/planification`}>Planification familiale</LinkButton>}
@@ -93,6 +94,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         {rights === "ouverts" && <Badge tone="ok">Pris en charge {p.coverage_rate} % · {payer.data?.name}{p.rights_until ? ` · jusqu'au ${dateFr(p.rights_until)}` : ""}</Badge>}
         {rights === "expires" && <Badge tone="danger">Droits expirés le {dateFr(p.rights_until)} · {payer.data?.name}</Badge>}
         {rights === "aucun" && <Badge>Sans prise en charge</Badge>}
+        {p.national_id && <Badge tone="info">ID national {p.national_id}</Badge>}
         {p.blood_group && <Badge tone="info">Groupe {p.blood_group}</Badge>}
         {(p.conditions ?? []).map((c: string) => <Badge key={c} tone="warn">{c}</Badge>)}
         {current && <Link href={`/admissions/${current.id}`}><Badge tone="primary">Hospitalisé · {current.ward?.name} · lit {current.bed?.number ?? "—"}</Badge></Link>}

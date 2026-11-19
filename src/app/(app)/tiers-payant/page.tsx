@@ -30,7 +30,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <PageHeader title="Tiers payant" subtitle="Parts dues par les organismes : CSU, IPM, assurances, gratuités de l'État"
-        actions={<LinkButton variant="secondary" href="/tiers-payant/gratuites">Gratuités de l&apos;État</LinkButton>} />
+        actions={<><LinkButton variant="secondary" href="/tiers-payant/verifications">Vérifications des droits</LinkButton><LinkButton variant="secondary" href="/tiers-payant/gratuites">Gratuités de l&apos;État</LinkButton></>} />
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <div className="mb-6 grid gap-4 sm:grid-cols-4">
         <Stat label="À transmettre" value={fcfa(total("a_envoyer"))} />

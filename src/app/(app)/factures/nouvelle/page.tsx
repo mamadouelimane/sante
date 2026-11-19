@@ -42,7 +42,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   }
 
   const [{ data: patient }, { data: services }, { data: packages }, { data: tests }, { data: doctors }, { data: visit }] = await Promise.all([
-    supabase.from("patients").select("id, first_name, last_name, file_number, insurance, birth_date, payer_id, coverage_rate, rights_until, tariff_category_id, payer:payers(name, active)").eq("id", sp.patient).single(),
+    supabase.from("patients").select("id, first_name, last_name, file_number, insurance, birth_date, payer_id, coverage_rate, rights_until, tariff_category_id, payer:payers(name, active, kind)").eq("id", sp.patient).single(),
     supabase.from("services").select("id, name, price").eq("active", true).order("name"),
     supabase.from("packages").select("id, name, price").eq("active", true).order("name"),
     supabase.from("lab_tests").select("id, name, price").eq("active", true).order("name"),
@@ -50,9 +50,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     supabase.from("opd_visits").select("id, doctor_id").eq("patient_id", sp.patient).eq("visit_date", todayISO()).neq("status", "annulee").order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
 
-  const py = patient?.payer as unknown as { name: string; active: boolean } | null;
+  const py = patient?.payer as unknown as { name: string; active: boolean; kind: string } | null;
   const coverage = patient?.payer_id && py?.active && patient.coverage_rate > 0 && (!patient.rights_until || patient.rights_until >= todayISO())
     ? { name: py.name, rate: patient.coverage_rate } : null;
+  // droits CSU non vérifiés depuis 30 jours : risque de rejet du bordereau
+  const { data: lastCheck } = coverage && py?.kind === "csu"
+    ? await supabase.from("coverage_checks").select("checked_at").eq("patient_id", sp.patient).eq("result", "ouverts").gte("checked_at", new Date(Date.now() - 30 * 86_400_000).toISOString()).limit(1).maybeSingle()
+    : { data: null };
+  const unverified = !!coverage && py?.kind === "csu" && !lastCheck;
   // catégorie tarifaire du patient (ou par défaut) et prix particuliers : prix affichés = prix appliqués
   const { data: cats } = await supabase.from("tariff_categories").select("id, name, coefficient, is_default").eq("active", true);
   const cat = (cats ?? []).find((c) => c.id === patient?.tariff_category_id) ?? (cats ?? []).find((c) => c.is_default) ?? null;
@@ -112,6 +117,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           {sp.labo && <input type="hidden" name="lab_order_id" value={sp.labo} />}
           {sp.imagerie && <input type="hidden" name="imaging_order_id" value={sp.imagerie} />}
           {cat && cat.coefficient !== 100 && <Notice tone="info">Catégorie tarifaire : {cat.name} ({cat.coefficient} % du tarif normal). Les prix ci-dessous en tiennent compte.</Notice>}
+          {unverified && <Notice tone="warn">Droits CSU non vérifiés depuis 30 jours : <Link className="font-semibold text-primary" href={`/patients/${sp.patient}/droits`}>vérifier avant d&apos;émettre la facture</Link> pour éviter un rejet par l&apos;organisme.</Notice>}
           {freeCare && <Notice tone="info">{freeCare.name} : la facture sera prise en charge à 100 % par l&apos;État (justificatif : date de naissance du dossier).</Notice>}
           <InvoiceForm key={sp.imagerie ?? sp.labo ?? "nouvelle"} catalog={catalog} initial={initial} coverage={coverage ?? freeCare} />
           <div><Submit>Créer la facture</Submit></div>
