@@ -81,6 +81,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             {can(staff, ["admin", "medecin", "infirmier", "accueil"]) && !p.deceased_at && !current && <LinkButton variant="secondary" href={`/admissions/pre-admissions?patient=${id}`}>Pré-admission</LinkButton>}
             {can(staff, ["admin", "caisse", "accueil", "medecin"]) && <LinkButton variant="secondary" href={`/devis/nouveau?patient=${id}`}>Devis</LinkButton>}
             {can(staff, ["admin", "caisse", "accueil", "direction", "comptable"]) && <LinkButton variant="secondary" href={`/patients/${id}/avances`}>Cautions et avoirs</LinkButton>}
+            {can(staff, ["admin", "medecin", "accueil"]) && <LinkButton variant="secondary" href={`/telesante/nouvelle?patient=${id}`}>Téléconsultation</LinkButton>}
+            {can(staff, ["admin", "medecin", "infirmier"]) && <LinkButton variant="secondary" href={`/telesante/expertise/nouvelle?patient=${id}`}>Demander un avis</LinkButton>}
             {can(staff, ["admin", "medecin", "infirmier", "accueil", "labo", "imagerie"]) && <LinkButton variant="secondary" href={`/patients/${id}/pieces`}>Pièces jointes</LinkButton>}
             {can(staff, ["admin", "medecin", "infirmier", "direction"]) && a !== null && a >= 12 && a <= 55 && <LinkButton variant="secondary" href={`/patients/${id}/planification`}>Planification familiale</LinkButton>}
             {can(staff, ["admin", "direction", "medecin", "infirmier"]) && <LinkButton variant="secondary" href={`/patients/${id}/courbes`}>Courbes</LinkButton>}

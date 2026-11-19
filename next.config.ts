@@ -3,6 +3,8 @@ import type { NextConfig } from "next";
 // En-têtes de sécurité appliqués à toutes les pages.
 const supabase = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL || "";
 const supabaseWs = supabase.replace(/^http/, "ws");
+// serveur de visioconférence (téléconsultation) : seule origine autorisée en cadre, avec caméra et micro
+const visio = new URL(process.env.NEXT_PUBLIC_VISIO_URL || "https://meet.jit.si").origin;
 const csp = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'" + (process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""),
@@ -12,6 +14,7 @@ const csp = [
   `connect-src 'self' https://*.supabase.co wss://*.supabase.co ${supabase} ${supabaseWs}`.trim(),
   "worker-src 'self' blob:",
   "manifest-src 'self'",
+  `frame-src ${visio}`,
   "frame-ancestors 'none'",
   "base-uri 'self'",
   "object-src 'none'",
@@ -29,7 +32,7 @@ const nextConfig: NextConfig = {
         { key: "X-Frame-Options", value: "DENY" },
         { key: "X-Content-Type-Options", value: "nosniff" },
         { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-        { key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), payment=()" },
+        { key: "Permissions-Policy", value: `camera=(self "${visio}"), microphone=(self "${visio}"), display-capture=(self "${visio}"), geolocation=(), payment=()` },
         { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
       ],
     }];
