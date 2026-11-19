@@ -1,0 +1,61 @@
+"use server";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { requireRole } from "@/lib/session";
+import { str } from "@/lib/format";
+
+const enc = encodeURIComponent;
+const B = "/banque-de-sang";
+
+export async function receiveUnit(f: FormData) {
+  await requireRole(["admin", "labo"]);
+  const g = String(f.get("group") ?? "");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("receive_blood_unit", {
+    p_number: String(f.get("unit_number") ?? ""), p_product: String(f.get("product") ?? ""), p_abo: g.replace(/[+-]$/, ""), p_rh: g.slice(-1),
+    p_volume: f.get("volume") ? Number(f.get("volume")) : null, p_collected: str(f.get("collected_on")), p_expiry: String(f.get("expiry") ?? ""), p_source: String(f.get("source") ?? "CNTS"),
+  });
+  if (error) redirect(`${B}?erreur=${enc(error.message)}`);
+  revalidatePath(B); redirect(`${B}?ok=recue`);
+}
+export async function discardUnit(id: string, f: FormData) {
+  await requireRole(["admin", "labo"]);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("discard_blood_unit", { p_unit: id, p_reason: String(f.get("reason") ?? "") });
+  if (error) redirect(`${B}?erreur=${enc(error.message)}`);
+  revalidatePath(B); redirect(`${B}?ok=detruite`);
+}
+export async function requestBlood(f: FormData) {
+  await requireRole(["admin", "medecin"]);
+  const patient = String(f.get("patient_id") ?? "");
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("request_transfusion", {
+    p_patient: patient, p_admission: str(f.get("admission_id")), p_product: String(f.get("product") ?? "CGR"), p_qty: Number(f.get("quantity") ?? 1),
+    p_urgency: String(f.get("urgency") ?? "programmee"), p_indication: String(f.get("indication") ?? ""), p_hb: f.get("hb") ? Number(String(f.get("hb")).replace(",", ".")) : null,
+  });
+  if (error) redirect(`${B}/nouvelle?patient=${patient}&erreur=${enc(error.message)}`);
+  redirect(`${B}/demande/${data}?ok=demandee`);
+}
+export async function allocate(id: string, f: FormData) {
+  await requireRole(["admin", "labo"]);
+  const g = String(f.get("group") ?? "");
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("allocate_units", { p_request: id, p_abo: g ? g.replace(/[+-]$/, "") : null, p_rh: g ? g.slice(-1) : null, p_units: f.getAll("unit").map(String) });
+  if (error) redirect(`${B}/demande/${id}?erreur=${enc(error.message)}`);
+  redirect(`${B}/demande/${id}?ok=prete`);
+}
+export async function deliver(id: string) {
+  await requireRole(["admin", "labo"]);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("deliver_units", { p_request: id });
+  if (error) redirect(`${B}/demande/${id}?erreur=${enc(error.message)}`);
+  redirect(`${B}/demande/${id}?ok=delivree`);
+}
+export async function transfusionAction(requestId: string, id: string, action: "debuter" | "terminer", f: FormData) {
+  await requireRole(["admin", "medecin", "infirmier"]);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("transfusion_action", { p_id: id, p_action: action, p_check: f.get("check") === "on", p_vitals: str(f.get("vitals")), p_reaction: f.get("reaction") === "on", p_details: str(f.get("details")) });
+  if (error) redirect(`${B}/demande/${requestId}?erreur=${enc(error.message)}`);
+  redirect(`${B}/demande/${requestId}?ok=${action}`);
+}
