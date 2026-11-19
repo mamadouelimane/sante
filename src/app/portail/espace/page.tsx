@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { createServiceClient } from "@/lib/supabase/server";
 import { dateFr, dateTimeFr, fcfa } from "@/lib/format";
 import { portalSession, resultRows } from "@/lib/portal";
-import { portalLogout, portalPay } from "../actions";
+import { portalCancel, portalBook, portalLogout, portalPay } from "../actions";
 import { getLang } from "@/lib/lang";
 import { translator, type MsgKey } from "@/lib/i18n";
 import { LangSwitch } from "@/components/lang-switch";
@@ -30,7 +30,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     db.from("prescriptions").select("id, number, created_at, status, verification_code, prescriber:profiles!prescriptions_prescriber_id_fkey(full_name), items:prescription_items(id, dose, route, frequency, duration_days, quantity, instructions, drug:drugs(dci, strength, form))")
       .eq("patient_id", pid).neq("status", "annulee").order("created_at", { ascending: false }).limit(30),
     db.from("invoices").select("id, number, issued_at, total, payer_amount, paid, status, verification_code").eq("patient_id", pid).neq("status", "annulee").order("issued_at", { ascending: false }).limit(50),
-    db.from("appointments").select("id, start_at, status, reason, doctor:profiles!appointments_doctor_id_fkey(full_name)").eq("patient_id", pid).gte("start_at", new Date(Date.now() - 86400000).toISOString()).neq("status", "annule").order("start_at").limit(20),
+    db.from("appointments").select("id, start_at, status, reason, source, doctor:profiles!appointments_doctor_id_fkey(full_name)").eq("patient_id", pid).gte("start_at", new Date(Date.now() - 86400000).toISOString()).neq("status", "annule").order("start_at").limit(20),
     db.from("payment_accounts").select("provider").eq("clinic_id", s.clinic_id).eq("enabled", true),
   ]);
   type L = { id: string; created_at: string; items: { id: string; test_name: string; parameters: { name: string; unit?: string; min?: number; max?: number }[] | null }[]; result: { results: Record<string, Record<string, string>>; comment: string | null; validated_at: string } | { results: Record<string, Record<string, string>>; comment: string | null; validated_at: string }[] | null };
@@ -40,7 +40,6 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const providers = (pay ?? []).map((x) => x.provider as "wave" | "orange_money");
   const tab = (k: string, l: string) => <Link key={k} href={`/portail/espace?vue=${k}`} className={`whitespace-nowrap rounded-full px-3 py-1 text-sm font-semibold ${vue === k ? "bg-primary text-white" : "border border-line bg-surface text-muted"}`}>{l}</Link>;
   type R = { id: string; number: number; created_at: string; status: string; verification_code: string | null; prescriber: { full_name: string } | null; items: { id: string; dose: string; route: string; frequency: string; duration_days: number; quantity: number; instructions: string | null; drug: { dci: string; strength: string | null; form: string | null } }[] };
-  type A = { id: string; start_at: string; status: string; reason: string | null; doctor: { full_name: string } | null };
 
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-5 px-4 py-6">
@@ -142,19 +141,62 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         </div>
       )}
 
-      {vue === "rendez-vous" && (
-        <div className="flex flex-col gap-3">
-          {(rdv ?? []).length === 0 && <p className="text-sm text-muted">{tr("portail.aucun")}</p>}
-          {((rdv ?? []) as unknown as A[]).map((a) => (
-            <section key={a.id} className="rounded-xl border border-line bg-surface p-4" data-rdv>
-              <h2 className="font-semibold">{dateTimeFr(a.start_at)}</h2>
-              <p className="text-sm">{a.doctor?.full_name ?? ""}{a.reason ? ` — ${a.reason}` : ""}</p>
-            </section>
-          ))}
-          <p className="text-xs text-muted">Pour déplacer ou annuler un rendez-vous, appelez l&apos;établissement{clinic?.phone ? ` au ${clinic.phone}` : ""}.</p>
-        </div>
-      )}
+      {vue === "rendez-vous" && <Booking clinicId={s.clinic_id} rdv={(rdv ?? []) as unknown as A[]} sp={sp} phone={clinic?.phone ?? null} tr={tr} />}
       <p className="text-center text-xs text-muted">{tr("portail.session")}</p>
     </main>
+  );
+}
+
+type A = { id: string; start_at: string; status: string; reason: string | null; source: string; doctor: { full_name: string } | null };
+type Tr = ReturnType<typeof translator>;
+
+/** Rendez-vous à venir, annulation, et réservation d'un créneau libre. */
+async function Booking({ clinicId, rdv, sp, phone, tr }: { clinicId: string; rdv: A[]; sp: Record<string, string>; phone: string | null; tr: Tr }) {
+  const db = createServiceClient();
+  const { data: free } = await db.rpc("free_slots", { p_clinic: clinicId, p_doctor: null, p_from: new Date().toISOString().slice(0, 10), p_days: 21 });
+  const slots = (free ?? []) as { doctor_id: string; start_at: string }[];
+  const docIds = [...new Set(slots.map((x) => x.doctor_id))];
+  const { data: docs } = docIds.length ? await db.from("profiles").select("id, full_name").in("id", docIds).order("full_name") : { data: [] };
+  const doc = docIds.includes(sp.medecin) ? sp.medecin : null;
+  const byDay = new Map<string, string[]>();
+  for (const x of slots.filter((x) => x.doctor_id === doc)) { const d = x.start_at.slice(0, 10); byDay.set(d, [...(byDay.get(d) ?? []), x.start_at]); }
+  const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
+  return (
+    <div className="flex flex-col gap-3">
+      {sp.ok === "rdv" && <p className="rounded-lg bg-ok-soft p-3 text-sm text-ok" data-rdv-ok>Rendez-vous confirmé. Présentez-vous 15 minutes avant.</p>}
+      {sp.ok === "annule" && <p className="rounded-lg bg-ok-soft p-3 text-sm text-ok">Rendez-vous annulé.</p>}
+      {sp.erreur_rdv && <p className="rounded-lg bg-danger-soft p-3 text-sm text-danger" data-rdv-erreur>{sp.erreur_rdv}</p>}
+      {rdv.length === 0 && <p className="text-sm text-muted">{tr("portail.aucun")}</p>}
+      {rdv.map((a) => (
+        <section key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface p-4" data-rdv>
+          <div><h2 className="font-semibold">{dateTimeFr(a.start_at)}</h2><p className="text-sm">{a.doctor?.full_name ?? ""}{a.reason ? ` — ${a.reason}` : ""}</p></div>
+          {a.status === "prevu" && new Date(a.start_at).getTime() > Date.now() + 2 * 3600000 && (
+            <form action={portalCancel.bind(null, a.id)}><button className="rounded-lg border border-line px-3 py-1.5 text-sm" data-annuler-rdv>Annuler</button></form>
+          )}
+        </section>
+      ))}
+      <section className="rounded-xl border border-line bg-surface p-4" data-prise-rdv>
+        <h2 className="mb-2 font-semibold">Prendre un rendez-vous</h2>
+        {docIds.length === 0 ? <p className="text-sm text-muted">Aucun créneau ouvert en ligne pour le moment{phone ? ` : appelez le ${phone}` : ""}.</p> : (
+          <>
+            <div className="mb-3 flex flex-wrap gap-2">
+              {(docs ?? []).map((d) => <a key={d.id} href={`/portail/espace?vue=rendez-vous&medecin=${d.id}`} className={`rounded-full px-3 py-1 text-sm ${doc === d.id ? "bg-primary text-white" : "border border-line"}`} data-medecin={d.full_name}>{d.full_name}</a>)}
+            </div>
+            {doc && [...byDay.entries()].slice(0, 7).map(([d, times]) => (
+              <div key={d} className="mb-3">
+                <h3 className="mb-1 text-sm font-semibold first-letter:uppercase">{day(d)}</h3>
+                <div className="flex flex-wrap gap-2">
+                  {times.slice(0, 16).map((t) => (
+                    <form key={t} action={portalBook.bind(null, doc, t)}><button className="rounded-lg border border-primary px-2 py-1 text-sm text-primary" data-creneau={t}>{t.slice(11, 16)}</button></form>
+                  ))}
+                </div>
+              </div>
+            ))}
+            {!doc && <p className="text-sm text-muted">Choisissez un médecin pour voir ses créneaux libres.</p>}
+          </>
+        )}
+        <p className="mt-2 text-xs text-muted">Annulation possible en ligne jusqu&apos;à 2 heures avant. 3 rendez-vous en ligne à venir au maximum.</p>
+      </section>
+    </div>
   );
 }

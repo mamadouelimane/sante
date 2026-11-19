@@ -27,11 +27,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
   const { data: doctors } = await supabase.from("profiles").select("id, full_name").eq("role", "medecin").eq("active", true).order("full_name");
   let query = supabase.from("appointments")
-    .select("id, start_at, end_at, status, reason, patient:patients(id, first_name, last_name, phone), doctor:profiles(id, full_name)")
+    .select("id, start_at, end_at, status, reason, source, patient:patients(id, first_name, last_name, phone), doctor:profiles(id, full_name)")
     .gte("start_at", `${date}T00:00:00Z`).lte("start_at", `${date}T23:59:59Z`).order("start_at");
   if (doctorFilter) query = query.eq("doctor_id", doctorFilter);
   const { data } = await query;
-  type A = { id: string; start_at: string; end_at: string; status: string; reason: string | null; patient: { id: string; first_name: string; last_name: string; phone: string | null } | null; doctor: { id: string; full_name: string } | null };
+  type A = { id: string; start_at: string; end_at: string; status: string; reason: string | null; source: string; patient: { id: string; first_name: string; last_name: string; phone: string | null } | null; doctor: { id: string; full_name: string } | null };
   const appts = (data ?? []) as unknown as A[];
 
   // panneau « nouveau RDV »
@@ -119,7 +119,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             <Td className="tabular-nums">{timeFr(a.start_at)}–{timeFr(a.end_at)}</Td>
             <Td>{a.patient ? <Link className="font-semibold text-primary" href={`/patients/${a.patient.id}`}>{fullName(a.patient)}</Link> : "—"}<div className="text-xs text-muted">{a.patient?.phone}</div></Td>
             <Td>{a.doctor?.full_name}</Td>
-            <Td className="text-muted">{a.reason ?? "—"}</Td>
+            <Td className="text-muted">{a.reason ?? "—"}{a.source !== "accueil" && <span className="ml-2 rounded bg-info-soft px-1.5 py-0.5 text-xs font-semibold text-info" data-en-ligne={a.source}>en ligne ({a.source === "ussd" ? "USSD" : "portail"})</span>}</Td>
             <Td><Badge tone={APPT_STATUS[a.status]?.tone}>{APPT_STATUS[a.status]?.label}</Badge></Td>
             <Td>
               {a.status === "prevu" && (

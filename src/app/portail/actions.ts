@@ -68,3 +68,20 @@ export async function portalPay(invoiceId: string, provider: Provider) {
   }
   redirect(`/payer/${r!.public_token}`);
 }
+
+/** Réservation d'un créneau libre par le patient connecté. */
+export async function portalBook(doctorId: string, startAt: string, f: FormData) {
+  const s = await portalSession();
+  if (!s) redirect("/portail?erreur=session");
+  const db = createServiceClient();
+  const { error } = await db.rpc("book_online", { p_clinic: s!.clinic_id, p_patient: s!.patient_id, p_doctor: doctorId, p_start: startAt, p_source: "portail", p_reason: String(f.get("reason") ?? "") || null });
+  if (error) redirect(`/portail/espace?vue=rendez-vous&medecin=${doctorId}&erreur_rdv=${encodeURIComponent(error.message)}`);
+  redirect("/portail/espace?vue=rendez-vous&ok=rdv");
+}
+export async function portalCancel(appointmentId: string) {
+  const s = await portalSession();
+  if (!s) redirect("/portail?erreur=session");
+  const { error } = await createServiceClient().rpc("cancel_online", { p_clinic: s!.clinic_id, p_patient: s!.patient_id, p_appointment: appointmentId });
+  if (error) redirect(`/portail/espace?vue=rendez-vous&erreur_rdv=${encodeURIComponent(error.message)}`);
+  redirect("/portail/espace?vue=rendez-vous&ok=annule");
+}
