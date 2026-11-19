@@ -1,5 +1,6 @@
 import { Field, Input, Select } from "@/components/ui";
 import { PAYER_KIND } from "@/lib/labels";
+import { IdCardReader } from "@/components/id-card-reader";
 
 type P = {
   first_name?: string; last_name?: string; sex?: string | null; birth_date?: string | null; phone?: string | null;
@@ -12,6 +13,7 @@ export type PayerOpt = { id: string; name: string; kind: string; rate: number };
 export function PatientFields({ p = {}, payers = [], categories = [] }: { p?: P; payers?: PayerOpt[]; categories?: { id: string; name: string; coefficient: number; is_default: boolean }[] }) {
   return (
     <div className="flex flex-col gap-5">
+      <IdCardReader />
       <div className="grid gap-4 sm:grid-cols-2">
         <Field label="Prénom *"><Input name="first_name" required defaultValue={p.first_name} /></Field>
         <Field label="Nom *"><Input name="last_name" required defaultValue={p.last_name} /></Field>
