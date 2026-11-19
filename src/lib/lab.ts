@@ -39,14 +39,15 @@ export function range(p: LabParam) {
 /** Une ligne par paramètre : « Nom | unité | min | max | critique bas | critique haut » */
 export function parseParams(text: string): LabParam[] {
   return text.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => {
-    const [name, unit, min, max, cmin, cmax] = l.split("|").map((x) => x.trim());
+    const [name, unit, min, max, cmin, cmax, loinc] = l.split("|").map((x) => x.trim());
     const n = (s?: string) => { const v = parseFloat((s ?? "").replace(",", ".")); return Number.isFinite(v) ? v : null; };
-    return { name, unit: unit || undefined, min: n(min), max: n(max), crit_min: n(cmin), crit_max: n(cmax) };
+    return { name, unit: unit || undefined, min: n(min), max: n(max), crit_min: n(cmin), crit_max: n(cmax), ...(loinc ? { loinc } : {}) };
   }).filter((p) => p.name);
 }
 
 export function paramsToText(p: unknown): string {
   return (Array.isArray(p) ? (p as LabParam[]) : [])
-    .map((x) => [x.name, x.unit ?? "", x.min ?? "", x.max ?? "", x.crit_min ?? "", x.crit_max ?? ""].map((v) => String(v).replace(".", ",")).join(" | ").replace(/( \| )+$/, ""))
+    .map((x) => [x.name, x.unit ?? "", x.min ?? "", x.max ?? "", x.crit_min ?? "", x.crit_max ?? ""].map((v) => String(v).replace(".", ","))
+      .concat(x.loinc ? [x.loinc] : []).join(" | ").replace(/( \| )+$/, ""))
     .join("\n");
 }

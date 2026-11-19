@@ -90,7 +90,30 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ path
       code: { coding: [{ system: SYS.loinc, code, display }] }, subject: ref, effectiveDateTime: v.taken_at,
       valueQuantity: { value: Number(v[k]), unit, system: "http://unitsofmeasure.org", code: unit },
     })));
-    return reply(bundle(base, obs));
+    // résultats de laboratoire validés, codés en LOINC quand le paramètre l'est
+    const { data: labs } = await db.from("lab_orders").select("id, res:lab_results!inner(results, validated_at), items:lab_order_items(id, test_name, parameters, test:lab_tests(parameters))")
+      .eq("patient_id", pid).eq("status", "validee").order("created_at", { ascending: false }).limit(50);
+    type LP = { name: string; unit?: string; min?: number | null; max?: number | null; loinc?: string | null };
+    type LO = { id: string; res: { results: Record<string, Record<string, string>>; validated_at: string | null } | null; items: { id: string; test_name: string; parameters: LP[]; test: { parameters: LP[] } | null }[] };
+    const labObs = ((labs ?? []) as unknown as LO[]).flatMap((o) => o.items.flatMap((it) => {
+      const params: LP[] = Array.isArray(it.parameters) && it.parameters.length ? it.parameters : [{ name: "Résultat" }];
+      return params.flatMap((pp) => {
+        const raw = o.res?.results?.[it.id]?.[pp.name];
+        if (raw === undefined || raw === null || String(raw).trim() === "") return [];
+        const code = pp.loinc ?? (it.test?.parameters ?? []).find((x) => x.name === pp.name)?.loinc ?? null;
+        const n = parseFloat(String(raw).replace(",", "."));
+        const numeric = /^[<>]?\s*-?\d+([.,]\d+)?$/.test(String(raw).trim()) && Number.isFinite(n);
+        return [{
+          resourceType: "Observation", id: `lab-${it.id}-${encodeURIComponent(pp.name).slice(0, 40)}`, status: "final",
+          category: [{ coding: [{ system: "http://terminology.hl7.org/CodeSystem/observation-category", code: "laboratory" }] }],
+          code: { ...(code ? { coding: [{ system: SYS.loinc, code, display: pp.name }] } : {}), text: `${it.test_name} — ${pp.name}` },
+          subject: ref, ...(o.res?.validated_at ? { effectiveDateTime: o.res.validated_at, issued: o.res.validated_at } : {}),
+          ...(numeric ? { valueQuantity: { value: n, ...(pp.unit ? { unit: pp.unit } : {}) } } : { valueString: String(raw) }),
+          ...((pp.min ?? null) !== null || (pp.max ?? null) !== null ? { referenceRange: [{ ...(pp.min != null ? { low: { value: pp.min, ...(pp.unit ? { unit: pp.unit } : {}) } } : {}), ...(pp.max != null ? { high: { value: pp.max, ...(pp.unit ? { unit: pp.unit } : {}) } } : {}) }] } : {}),
+        }];
+      });
+    }));
+    return reply(bundle(base, [...obs, ...labObs]));
   }
 
   if (type === "MedicationRequest") {

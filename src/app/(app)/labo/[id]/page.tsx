@@ -18,12 +18,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const sp = await searchParams;
   const supabase = await createClient();
   const { data: o } = await supabase.from("lab_orders")
-    .select("id, status, created_at, patient:patients(id, first_name, last_name, file_number), doctor:profiles(full_name), items:lab_order_items(id, test_name, parameters, price)")
+    .select("id, status, created_at, patient:patients(id, first_name, last_name, file_number), doctor:profiles(full_name), items:lab_order_items(id, test_id, test_name, parameters, price)")
     .eq("id", id).maybeSingle();
   if (!o) notFound();
   const { data: res } = await supabase.from("lab_results").select("results, comment, validated_at, validator:profiles!lab_results_validated_by_fkey(full_name)").eq("order_id", id).maybeSingle();
   const patient = o.patient as unknown as { id: string; first_name: string; last_name: string; file_number: string };
-  const items = o.items as unknown as { id: string; test_name: string; parameters: unknown; price: number }[];
+  const items = o.items as unknown as { id: string; test_id: string | null; test_name: string; parameters: unknown; price: number }[];
+  const testIds = [...new Set(items.map((i) => i.test_id).filter((x): x is string => !!x))];
+  const { data: qc } = testIds.length && o.status !== "validee" && o.status !== "annulee" ? await supabase.rpc("lab_qc_today", { p_tests: testIds }) : { data: [] };
+  const qcBad = ((qc ?? []) as { test_id: string; status: string; detail: string | null }[]).filter((q) => q.status === "rejete" || q.status === "aucun");
+  const qcName = (tid: string) => items.find((i) => i.test_id === tid)?.test_name;
   const results = (res?.results ?? {}) as Record<string, Record<string, string>>;
   const canEnter = ["admin", "labo"].includes(staff.role) && o.status !== "annulee";
   const locked = o.status === "validee";
@@ -42,6 +46,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </>} />
       {sp.ok && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
+      {qcBad.length > 0 && (
+        <Notice tone={qcBad.some((q) => q.status === "rejete") ? "danger" : "warn"}>
+          <span data-cq-bloquant>{qcBad.map((q) => `${qcName(q.test_id)} : ${q.status === "rejete" ? "contrôle qualité du jour REJETÉ" : "contrôle qualité du jour non passé"}${q.detail ? ` (${q.detail})` : ""}`).join(" · ")}.</span>{" "}
+          <Link className="font-semibold text-primary" href="/labo/qualite">Contrôle qualité</Link>
+        </Notice>
+      )}
       {locked && <Notice tone="info">Résultats validés{res?.validated_at ? ` le ${dateTimeFr(res.validated_at)}` : ""}. Ils ne sont plus modifiables.</Notice>}
 
       <form action={save} className="flex flex-col gap-6">
@@ -81,6 +91,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <Card title="Commentaire du biologiste">
           {canEnter && !locked ? <Field label=""><Textarea name="comment" defaultValue={res?.comment ?? ""} /></Field> : <p className="text-sm">{res?.comment ?? "—"}</p>}
         </Card>
+        {canEnter && !locked && qcBad.some((q) => q.status === "rejete") && (
+          <label className="flex items-start gap-2 rounded-lg border border-danger/30 bg-danger-soft p-3 text-sm">
+            <input type="checkbox" name="qc_override" value="1" className="mt-1" />
+            <span>Valider malgré le contrôle qualité rejeté (urgence vitale, examen refait sur un autre automate…). Le motif doit figurer dans le commentaire du biologiste ; la dérogation est tracée.</span>
+          </label>
+        )}
         {canEnter && !locked && (
           <div className="flex flex-wrap gap-3">
             <Submit name="validate" value="0" variant="secondary">Enregistrer</Submit>

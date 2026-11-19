@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { Badge, PageHeader, Table, Td, cx } from "@/components/ui";
-import { requireRole } from "@/lib/session";
+import { Badge, LinkButton, PageHeader, Table, Td, cx } from "@/components/ui";
+import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr, fullName } from "@/lib/format";
 import { LAB_STATUS } from "@/lib/labels";
@@ -14,7 +14,7 @@ const TABS = [
 ];
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
-  await requireRole(LAB_ROLES);
+  const staff = await requireRole(LAB_ROLES);
   const sp = await searchParams;
   const tab = TABS.find((t) => t.key === sp.vue) ?? TABS[0];
   const supabase = await createClient();
@@ -25,7 +25,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
   return (
     <>
-      <PageHeader title="Laboratoire" subtitle="Demandes d'examens, saisie et validation des résultats" />
+      <PageHeader title="Laboratoire" subtitle="Demandes d'examens, saisie et validation des résultats"
+        actions={can(staff, ["admin", "labo", "medecin"]) ? <LinkButton variant="secondary" href="/labo/qualite">Contrôle qualité</LinkButton> : undefined} />
       <div className="mb-4 flex gap-1 border-b border-line">
         {TABS.map((t) => (
           <Link key={t.key} href={`?vue=${t.key}`} className={cx("border-b-2 px-4 py-2 text-sm font-semibold", t.key === tab.key ? "border-primary text-primary" : "border-transparent text-muted hover:text-ink")}>{t.label}</Link>

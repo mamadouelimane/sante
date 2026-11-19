@@ -6,7 +6,8 @@ import { requireRole } from "@/lib/session";
 import { PROFESSION } from "@/lib/professions";
 import { str, toInt } from "@/lib/format";
 import { ALL_ROLES, type Role } from "@/lib/types";
-import { parseParams } from "@/lib/lab";
+import { loincCheckOk, suggestLoinc } from "@/lib/loinc";
+import { paramsOf, parseParams } from "@/lib/lab";
 import { passwordProblem } from "@/lib/password";
 
 const ROLES: Role[] = ALL_ROLES;
@@ -65,9 +66,37 @@ export async function saveLabTest(f: FormData) {
   const staff = await requireRole(["admin"]);
   const supabase = await createClient();
   const id = str(f.get("id"));
-  const row = { clinic_id: staff.clinic_id, name: str(f.get("name")) ?? "", price: Math.max(0, toInt(f.get("price"))), parameters: parseParams(String(f.get("parameters") ?? "")), active: f.get("active") !== "0" };
+  const params = parseParams(String(f.get("parameters") ?? ""));
+  const badCode = params.find((p) => p.loinc && !loincCheckOk(p.loinc));
+  if (badCode) back("/parametres/examens", `Code LOINC invalide pour « ${badCode.name} » : ${badCode.loinc} (format 1234-5, chiffre de contrôle à vérifier).`);
+  const row = { clinic_id: staff.clinic_id, name: str(f.get("name")) ?? "", price: Math.max(0, toInt(f.get("price"))), parameters: params, active: f.get("active") !== "0" };
   const { error } = id ? await supabase.from("lab_tests").update(row).eq("id", id) : await supabase.from("lab_tests").insert(row);
   back("/parametres/examens", error?.message);
+}
+
+/** Applique les codes LOINC proposés aux paramètres qui n'en ont pas (validation par le biologiste). */
+export async function acceptLoincSuggestions() {
+  await requireRole(["admin"]);
+  const supabase = await createClient();
+  const { data: tests } = await supabase.from("lab_tests").select("id, name, parameters");
+  let n = 0;
+  for (const t of tests ?? []) {
+    const list = paramsOf(t.parameters);
+    if (!Array.isArray(t.parameters) || !t.parameters.length) continue;
+    let changed = false;
+    const next = list.map((p) => {
+      if (p.loinc) return p;
+      const s = suggestLoinc(p.name, t.name);
+      if (!s) return p;
+      changed = true; n++;
+      return { ...p, loinc: s.code };
+    });
+    if (changed) {
+      const { error } = await supabase.from("lab_tests").update({ parameters: next }).eq("id", t.id);
+      if (error) back("/parametres/examens", error.message);
+    }
+  }
+  redirect(`/parametres/examens?loinc=${n}`);
 }
 
 /** Catalogue de départ courant au Sénégal : prix indicatifs, à ajuster. */

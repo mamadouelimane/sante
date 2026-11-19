@@ -20,7 +20,7 @@ export type Staff = {
   clinic: { id: string; name: string; address: string | null; phone: string | null; email: string | null; logo_url: string | null; require_mfa?: boolean; idle_minutes?: number; is_demo?: boolean };
 };
 
-export type LabParam = { name: string; unit?: string; min?: number | null; max?: number | null; crit_min?: number | null; crit_max?: number | null };
+export type LabParam = { name: string; unit?: string; min?: number | null; max?: number | null; crit_min?: number | null; crit_max?: number | null; loinc?: string | null };
 
 export const CLINICAL: Role[] = ["admin", "medecin", "infirmier"];
 export const LAB_ROLES: Role[] = ["admin", "medecin", "infirmier", "labo"];

@@ -24,8 +24,29 @@ export async function saveResults(id: string, f: FormData) {
     if (m && String(v).trim()) (results[m[1]] ??= {})[m[2]] = String(v).trim();
   }
   const validate = f.get("validate") === "1";
+  const comment = str(f.get("comment"));
+  let override = "";
+  let refusal: string | null = null;
+  if (validate) {
+    // contrôle qualité du jour rejeté : validation refusée, sauf dérogation motivée
+    const { data: items } = await supabase.from("lab_order_items").select("test_id, test_name").eq("order_id", id);
+    const tids = [...new Set((items ?? []).map((i) => i.test_id).filter((x): x is string => !!x))];
+    const { data: qc } = tids.length ? await supabase.rpc("lab_qc_today", { p_tests: tids }) : { data: [] };
+    const rej = ((qc ?? []) as { test_id: string; status: string }[]).filter((q) => q.status === "rejete").map((q) => (items ?? []).find((i) => i.test_id === q.test_id)?.test_name);
+    if (rej.length) {
+      if (f.get("qc_override") !== "1") refusal = `Contrôle qualité du jour rejeté (${rej.join(", ")}) : les résultats sont enregistrés mais ne peuvent pas être validés. Réalisez l'action corrective et repassez le contrôle, ou cochez la dérogation en motivant votre décision.`;
+      else if ((comment ?? "").length < 10) refusal = "Dérogation au contrôle qualité : indiquez le motif dans le commentaire du biologiste (les résultats sont enregistrés).";
+      else override = `\n[Validé malgré le contrôle qualité rejeté (${rej.join(", ")}) par ${staff.full_name} le ${new Date().toLocaleString("fr-FR", { timeZone: "Africa/Dakar" })}]`;
+    }
+  }
+  if (refusal) {
+    // les valeurs saisies ne sont pas perdues : enregistrées sans validation
+    const { error } = await supabase.from("lab_results").upsert({ order_id: id, clinic_id: staff.clinic_id, results, comment });
+    if (!error) await supabase.from("lab_orders").update({ status: "resultats" }).eq("id", id);
+    redirect(`/labo/${id}?erreur=${encodeURIComponent(error?.message ?? refusal)}`);
+  }
   const { error } = await supabase.from("lab_results").upsert({
-    order_id: id, clinic_id: staff.clinic_id, results, comment: str(f.get("comment")),
+    order_id: id, clinic_id: staff.clinic_id, results, comment: ((comment ?? "") + override).trim() || null,
     ...(validate ? { validated_by: staff.id, validated_at: new Date().toISOString() } : {}),
   });
   if (error) redirect(`/labo/${id}?erreur=${encodeURIComponent(error.message)}`);
