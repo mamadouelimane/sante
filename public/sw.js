@@ -3,7 +3,7 @@
 // la fiche de secours et les pages de soins déjà consultées sont servies, sinon la page « hors ligne ».
 const STATIC = "gs-static-v1";
 const PAGES = "gs-pages-v1";
-const KEEP = ["/secours", "/soins", "/hors-ligne"];
+const KEEP = ["/secours", "/soins", "/hors-ligne", "/chevet"];
 
 // la page « hors ligne » et tous les fichiers dont elle a besoin pour s'afficher sans réseau
 function cacheOfflinePage() {
