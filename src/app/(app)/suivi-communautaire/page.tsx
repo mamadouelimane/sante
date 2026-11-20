@@ -28,7 +28,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <PageHeader title="Perdus de vue et relances" subtitle="Patients en retard de plus de 7 jours : programmes, planification familiale, rendez-vous manqués"
-        actions={<LinkButton variant="secondary" href="/suivi-communautaire/visites">Visites à domicile{s.visites_planifiees ? ` (${s.visites_planifiees})` : ""}</LinkButton>} />
+        actions={<><LinkButton variant="secondary" href="/suivi-communautaire/agents">Agents communautaires</LinkButton><LinkButton variant="secondary" href="/suivi-communautaire/visites">Visites à domicile{s.visites_planifiees ? ` (${s.visites_planifiees})` : ""}</LinkButton></>} />
       {sp.ok && <Notice tone="ok">{sp.ok === "planifiee" ? "Visite à domicile planifiée : elle figure sur la feuille de route." : "Relance enregistrée."}</Notice>}
       {(sp.erreur || error) && <Notice tone="danger">{sp.erreur ?? error?.message}</Notice>}
       <div className="mb-6 grid gap-4 sm:grid-cols-4" data-stats>
