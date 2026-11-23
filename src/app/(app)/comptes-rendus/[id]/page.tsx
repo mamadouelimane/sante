@@ -8,6 +8,8 @@ import { logAccess } from "@/lib/refs";
 import { dateTimeFr, fullName } from "@/lib/format";
 import { REPORT_KIND } from "@/lib/clinical-reports";
 import { deleteDraft, saveReport, signReport } from "../actions";
+import { Dictation } from "@/components/dictation";
+import { aiOn, getAi } from "@/lib/ai-settings";
 
 export const metadata = { title: "Compte rendu" };
 const OK: Record<string, string> = { cree: "Brouillon créé.", enregistre: "Brouillon enregistré.", signe: "Compte rendu signé électroniquement : il est désormais figé." };
@@ -18,6 +20,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const staff = await getStaff();
   if (!can(staff, ["admin", "medecin", "infirmier", "imagerie"])) notFound();
   const supabase = await createClient();
+  const dictee = aiOn(await getAi(supabase), "dictee");
   const { data: r } = await supabase.from("clinical_reports")
     .select("*, patient:patients(id, first_name, last_name, file_number), author:profiles!clinical_reports_author_id_fkey(id, full_name), amends:amends_id(id, number)")
     .eq("id", id).maybeSingle();
@@ -49,6 +52,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <form action={saveReport.bind(null, id)} className="flex flex-col gap-3">
             <Field label="Titre"><Input name="title" defaultValue={r.title} required /></Field>
             <Field label="Contenu"><Textarea name="body" defaultValue={r.body} className="min-h-[28rem] font-mono text-sm" /></Field>
+            {dictee && <Dictation target="body" label="compte rendu" />}
             <div><Submit variant="secondary">Enregistrer le brouillon</Submit></div>
             <div className="flex flex-wrap items-end gap-3 border-t border-line pt-4" data-signature>
               <Field label="Mot de passe (signature électronique)" hint="Votre mot de passe confirme votre identité ; le texte affiché est enregistré, figé et horodaté."><Input type="password" name="password" autoComplete="current-password" /></Field>

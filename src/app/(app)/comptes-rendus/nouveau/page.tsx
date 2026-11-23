@@ -6,6 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { age, dateFr, fullName } from "@/lib/format";
 import { fillTemplate, REPORT_KIND, type ReportCtx } from "@/lib/clinical-reports";
 import { createReport } from "../actions";
+import { Dictation } from "@/components/dictation";
+import { aiOn, getAi } from "@/lib/ai-settings";
 
 export const metadata = { title: "Nouveau compte rendu" };
 
@@ -14,6 +16,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const sp = await searchParams;
   if (!sp.patient) return <Notice tone="warn">Ouvrez le compte rendu depuis le dossier d&apos;un patient, une consultation ou un séjour.</Notice>;
   const supabase = await createClient();
+  const dictee = aiOn(await getAi(supabase), "dictee");
   const [{ data: p }, { data: templates }, visit, stay, amended] = await Promise.all([
     supabase.from("patients").select("id, first_name, last_name, file_number, birth_date, allergies, conditions").eq("id", sp.patient).maybeSingle(),
     supabase.from("report_templates").select("id, name, specialty, kind, body").eq("active", true).order("specialty").order("name"),
@@ -65,6 +68,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           <Field label="Contenu" hint="Les champs « … » restent à compléter.">
             <Textarea name="body" className="min-h-[28rem] font-mono text-sm" defaultValue={am ? "Correction / complément :\n\n" : tpl ? fillTemplate(tpl.body, ctx) : ""} />
           </Field>
+          {dictee && <Dictation target="body" label="compte rendu" />}
           <div><Submit>Enregistrer le brouillon</Submit></div>
         </form>
       </Card>

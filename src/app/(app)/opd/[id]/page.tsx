@@ -11,6 +11,8 @@ import { CLINICAL } from "@/lib/types";
 import { saveConsultation } from "../actions";
 import { DiagnosesPanel, IcdDatalist } from "@/components/diagnoses-panel";
 import { ClinicalAssistant } from "@/components/clinical-assistant";
+import { Dictation } from "@/components/dictation";
+import { aiOn, getAi } from "@/lib/ai-settings";
 
 const VITALS: [string, string, string][] = [
   ["ta", "Tension (mmHg)", "120/80"], ["temperature", "Température (°C)", "37,2"], ["pouls", "Pouls (bpm)", "72"],
@@ -23,6 +25,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { id } = await params;
   const sp = await searchParams;
   const supabase = await createClient();
+  const dictee = aiOn(await getAi(supabase), "dictee");
   const { data: v } = await supabase.from("opd_visits")
     .select("id, status, reason, visit_date, patient:patients(id, first_name, last_name, file_number, sex, birth_date, phone), doctor:profiles(full_name)")
     .eq("id", id).maybeSingle();
@@ -78,6 +81,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <Card title="Examen clinique">
             <div className="flex flex-col gap-4">
               <Field label="Observations"><Textarea name="notes" defaultValue={note?.notes ?? ""} rows={5} /></Field>
+              {dictee && <Dictation target="notes" label="observation" />}
               <Field label="Diagnostic en clair (complément)" hint="Le diagnostic codé CIM-10 se saisit dans le cadre ci-dessus."><Input name="diagnosis" defaultValue={note?.diagnosis ?? ""} /></Field>
               <Field label="Ordonnance" hint="Un médicament par ligne : nom, dosage, posologie, durée"><Textarea name="prescription" defaultValue={note?.prescription ?? ""} rows={5} /></Field>
             </div>

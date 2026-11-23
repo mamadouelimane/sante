@@ -8,6 +8,8 @@ import { age, dateTimeFr, fcfa, fullName } from "@/lib/format";
 import { IMAGING_STATUS, MODALITY } from "@/lib/labels";
 import { addAddendum, cancelImaging, performImaging, requestRemoteReading, saveReport, scheduleImaging } from "../actions";
 import { viewerLink } from "@/lib/pacs";
+import { Dictation } from "@/components/dictation";
+import { aiOn, getAi } from "@/lib/ai-settings";
 
 export const metadata = { title: "Examen d'imagerie" };
 const OK: Record<string, string> = {
@@ -21,6 +23,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { id } = await params;
   const sp = await searchParams;
   const supabase = await createClient();
+  const dictee = aiOn(await getAi(supabase), "dictee");
   const { data: o } = await supabase.from("imaging_orders")
     .select("*, patient:patients(id, first_name, last_name, file_number, sex, birth_date, allergies), requester:profiles!imaging_orders_requested_by_fkey(full_name), performer:profiles!imaging_orders_performed_by_fkey(full_name), validator:profiles!imaging_orders_validated_by_fkey(full_name), exam:imaging_exams(preparation)")
     .eq("id", id).maybeSingle();
@@ -100,6 +103,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               ) : (
                 <form action={saveReport.bind(null, id)} className="flex flex-col gap-3">
                   <Field label="Résultats"><Textarea name="findings" rows={6} defaultValue={o.findings ?? ""} /></Field>
+                  {dictee && <Dictation target="findings" label="résultats d'imagerie" />}
                   <Field label="Conclusion *"><Textarea name="conclusion" rows={3} defaultValue={o.conclusion ?? ""} /></Field>
                   <Field label="Lien vers les images (PACS)"><Input name="pacs_url" type="url" defaultValue={o.pacs_url ?? ""} placeholder="https://…" /></Field>
                   <label className="flex items-center gap-2 text-sm font-semibold text-danger"><input type="checkbox" name="critical" value="1" defaultChecked={o.critical} className="h-4 w-4" />Résultat critique : alerter immédiatement le prescripteur</label>

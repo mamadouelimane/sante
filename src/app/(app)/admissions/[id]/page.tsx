@@ -14,6 +14,8 @@ import { CLINICAL } from "@/lib/types";
 import { DiagnosesPanel, IcdDatalist } from "@/components/diagnoses-panel";
 import { ClinicalAssistant } from "@/components/clinical-assistant";
 import { billStay } from "../../factures/actions";
+import { Dictation } from "@/components/dictation";
+import { aiOn, getAi } from "@/lib/ai-settings";
 
 export const metadata = { title: "Séjour" };
 const OK: Record<string, string> = { admis: "Patient admis : le lit est maintenant occupé.", transfere: "Transfert effectué : l'ancien lit passe en nettoyage.", sorti: "Sortie enregistrée : le lit passe en nettoyage.", modifie: "Séjour mis à jour.", diagnostic: "Diagnostic ajouté.", diagnostic_maj: "Diagnostic mis à jour.", suggestion_ecartee: "Suggestion écartée : elle ne sera plus proposée pour ce séjour.", avis_synthese: "Merci, votre avis sur la synthèse est enregistré.", mdo: "Diagnostic ajouté. Maladie à déclaration obligatoire : une fiche de notification est ouverte dans Surveillance et la direction est alertée." };
@@ -23,6 +25,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const sp = await searchParams;
   const staff = await requireRole([...WARD_ROLES, "direction"]);
   const supabase = await createClient();
+  const dictee = aiOn(await getAi(supabase), "dictee");
   const { data: a } = await supabase.from("admissions")
     .select("*, patient:patients(id, first_name, last_name, file_number, birth_date, sex, phone, allergies, conditions, blood_group, payer_id, coverage_rate, rights_until, payer:payers(name)), ward:wards(id, name, daily_rate), bed:beds(id, number, room), doctor:profiles!admissions_doctor_id_fkey(id, full_name)")
     .eq("id", id).maybeSingle();
@@ -128,6 +131,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 <Field label="Diagnostic de sortie en clair" hint="Le diagnostic principal codé CIM-10 est obligatoire (cadre ci-dessus)."><Input name="diagnosis" defaultValue={a.diagnosis ?? ""} /></Field>
                 <Field label="Compte rendu de sortie *" className="sm:col-span-2">
                   <Textarea name="discharge_summary" required placeholder="Évolution, traitement de sortie, rendez-vous de contrôle…" />
+                  {dictee && <Dictation target="discharge_summary" label="compte rendu de sortie" />}
                 </Field>
                 <div className="sm:col-span-2"><Submit variant="danger">Enregistrer la sortie</Submit></div>
               </form>
