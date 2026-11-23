@@ -37,10 +37,10 @@ export const MODULES: Module[] = [
     parts: [["/patients", "Patients"], ["/rendez-vous", "Rendez-vous"], ["/salle-attente", "Salle d'attente"], ["/borne", "Borne"]] },
   { code: "M2", pole: "medecine", title: "Consultations et dossier médical", subtitle: "Le dossier du soignant", href: "/opd",
     text: "Constantes, examen, diagnostic codé CIM, ordonnance sécurisée, comptes rendus signés, courbes, vaccination, certificats.",
-    parts: [["/opd", "Consultations"], ["/comptes-rendus", "Comptes rendus"], ["/references", "Références"], ["/telesante", "Télésanté"]] },
+    parts: [["/opd", "Consultations"], ["/comptes-rendus", "Comptes rendus"], ["/messagerie", "Messagerie patients"], ["/references", "Références"], ["/telesante", "Télésanté"]] },
   { code: "M3", pole: "urgences", title: "Urgences", subtitle: "Tri, délais et plan blanc", href: "/urgences",
-    text: "Tri N1 à N5 avec délais cibles, scores de gravité, tableau mural en temps réel, orientation et admission pré-remplie, plan blanc.",
-    parts: [["/urgences", "Urgences"], ["/urgences/tableau", "Tableau mural"], ["/urgences/plan-blanc", "Plan blanc"]] },
+    text: "Régulation des appels et ambulances géolocalisées, tri N1 à N5 avec délais cibles, scores de gravité, tableau mural, plan blanc.",
+    parts: [["/urgences", "Urgences"], ["/urgences/tableau", "Tableau mural"], ["/samu", "SAMU et ambulances"], ["/urgences/plan-blanc", "Plan blanc"]] },
   { code: "M4", pole: "medecine", title: "Hospitalisation et soins", subtitle: "Lits, soins et chevet", href: "/admissions",
     text: "Admissions, tableau des lits, plan de soins, administration des médicaments par scan, score de dégradation, application Chevet et relève.",
     parts: [["/admissions", "Hospitalisations"], ["/lits", "Lits"], ["/soins", "Soins infirmiers"], ["/chevet", "Chevet (mobile)"]] },
@@ -72,7 +72,7 @@ export const MODULES: Module[] = [
 
 /** Santé connectée : ce qui sort des murs de l'hôpital. */
 export const CONNECTED = [
-  { title: "Portail patient", text: "Résultats, ordonnances, factures et rendez-vous, avec paiement en ligne.", href: "/portail" },
+  { title: "Application « Ma santé »", text: "L'espace patient s'installe sur le téléphone : résultats, rendez-vous, carnet de santé, paiement et messages à l'équipe.", href: "/portail" },
   { title: "Application des agents communautaires", text: "Visites à domicile sans réseau, conduite à tenir de l'OMS, références vers l'hôpital.", href: "/asc" },
   { title: "Téléconsultation et télé-expertise", text: "Consultation vidéo sans application à installer, avis d'un spécialiste à distance.", href: "/telesante" },
   { title: "Chevet", text: "Le téléphone du soignant au lit du patient : bracelet, doses, constantes, relève.", href: "/chevet" },
@@ -82,8 +82,8 @@ export const CONNECTED = [
 
 /** Prochaines étapes de la feuille de route. */
 export const NEXT = [
-  { title: "Ambulances et SAMU", text: "Régulation des appels et position des ambulances." },
-  { title: "Messagerie avec l'équipe", text: "Échanges sécurisés entre patients et soignants." },
+  { title: "Traçabilité GS1", text: "Lecture des codes DataMatrix des boîtes et alerte sur les faux médicaments." },
+  { title: "Dictée vocale", text: "Dictée des observations en français et en wolof." },
   { title: "Assistant en wolof", text: "Orientation et rappels par un assistant qui parle wolof." },
   { title: "Aide au diagnostic", text: "Résumé du dossier, aide au codage, lecture assistée des radiographies." },
 ];
@@ -97,8 +97,9 @@ export const PATHS: { verb: string; pole: string; items: [string, string, string
   { verb: "Soigner", pole: "medecine", items: [
     ["Mener une consultation", "/opd", "Médecins"], ["Prescrire un traitement", "/prescriptions/nouvelle", "Médecins"],
     ["Rédiger et signer un compte rendu", "/comptes-rendus/nouveau", "Médecins"], ["Demander l'avis d'un spécialiste", "/telesante/expertise/nouvelle", "Médecins"],
-    ["Organiser une téléconsultation", "/telesante/nouvelle", "Médecins, accueil"], ["Orienter vers un autre établissement", "/references/nouvelle", "Médecins"] ] },
+    ["Organiser une téléconsultation", "/telesante/nouvelle", "Médecins, accueil"], ["Répondre aux messages des patients", "/messagerie", "Soignants, accueil"], ["Orienter vers un autre établissement", "/references/nouvelle", "Médecins"] ] },
   { verb: "Prendre en charge une urgence", pole: "urgences", items: [
+    ["Réguler un appel d'urgence", "/samu/appel/nouveau", "Médecins, infirmiers, permanenciers"], ["Suivre les ambulances", "/samu", "Régulation"],
     ["Trier un patient à l'arrivée", "/urgences", "Infirmiers"], ["Suivre les délais en temps réel", "/urgences/tableau", "Équipe des urgences"],
     ["Déclencher le plan blanc", "/urgences/plan-blanc", "Direction, médecins"], ["Analyser les passages", "/urgences/statistiques", "Direction"] ] },
   { verb: "Hospitaliser", pole: "medecine", items: [
