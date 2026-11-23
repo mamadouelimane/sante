@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 const TABS = [
   ["/parametres", "Clinique"], ["/parametres/personnel", "Personnel"], ["/parametres/departements", "Départements"],
   ["/parametres/services", "Services"], ["/parametres/forfaits", "Forfaits"], ["/parametres/examens", "Examens labo"], ["/parametres/modeles-cr", "Modèles de comptes rendus"],
-  ["/parametres/payeurs", "Organismes payeurs"], ["/parametres/tarifs", "Tarifs et gratuités"], ["/parametres/etablissements", "Établissements partenaires"], ["/parametres/unites", "Unités et lits"], ["/parametres/interoperabilite", "Interopérabilité"], ["/parametres/connecteurs", "Connecteurs nationaux"], ["/parametres/terminologies", "Terminologies"],
+  ["/parametres/payeurs", "Organismes payeurs"], ["/parametres/tarifs", "Tarifs et gratuités"], ["/parametres/etablissements", "Établissements partenaires"], ["/parametres/unites", "Unités et lits"], ["/parametres/interoperabilite", "Interopérabilité"], ["/parametres/connecteurs", "Connecteurs nationaux"], ["/parametres/openhim", "OpenHIM"], ["/parametres/terminologies", "Terminologies"],
   ["/parametres/paiements", "Paiement mobile"], ["/parametres/messages", "Rappels SMS"], ["/parametres/rendez-vous-en-ligne", "Rendez-vous en ligne"], ["/parametres/import", "Reprise de données"], ["/parametres/sauvegardes", "Sauvegardes"], ["/parametres/supervision", "Supervision"],
 ];
 export function SettingsNav() {
