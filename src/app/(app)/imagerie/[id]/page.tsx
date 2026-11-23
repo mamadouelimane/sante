@@ -6,7 +6,8 @@ import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { age, dateTimeFr, fcfa, fullName } from "@/lib/format";
 import { IMAGING_STATUS, MODALITY } from "@/lib/labels";
-import { addAddendum, cancelImaging, performImaging, requestRemoteReading, saveReport, scheduleImaging } from "../actions";
+import { addAddendum, cancelImaging, decideAiRead, performImaging, requestRemoteReading, saveReport, scheduleImaging } from "../actions";
+import { RadioAiUpload } from "@/components/radio-ai";
 import { viewerLink } from "@/lib/pacs";
 import { Dictation } from "@/components/dictation";
 import { aiOn, getAi } from "@/lib/ai-settings";
@@ -15,7 +16,7 @@ export const metadata = { title: "Examen d'imagerie" };
 const OK: Record<string, string> = {
   demandee: "Demande envoyée au service d'imagerie.", planifiee: "Rendez-vous enregistré.", realisee: "Examen réalisé : il attend le compte rendu.",
   brouillon: "Compte rendu enregistré (brouillon).", validee: "Compte rendu validé et signé : il est visible par le prescripteur.",
-  addendum: "Addendum ajouté.", annulee: "Demande annulée.",
+  addendum: "Addendum ajouté.", ia_reprise: "Pré-lecture reprise dans le brouillon du compte rendu : corrigez-la avant de valider.", ia_ecartee: "Pré-lecture écartée.", annulee: "Demande annulée.",
 };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
@@ -23,7 +24,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { id } = await params;
   const sp = await searchParams;
   const supabase = await createClient();
-  const dictee = aiOn(await getAi(supabase), "dictee");
+  const ai = await getAi(supabase);
+  const dictee = aiOn(ai, "dictee");
   const { data: o } = await supabase.from("imaging_orders")
     .select("*, patient:patients(id, first_name, last_name, file_number, sex, birth_date, allergies), requester:profiles!imaging_orders_requested_by_fkey(full_name), performer:profiles!imaging_orders_performed_by_fkey(full_name), validator:profiles!imaging_orders_validated_by_fkey(full_name), exam:imaging_exams(preparation)")
     .eq("id", id).maybeSingle();
@@ -40,6 +42,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     supabase.from("partner_facilities").select("id, name").eq("active", true).not("linked_clinic_id", "is", null).order("name"),
   ]);
   const viewer = viewerLink(pacs?.viewer_url, o.study_uid);
+  const radioAi = aiOn(ai, "radio") && o.modality === "radiographie" && can(staff, ["admin", "medecin", "imagerie"]);
+  const { data: reads } = radioAi || o.status === "validee"
+    ? await supabase.from("imaging_ai_reads").select("id, provider, model, quality, tb_suspicion, urgent, findings, conclusion, anomalies, limits, decision, decision_note, created_at, decider:profiles!imaging_ai_reads_decided_by_fkey(full_name)").eq("order_id", id).order("created_at", { ascending: false })
+    : { data: [] };
+  const TB: Record<string, string> = { faible: "Faible", moderee: "Modérée", forte: "Forte", non_evaluable: "Non évaluable" };
 
   return (
     <>
@@ -82,6 +89,40 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 <Submit variant="secondary">Demander la lecture</Submit>
               </form>
               <p className="mt-2 text-xs text-muted">Le cas est transmis anonymisé avec le lien de la visionneuse ; le compte rendu reste rédigé et signé ici à partir de l&apos;avis reçu.</p>
+            </Card>
+          )}
+
+          {((radioAi && o.status === "realisee") || (reads ?? []).length > 0) && (
+            <Card title="Pré-lecture par l'intelligence artificielle">
+              <div className="flex flex-col gap-3 text-sm" data-ai-reads>
+                <p className="text-xs text-muted">Aide à la lecture : elle ne remplace pas l&apos;interprétation du radiologue, seul signataire du compte rendu. L&apos;image envoyée n&apos;est pas conservée.</p>
+                {(reads ?? []).map((r) => (
+                  <div key={r.id} className="rounded-lg border border-line p-3" data-ai-read={r.decision ?? "en_attente"}>
+                    <div className="flex flex-wrap items-center gap-1">
+                      <Badge tone={r.tb_suspicion === "forte" ? "danger" : r.tb_suspicion === "moderee" ? "warn" : "neutral"}>Suspicion de tuberculose : {TB[r.tb_suspicion ?? "non_evaluable"]}</Badge>
+                      {r.urgent && <Badge tone="danger">Signe d&apos;urgence</Badge>}
+                      <Badge tone={r.quality === "insuffisante" ? "warn" : "neutral"}>Qualité {r.quality}</Badge>
+                      <span className="text-xs text-muted">{dateTimeFr(r.created_at)} · {r.provider} {r.model}</span>
+                    </div>
+                    <p className="mt-2 whitespace-pre-wrap">{r.findings}</p>
+                    <p className="mt-1 font-semibold">{r.conclusion}</p>
+                    {(r.anomalies as { zone: string; description: string }[]).length > 0 && <ul className="mt-1 list-disc pl-5 text-xs">{(r.anomalies as { zone: string; description: string }[]).map((a, i) => <li key={i}>{a.zone} : {a.description}</li>)}</ul>}
+                    {r.limits && <p className="mt-1 text-xs text-muted">Limites : {r.limits}</p>}
+                    {r.decision ? (
+                      <p className="mt-2 text-xs text-muted">{r.decision === "reprise" ? "Reprise dans le compte rendu" : `Écartée${r.decision_note ? ` : ${r.decision_note}` : ""}`} par {who(r.decider)}</p>
+                    ) : o.status === "realisee" && tech && (
+                      <div className="mt-2 flex flex-wrap items-end gap-2">
+                        <form action={decideAiRead.bind(null, id, r.id, "reprise")}><Submit variant="secondary" pendingText="…">Reprendre dans le compte rendu</Submit></form>
+                        <form action={decideAiRead.bind(null, id, r.id, "ecartee")} className="flex flex-wrap items-end gap-2">
+                          <Input name="note" placeholder="Motif (ex. : cliché mal centré)" className="w-56" />
+                          <Submit variant="ghost" pendingText="…">Écarter</Submit>
+                        </form>
+                      </div>
+                    )}
+                  </div>
+                ))}
+                {radioAi && o.status === "realisee" && <RadioAiUpload orderId={id} />}
+              </div>
             </Card>
           )}
 

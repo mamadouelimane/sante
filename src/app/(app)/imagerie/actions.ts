@@ -125,3 +125,23 @@ export async function requestRemoteReading(orderId: string, f: FormData) {
   if (error) redirect(`/imagerie/${orderId}?erreur=${encodeURIComponent(error.message)}`);
   redirect(`/telesante/expertise/${data}?ok=envoyee`);
 }
+
+/** Le radiologue reprend la pré-lecture (copiée en brouillon, à corriger) ou l'écarte avec un motif. */
+export async function decideAiRead(id: string, readId: string, decision: "reprise" | "ecartee", f: FormData) {
+  await requireRole(["admin", "medecin", "imagerie"]);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("decide_ai_read", { p_read: readId, p_decision: decision, p_note: str(f.get("note")) });
+  if (error) back(id, `erreur=${msg(error.message)}`);
+  if (decision === "reprise") {
+    const [{ data: r }, { data: o }] = await Promise.all([
+      supabase.from("imaging_ai_reads").select("findings, conclusion").eq("id", readId).single(),
+      supabase.from("imaging_orders").select("findings, conclusion").eq("id", id).single(),
+    ]);
+    await supabase.from("imaging_orders").update({
+      findings: o?.findings?.trim() ? `${o.findings.trimEnd()}\n\n${r!.findings}` : r!.findings,
+      conclusion: o?.conclusion?.trim() ? o.conclusion : r!.conclusion,
+    }).eq("id", id);
+  }
+  revalidatePath(`/imagerie/${id}`);
+  back(id, `ok=${decision === "reprise" ? "ia_reprise" : "ia_ecartee"}`);
+}
