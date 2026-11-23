@@ -23,6 +23,10 @@ export default async function Page({ params }: { params: Promise<{ code: string 
     if (dc) return <Death d={dc as Dc} />;
     const { data: iv } = await supabase.rpc("verify_invoice", { p_code: code });
     if (iv) return <Invoice i={iv as Iv} />;
+    if (/^FC-/i.test(code)) {
+      const { data: fc } = await supabase.rpc("verify_training_certificate", { p_code: code });
+      if (fc) return <Training t={fc as Fc} />;
+    }
   }
   return (
     <main className="mx-auto max-w-lg px-4 py-16">
@@ -151,6 +155,26 @@ function Invoice({ i }: { i: Iv }) {
         </dl>
         {i.payments.length > 0 && <ul className="mt-3 text-sm">{i.payments.map((p, k) => <li key={k}>{dateFr(p.at)} · {F(p.amount)} ({p.method})</li>)}</ul>}
         <p className="mt-4 text-xs text-muted">Comparez ces montants avec le document présenté : toute différence signale une falsification.</p>
+      </div>
+    </main>
+  );
+}
+
+type Fc = { agent: string; formation: string; heures: number; date: string; etablissement: string; valable_jusqu_au: string | null };
+function Training({ t }: { t: Fc }) {
+  const valid = !t.valable_jusqu_au || t.valable_jusqu_au >= new Date().toISOString().slice(0, 10);
+  return (
+    <main className="mx-auto max-w-lg px-4 py-16">
+      <div className="text-xs uppercase tracking-widest text-muted">Gravity Santé · vérification</div>
+      <div className={`mt-4 rounded-xl border-2 bg-white p-6 ${valid ? "border-ok" : "border-warn"}`} data-verify={valid ? "formation" : "formation-expiree"}>
+        <h1 className={`text-xl font-bold ${valid ? "text-ok" : "text-warn"}`}>{valid ? "Attestation de formation authentique" : "Attestation authentique, validité dépassée"}</h1>
+        <dl className="mt-4 space-y-1 text-sm">
+          <div><dt className="inline text-muted">Agent : </dt><dd className="inline font-semibold">{t.agent}</dd></div>
+          <div><dt className="inline text-muted">Formation : </dt><dd className="inline">{t.formation} ({t.heures} h)</dd></div>
+          <div><dt className="inline text-muted">Suivie le : </dt><dd className="inline">{dateFr(t.date)}</dd></div>
+          {t.valable_jusqu_au && <div><dt className="inline text-muted">Valable jusqu&apos;au : </dt><dd className="inline">{dateFr(t.valable_jusqu_au)}</dd></div>}
+          <div><dt className="inline text-muted">Établissement : </dt><dd className="inline">{t.etablissement}</dd></div>
+        </dl>
       </div>
     </main>
   );
