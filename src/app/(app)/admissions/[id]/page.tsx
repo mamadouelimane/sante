@@ -12,10 +12,11 @@ import { BILLING, WARD_ROLES } from "@/lib/types";
 import { dischargePatient, transferBed, updateStay } from "../actions";
 import { CLINICAL } from "@/lib/types";
 import { DiagnosesPanel, IcdDatalist } from "@/components/diagnoses-panel";
+import { ClinicalAssistant } from "@/components/clinical-assistant";
 import { billStay } from "../../factures/actions";
 
 export const metadata = { title: "Séjour" };
-const OK: Record<string, string> = { admis: "Patient admis : le lit est maintenant occupé.", transfere: "Transfert effectué : l'ancien lit passe en nettoyage.", sorti: "Sortie enregistrée : le lit passe en nettoyage.", modifie: "Séjour mis à jour.", diagnostic: "Diagnostic ajouté.", diagnostic_maj: "Diagnostic mis à jour.", mdo: "Diagnostic ajouté. Maladie à déclaration obligatoire : une fiche de notification est ouverte dans Surveillance et la direction est alertée." };
+const OK: Record<string, string> = { admis: "Patient admis : le lit est maintenant occupé.", transfere: "Transfert effectué : l'ancien lit passe en nettoyage.", sorti: "Sortie enregistrée : le lit passe en nettoyage.", modifie: "Séjour mis à jour.", diagnostic: "Diagnostic ajouté.", diagnostic_maj: "Diagnostic mis à jour.", suggestion_ecartee: "Suggestion écartée : elle ne sera plus proposée pour ce séjour.", avis_synthese: "Merci, votre avis sur la synthèse est enregistré.", mdo: "Diagnostic ajouté. Maladie à déclaration obligatoire : une fiche de notification est ouverte dans Surveillance et la direction est alertée." };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const { id } = await params;
@@ -110,6 +111,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <>
               <IcdDatalist />
               <DiagnosesPanel patientId={p.id} admissionId={id} back={`/admissions/${id}`} editable={open && can(staff, CLINICAL)} title="Diagnostics du séjour (CIM-10)" />
+              {can(staff, ["admin", "medecin", "infirmier"]) && <ClinicalAssistant patientId={p.id} admissionId={id} back={`/admissions/${id}`} editable={open}
+                text={[a.reason, a.diagnosis, a.discharge_summary].filter(Boolean).join(". ")} />}
             </>
           )}
           {open && writable && (

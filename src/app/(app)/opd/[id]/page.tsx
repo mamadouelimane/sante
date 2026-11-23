@@ -10,12 +10,13 @@ import { IMAGING_STATUS, LAB_STATUS, OPD_STATUS } from "@/lib/labels";
 import { CLINICAL } from "@/lib/types";
 import { saveConsultation } from "../actions";
 import { DiagnosesPanel, IcdDatalist } from "@/components/diagnoses-panel";
+import { ClinicalAssistant } from "@/components/clinical-assistant";
 
 const VITALS: [string, string, string][] = [
   ["ta", "Tension (mmHg)", "120/80"], ["temperature", "Température (°C)", "37,2"], ["pouls", "Pouls (bpm)", "72"],
   ["spo2", "SpO₂ (%)", "98"], ["poids", "Poids (kg)", "70"], ["taille", "Taille (cm)", "170"], ["glycemie", "Glycémie (g/L)", "1,0"],
 ];
-const OK: Record<string, string> = { enregistre: "Consultation enregistrée.", examens: "Consultation enregistrée et examens demandés au laboratoire.", diagnostic: "Diagnostic ajouté.", diagnostic_maj: "Diagnostic mis à jour.", mdo: "Diagnostic ajouté. Maladie à déclaration obligatoire : une fiche de notification est ouverte dans Surveillance et la direction est alertée." };
+const OK: Record<string, string> = { enregistre: "Consultation enregistrée.", examens: "Consultation enregistrée et examens demandés au laboratoire.", diagnostic: "Diagnostic ajouté.", diagnostic_maj: "Diagnostic mis à jour.", suggestion_ecartee: "Suggestion écartée : elle ne sera plus proposée pour cette consultation.", avis_synthese: "Merci, votre avis sur la synthèse est enregistré.", mdo: "Diagnostic ajouté. Maladie à déclaration obligatoire : une fiche de notification est ouverte dans Surveillance et la direction est alertée." };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const staff = await requireRole(CLINICAL);
@@ -62,6 +63,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <IcdDatalist />
       <div className="mb-6 grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2"><DiagnosesPanel patientId={patient.id} visitId={id} back={`/opd/${id}`} /></div>
+        <ClinicalAssistant patientId={patient.id} visitId={id} back={`/opd/${id}`} editable={!done || staff.role === "medecin" || staff.role === "admin"}
+          text={[v.reason, note?.notes, note?.diagnosis].filter(Boolean).join(". ")} />
       </div>
       <form action={save} className="grid gap-6 lg:grid-cols-3">
         <div className="flex flex-col gap-6 lg:col-span-2">

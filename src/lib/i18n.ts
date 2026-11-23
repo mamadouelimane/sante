@@ -105,7 +105,7 @@ export const NAV_EN: Record<string, string> = {
   "/": "Dashboard", "/pilotage": "Management", "/patients": "Patients", "/services": "Departments", "/urgences": "Emergency",
   "/rendez-vous": "Appointments", "/opd": "Consultations", "/salle-attente": "Waiting room", "/comptes-rendus": "Reports",
   "/programmes": "Health programmes", "/suivi-communautaire": "Lost to follow-up", "/deces": "Deaths and mortuary",
-  "/soins": "Nursing care", "/messagerie": "Patient messages", "/samu": "EMS and ambulances", "/sterilisation": "Sterilisation", "/restauration": "Catering", "/hygiene": "Cleaning and hygiene", "/formation-continue": "Continuing education", "/previsions": "Forecasts", "/modules": "Hospital modules", "/chevet": "Bedside (mobile)", "/maternite": "Mother and child", "/banque-de-sang": "Blood bank", "/dialyse": "Haemodialysis", "/bloc": "Operating theatre", "/admissions": "Inpatients",
+  "/soins": "Nursing care", "/messagerie": "Patient messages", "/samu": "EMS and ambulances", "/sterilisation": "Sterilisation", "/restauration": "Catering", "/hygiene": "Cleaning and hygiene", "/formation-continue": "Continuing education", "/previsions": "Forecasts", "/assistant": "Clinical assistant", "/modules": "Hospital modules", "/chevet": "Bedside (mobile)", "/maternite": "Mother and child", "/banque-de-sang": "Blood bank", "/dialyse": "Haemodialysis", "/bloc": "Operating theatre", "/admissions": "Inpatients",
   "/lits": "Beds", "/pharmacie": "Pharmacy", "/labo": "Laboratory", "/imagerie": "Imaging", "/factures": "Billing",
   "/devis": "Quotes", "/caisse": "Cash desk", "/tiers-payant": "Third-party payers", "/qualite": "Quality",
   "/references": "Referrals", "/telesante": "Telehealth", "/surveillance": "Surveillance", "/achats": "Purchasing",

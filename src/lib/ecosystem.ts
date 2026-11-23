@@ -37,7 +37,7 @@ export const MODULES: Module[] = [
     parts: [["/patients", "Patients"], ["/rendez-vous", "Rendez-vous"], ["/salle-attente", "Salle d'attente"], ["/borne", "Borne"]] },
   { code: "M2", pole: "medecine", title: "Consultations et dossier médical", subtitle: "Le dossier du soignant", href: "/opd",
     text: "Constantes, examen, diagnostic codé CIM, ordonnance sécurisée, comptes rendus signés, courbes, vaccination, certificats.",
-    parts: [["/opd", "Consultations"], ["/comptes-rendus", "Comptes rendus"], ["/messagerie", "Messagerie patients"], ["/references", "Références"], ["/telesante", "Télésanté"]] },
+    parts: [["/opd", "Consultations"], ["/comptes-rendus", "Comptes rendus"], ["/messagerie", "Messagerie patients"], ["/references", "Références"], ["/telesante", "Télésanté"], ["/assistant", "Assistant clinique"]] },
   { code: "M3", pole: "urgences", title: "Urgences", subtitle: "Tri, délais et plan blanc", href: "/urgences",
     text: "Régulation des appels et ambulances géolocalisées, tri N1 à N5 avec délais cibles, scores de gravité, tableau mural, plan blanc.",
     parts: [["/urgences", "Urgences"], ["/urgences/tableau", "Tableau mural"], ["/samu", "SAMU et ambulances"], ["/urgences/plan-blanc", "Plan blanc"]] },
@@ -63,8 +63,8 @@ export const MODULES: Module[] = [
     text: "Programmes paludisme, tuberculose, VIH, diabète et HTA, maladies à déclaration obligatoire, perdus de vue, événements indésirables, décès.",
     parts: [["/programmes", "Programmes"], ["/surveillance", "Surveillance"], ["/suivi-communautaire", "Perdus de vue"], ["/qualite", "Qualité"]] },
   { code: "M11", pole: "admin", title: "Pilotage", subtitle: "Décider avec des chiffres à jour", href: "/pilotage",
-    text: "Tableau de bord de la direction, rapport mensuel signé, rapport DHIS2, indicateurs CSU, vue nationale, éditions.",
-    parts: [["/pilotage", "Pilotage"], ["/rapports", "Rapports"], ["/pilotage/national", "Vue nationale"], ["/editions", "Éditions"]] },
+    text: "Tableau de bord de la direction, prévisions d'affluence, de ruptures et d'épidémies, rapport DHIS2, indicateurs CSU, vue nationale.",
+    parts: [["/pilotage", "Pilotage"], ["/previsions", "Prévisions"], ["/rapports", "Rapports"], ["/pilotage/national", "Vue nationale"], ["/editions", "Éditions"]] },
   { code: "M12", pole: "soutien", title: "Académie Ndamatou", subtitle: "Se former sur place", href: "/formation",
     text: "Formations obligatoires par métier, sessions et attestations vérifiables, suivi des recyclages, aide sur chaque écran.",
     parts: [["/formation-continue", "Formation continue"], ["/formation", "Formation à l'outil"]] },
@@ -78,14 +78,15 @@ export const CONNECTED = [
   { title: "Chevet", text: "Le téléphone du soignant au lit du patient : bracelet, doses, constantes, relève.", href: "/chevet" },
   { title: "Paiement mobile", text: "Wave et Orange Money confirmés automatiquement, lien de paiement par SMS.", href: "/caisse" },
   { title: "Échanges nationaux", text: "Données au format FHIR, rapport DHIS2, droits CSU et registre national des patients.", href: "/parametres/interoperabilite" },
+  { title: "Dossier partagé OpenHIM", text: "Avec l'accord du patient, identité, consultations et séjours partagés avec le dossier national.", href: "/parametres/openhim" },
 ];
 
 /** Prochaines étapes de la feuille de route. */
 export const NEXT = [
-  { title: "Prévisions", text: "Anticiper l'affluence, les ruptures de stock et les épidémies." },
   { title: "Dictée vocale", text: "Dictée des observations en français et en wolof." },
   { title: "Assistant en wolof", text: "Orientation et rappels par un assistant qui parle wolof." },
-  { title: "Aide au diagnostic", text: "Résumé du dossier, aide au codage, lecture assistée des radiographies." },
+  { title: "Lecture des radiographies", text: "Aide à la lecture des clichés thoraciques, relue par le radiologue." },
+  { title: "Recherche en langage courant", text: "Retrouver un patient ou un résultat en posant la question simplement." },
 ];
 
 /** Panorama des parcours, classés par ce que chacun a à faire. */
