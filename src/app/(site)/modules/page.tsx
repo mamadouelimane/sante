@@ -81,10 +81,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ v
               </div>
             </section>
 
-            <section className="section" style={{ paddingTop: 24 }} aria-labelledby="bientot">
+            {NEXT.length > 0 && <section className="section" style={{ paddingTop: 24 }} aria-labelledby="bientot">
               <div className="section-head"><h2 id="bientot">En préparation</h2><p>Les prochaines étapes de la feuille de route.</p></div>
               <div className="soon">{NEXT.map((n) => <div key={n.title}><h3>{n.title}</h3><p>{n.text}</p></div>)}</div>
-            </section>
+            </section>}
           </>
         ) : (
           <div className="paths" style={{ paddingBottom: 88 }}>

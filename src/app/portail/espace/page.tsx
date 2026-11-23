@@ -23,6 +23,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const lang = await getLang(), tr = translator(lang);
   const vue = TABS.some(([k]) => k === sp.vue) ? sp.vue : "accueil";
   const db = createServiceClient();
+  const { data: aiS } = await db.from("ai_settings").select("provider, allow_wolof").eq("clinic_id", s.clinic_id).maybeSingle();
+  const assistantOn = !!aiS && aiS.provider !== "desactive" && aiS.allow_wolof;
   const pid = s.patient_id;
   const [{ data: p }, { data: clinic }, { data: labs }, { data: imgs }, { data: rx }, { data: inv }, { data: rdv }, { data: pay }] = await Promise.all([
     db.from("patients").select("first_name, last_name, file_number, birth_date, blood_group, allergies").eq("id", pid).single(),
@@ -54,7 +56,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         </div>
         <div className="flex flex-col items-end gap-2"><LangSwitch lang={lang} back={`/portail/espace?vue=${vue}`} /><form action={portalLogout}><button className="rounded-lg border border-line px-3 py-1.5 text-sm">{tr("portail.deconnexion")}</button></form></div>
       </header>
-      <nav className="flex gap-2 overflow-x-auto pb-1">{TABS.map(([k, l]) => tab(k, tr(l)))}<Link href="/portail/messages" data-onglet-messages className="whitespace-nowrap rounded-full border border-line bg-surface px-3 py-1 text-sm font-semibold text-muted">{tr("portail.tab.messages")}{unread ? ` (${unread})` : ""}</Link><Link href="/portail/carnet" className="whitespace-nowrap rounded-full border border-line bg-surface px-3 py-1 text-sm font-semibold text-muted">Mon carnet</Link></nav>
+      <nav className="flex gap-2 overflow-x-auto pb-1">{TABS.map(([k, l]) => tab(k, tr(l)))}<Link href="/portail/messages" data-onglet-messages className="whitespace-nowrap rounded-full border border-line bg-surface px-3 py-1 text-sm font-semibold text-muted">{tr("portail.tab.messages")}{unread ? ` (${unread})` : ""}</Link><Link href="/portail/carnet" className="whitespace-nowrap rounded-full border border-line bg-surface px-3 py-1 text-sm font-semibold text-muted">Mon carnet</Link>{assistantOn && <Link href="/portail/assistant" data-onglet-assistant className="whitespace-nowrap rounded-full border border-line bg-surface px-3 py-1 text-sm font-semibold text-muted">Assistant · Ndimbal</Link>}</nav>
       {vue === "accueil" && <InstallApp />}
       {sp.erreur && <p className="rounded-lg bg-danger-soft p-3 text-sm text-danger">{ERR[sp.erreur] ?? "Erreur."}</p>}
 

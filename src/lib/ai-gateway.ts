@@ -54,13 +54,16 @@ async function deepseek(model: string, system: string, prompt: string, json = fa
 }
 
 /** Appel unique, journalisé. `supabase` est le client de l'utilisateur connecté (droits et établissement). */
-export async function aiCall(supabase: SupabaseClient, feature: Feature, o: { system: string; prompt: string; media?: Media; json?: boolean }): Promise<AiResult> {
+export async function aiCall(supabase: SupabaseClient, feature: Feature, o: { system: string; prompt: string; media?: Media; json?: boolean; clinicId?: string }): Promise<AiResult> {
   const kind = o.media ? (o.media.mime.startsWith("image/") ? "image" : "audio") : "texte";
-  const { data, error } = await supabase.rpc("ai_reserve", { p_feature: feature, p_media: kind });
+  // o.clinicId : appel depuis l'espace patient avec le client « service » (pas de compte soignant connecté)
+  const { data, error } = o.clinicId
+    ? await supabase.rpc("ai_reserve_for", { p_clinic: o.clinicId, p_feature: feature, p_media: kind })
+    : await supabase.rpc("ai_reserve", { p_feature: feature, p_media: kind });
   if (error) return { ok: false, error: error.message };
   const { provider, model } = (data as { provider: "gemini" | "deepseek"; model: string }[])[0];
-  const log = (status: string, ms: number | null, err: string | null) => supabase.rpc("ai_log_call", {
-    p_feature: feature, p_provider: provider, p_model: model, p_status: status, p_latency: ms, p_kind: kind, p_bytes: o.media?.data.length ?? Buffer.byteLength(o.prompt), p_error: err,
+  const log = (status: string, ms: number | null, err: string | null) => supabase.rpc(o.clinicId ? "ai_log_for" : "ai_log_call", {
+    ...(o.clinicId ? { p_clinic: o.clinicId } : {}), p_feature: feature, p_provider: provider, p_model: model, p_status: status, p_latency: ms, p_kind: kind, p_bytes: o.media?.data.length ?? Buffer.byteLength(o.prompt), p_error: err,
   });
   if (!hasKey(provider)) {
     await log("refuse", null, `Clé ${KEYS[provider]} absente`);
