@@ -51,14 +51,14 @@ export const MODULES: Module[] = [
     text: "Analyses avec automates et contrôle qualité, imagerie reliée au PACS, bloc opératoire et anesthésie, banque de sang, hémodialyse.",
     parts: [["/labo", "Laboratoire"], ["/imagerie", "Imagerie"], ["/bloc", "Bloc opératoire"], ["/banque-de-sang", "Banque de sang"], ["/dialyse", "Hémodialyse"]] },
   { code: "M7", pole: "plateau", title: "Pharmacie", subtitle: "Du stock au patient", href: "/pharmacie",
-    text: "Catalogue national, stock par lot et péremption, délivrance nominative, vente au comptoir, préparations, pharmacovigilance.",
-    parts: [["/pharmacie", "Stock et délivrance"], ["/pharmacie/comptoir", "Comptoir"], ["/pharmacie/vigilance", "Pharmacovigilance"]] },
+    text: "Catalogue national, stock par lot et péremption, délivrance nominative, lecture GS1 contre les faux médicaments, vente au comptoir, pharmacovigilance.",
+    parts: [["/pharmacie", "Stock et délivrance"], ["/pharmacie/comptoir", "Comptoir"], ["/pharmacie/gs1", "Traçabilité GS1"], ["/pharmacie/vigilance", "Pharmacovigilance"]] },
   { code: "M8", pole: "admin", title: "Facturation et caisse", subtitle: "Payer simplement", href: "/caisse",
     text: "Factures, devis et cautions, encaissement en espèces, Wave, Orange Money ou carte, reçu avec QR, CSU, assurances et gratuités.",
     parts: [["/factures", "Facturation"], ["/caisse", "Caisse"], ["/tiers-payant", "Tiers payant"], ["/devis", "Devis"]] },
   { code: "M9", pole: "soutien", title: "Gestion de l'hôpital", subtitle: "Comptes, achats, équipe, équipements", href: "/comptabilite",
     text: "Comptabilité SYSCOHADA, budget et trésorerie, achats, ressources humaines et paie, maintenance des équipements biomédicaux.",
-    parts: [["/comptabilite", "Comptabilité"], ["/achats", "Achats"], ["/rh", "Ressources humaines"], ["/maintenance", "Maintenance"]] },
+    parts: [["/comptabilite", "Comptabilité"], ["/achats", "Achats"], ["/rh", "Ressources humaines"], ["/maintenance", "Maintenance"], ["/sterilisation", "Stérilisation"], ["/restauration", "Restauration"], ["/hygiene", "Hygiène des locaux"]] },
   { code: "M10", pole: "publique", title: "Santé publique et qualité", subtitle: "Prévenir, déclarer, améliorer", href: "/programmes",
     text: "Programmes paludisme, tuberculose, VIH, diabète et HTA, maladies à déclaration obligatoire, perdus de vue, événements indésirables, décès.",
     parts: [["/programmes", "Programmes"], ["/surveillance", "Surveillance"], ["/suivi-communautaire", "Perdus de vue"], ["/qualite", "Qualité"]] },
@@ -66,8 +66,8 @@ export const MODULES: Module[] = [
     text: "Tableau de bord de la direction, rapport mensuel signé, rapport DHIS2, indicateurs CSU, vue nationale, éditions.",
     parts: [["/pilotage", "Pilotage"], ["/rapports", "Rapports"], ["/pilotage/national", "Vue nationale"], ["/editions", "Éditions"]] },
   { code: "M12", pole: "soutien", title: "Académie Ndamatou", subtitle: "Se former sur place", href: "/formation",
-    text: "Parcours de formation par métier, aide sur chaque écran et suivi de la progression de l'équipe.",
-    parts: [["/formation", "Formation"]] },
+    text: "Formations obligatoires par métier, sessions et attestations vérifiables, suivi des recyclages, aide sur chaque écran.",
+    parts: [["/formation-continue", "Formation continue"], ["/formation", "Formation à l'outil"]] },
 ];
 
 /** Santé connectée : ce qui sort des murs de l'hôpital. */
@@ -82,7 +82,7 @@ export const CONNECTED = [
 
 /** Prochaines étapes de la feuille de route. */
 export const NEXT = [
-  { title: "Traçabilité GS1", text: "Lecture des codes DataMatrix des boîtes et alerte sur les faux médicaments." },
+  { title: "Prévisions", text: "Anticiper l'affluence, les ruptures de stock et les épidémies." },
   { title: "Dictée vocale", text: "Dictée des observations en français et en wolof." },
   { title: "Assistant en wolof", text: "Orientation et rappels par un assistant qui parle wolof." },
   { title: "Aide au diagnostic", text: "Résumé du dossier, aide au codage, lecture assistée des radiographies." },
