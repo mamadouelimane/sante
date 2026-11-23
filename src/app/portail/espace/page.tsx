@@ -7,6 +7,8 @@ import { portalCancel, portalBook, portalLogout, portalPay } from "../actions";
 import { getLang } from "@/lib/lang";
 import { translator, type MsgKey } from "@/lib/i18n";
 import { LangSwitch } from "@/components/lang-switch";
+import { PortalNav } from "@/components/portal-nav";
+import { InstallApp } from "@/components/install-app";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Mon dossier — portail patient", robots: { index: false } };
@@ -34,6 +36,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     db.from("payment_accounts").select("provider").eq("clinic_id", s.clinic_id).eq("enabled", true),
   ]);
   type L = { id: string; created_at: string; items: { id: string; test_name: string; parameters: { name: string; unit?: string; min?: number; max?: number }[] | null }[]; result: { results: Record<string, Record<string, string>>; comment: string | null; validated_at: string } | { results: Record<string, Record<string, string>>; comment: string | null; validated_at: string }[] | null };
+  const { count: unread } = await db.from("message_threads").select("id", { count: "exact", head: true }).eq("patient_id", pid).eq("patient_unread", true);
   const labList = ((labs ?? []) as unknown as L[]).map((l) => ({ ...l, result: Array.isArray(l.result) ? l.result[0] : l.result }));
   const invList = (inv ?? []).map((i) => ({ ...i, rest: Math.max(0, i.total - i.payer_amount - i.paid) }));
   const due = invList.reduce((t, i) => t + i.rest, 0);
@@ -51,7 +54,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         </div>
         <div className="flex flex-col items-end gap-2"><LangSwitch lang={lang} back={`/portail/espace?vue=${vue}`} /><form action={portalLogout}><button className="rounded-lg border border-line px-3 py-1.5 text-sm">{tr("portail.deconnexion")}</button></form></div>
       </header>
-      <nav className="flex gap-2 overflow-x-auto pb-1">{TABS.map(([k, l]) => tab(k, tr(l)))}</nav>
+      <nav className="flex gap-2 overflow-x-auto pb-1">{TABS.map(([k, l]) => tab(k, tr(l)))}<Link href="/portail/messages" data-onglet-messages className="whitespace-nowrap rounded-full border border-line bg-surface px-3 py-1 text-sm font-semibold text-muted">{tr("portail.tab.messages")}{unread ? ` (${unread})` : ""}</Link><Link href="/portail/carnet" className="whitespace-nowrap rounded-full border border-line bg-surface px-3 py-1 text-sm font-semibold text-muted">Mon carnet</Link></nav>
+      {vue === "accueil" && <InstallApp />}
       {sp.erreur && <p className="rounded-lg bg-danger-soft p-3 text-sm text-danger">{ERR[sp.erreur] ?? "Erreur."}</p>}
 
       {vue === "accueil" && (
@@ -143,6 +147,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
       {vue === "rendez-vous" && <Booking clinicId={s.clinic_id} rdv={(rdv ?? []) as unknown as A[]} sp={sp} phone={clinic?.phone ?? null} tr={tr} />}
       <p className="text-center text-xs text-muted">{tr("portail.session")}</p>
+      <PortalNav active={vue} unread={unread ?? 0} />
     </main>
   );
 }

@@ -22,6 +22,8 @@ const NAV: { href: string; label: string; icon: string; roles: Role[] }[] = [
   { href: "/patients", label: "Patients", icon: "☺", roles: ALL_ROLES },
   { href: "/services", label: "Services", icon: "⌂", roles: ["admin", "direction", "medecin", "infirmier", "accueil", "caisse", "technique"] },
   { href: "/urgences", label: "Urgences", icon: "✱", roles: ["admin", "medecin", "infirmier", "accueil", "direction"] },
+  { href: "/samu", label: "SAMU et ambulances", icon: "✚", roles: ["admin", "medecin", "infirmier", "accueil", "direction"] },
+  { href: "/messagerie", label: "Messagerie patients", icon: "✉", roles: ["admin", "medecin", "infirmier", "accueil"] },
   { href: "/rendez-vous", label: "Rendez-vous", icon: "◷", roles: ["admin", "medecin", "infirmier", "accueil"] },
   { href: "/opd", label: "Consultations", icon: "✚", roles: ["admin", "medecin", "infirmier", "accueil"] },
   { href: "/salle-attente", label: "Salle d'attente", icon: "▤", roles: ["admin", "accueil", "caisse", "medecin", "infirmier", "direction"] },

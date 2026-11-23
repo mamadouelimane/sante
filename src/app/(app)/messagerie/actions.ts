@@ -1,0 +1,27 @@
+"use server";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { requireRole } from "@/lib/session";
+import { MSG_MAX } from "@/lib/patient-messages";
+
+const ROLES = ["admin", "medecin", "infirmier", "accueil"] as const;
+const enc = encodeURIComponent;
+
+export async function replyThread(id: string, f: FormData) {
+  await requireRole([...ROLES]);
+  const body = String(f.get("body") ?? "").trim().slice(0, MSG_MAX);
+  if (!body) redirect(`/messagerie/${id}?erreur=${enc("Écrivez la réponse.")}`);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("staff_message_reply", { p_thread: id, p_body: body, p_close: f.get("close") === "1" });
+  revalidatePath("/messagerie");
+  redirect(`/messagerie/${id}?${error ? "erreur=" + enc(error.message) : "ok=repondu"}`);
+}
+
+export async function threadAction(id: string, action: "prendre" | "clore" | "rouvrir") {
+  await requireRole([...ROLES]);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("staff_message_action", { p_thread: id, p_action: action });
+  revalidatePath("/messagerie");
+  redirect(`/messagerie/${id}?${error ? "erreur=" + enc(error.message) : "ok=" + action}`);
+}
