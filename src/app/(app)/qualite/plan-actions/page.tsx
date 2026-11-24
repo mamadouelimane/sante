@@ -9,14 +9,14 @@ import { QualityNav } from "../nav";
 import { updateAction } from "../actions";
 
 export const metadata = { title: "Plan d'actions qualité" };
-type A = { id: string; title: string; due_date: string | null; status: string; evaluation: string | null; owner_id: string | null; owner: { full_name: string } | null; incident: { id: string; number: string } };
+type A = { id: string; title: string; due_date: string | null; status: string; evaluation: string | null; owner_id: string | null; owner: { full_name: string } | null; incident: { id: string; number: string } | null; audit: { id: string; number: string } | null };
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const staff = await getStaff();
   const sp = await searchParams;
   const full = can(staff, QUALITY_VIEW);
   const supabase = await createClient();
-  let q = supabase.from("corrective_actions").select("id, title, due_date, status, evaluation, owner_id, owner:profiles!corrective_actions_owner_id_fkey(full_name), incident:incidents(id, number)").order("due_date", { nullsFirst: false }).limit(500);
+  let q = supabase.from("corrective_actions").select("id, title, due_date, status, evaluation, owner_id, owner:profiles!corrective_actions_owner_id_fkey(full_name), incident:incidents(id, number), audit:audits(id, number)").order("due_date", { nullsFirst: false }).limit(500);
   if (!full) q = q.eq("owner_id", staff.id);
   if (!sp.tout) q = q.in("status", ["a_faire", "en_cours"]);
   const { data } = await q;
@@ -28,11 +28,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       {sp.ok && <Notice tone="ok">Action mise à jour.</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <p className="mb-3 text-sm"><Link className="text-primary" href={sp.tout ? "?" : "?tout=1"}>{sp.tout ? "Voir les actions ouvertes" : "Voir aussi les actions terminées"}</Link></p>
-      <Table head={["Action", "Événement", "Responsable", "Échéance", "État", ""]} empty="Aucune action.">
+      <Table head={["Action", "Origine", "Responsable", "Échéance", "État", ""]} empty="Aucune action.">
         {((data ?? []) as unknown as A[]).map((a) => (
           <tr key={a.id} data-action={a.title}>
             <Td>{a.title}</Td>
-            <Td>{a.incident ? <Link className="text-primary" href={`/qualite/evenements/${a.incident.id}`}>{a.incident.number}</Link> : "—"}</Td>
+            <Td>{a.incident ? <Link className="text-primary" href={`/qualite/evenements/${a.incident.id}`}>{a.incident.number}</Link> : a.audit ? <Link className="text-primary" href={`/qualite/audits/${a.audit.id}`}>{a.audit.number}</Link> : "—"}</Td>
             <Td className="text-sm">{a.owner?.full_name ?? "—"}</Td>
             <Td className={a.due_date && a.due_date < t && ["a_faire", "en_cours"].includes(a.status) ? "font-semibold text-danger" : ""}>{a.due_date ? dateFr(a.due_date) : "—"}</Td>
             <Td><Badge tone={ACTION_STATUS[a.status].tone}>{ACTION_STATUS[a.status].label}</Badge></Td>
