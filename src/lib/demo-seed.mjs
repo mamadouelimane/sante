@@ -567,6 +567,8 @@ export async function seedDemo(opts) {
   await q(dir.rpc("sign_monthly_report", { p_month: `${months[1]}-01`, p_comment: "Panne d'un respirateur de réanimation : remplacement demandé (bon de commande en attente de visa). Deux infections associées aux soins analysées." }), "rapport mensuel");
   log(`écritures comptabilisées jusqu'au ${lastDayPrev}, ${months[0]} clôturé, rapports de ${months[0]} et ${months[1]} signés`);
 
+  // modules récents (planning, qualité, cancérologie, essais, SAMU…) : fonction de la base, sous l'identité de chaque rôle
+  log(`modules récents : ${await q(db.rpc("seed_demo_modules", { p_clinic: clinic }), "modules récents")}`);
   log(`Établissement de démonstration prêt : ${NAME}`);
   log(`Connexion : demo@${DOMAIN}, puis « Voir l'application en tant que » pour changer de rôle. Autres comptes (même mot de passe) : demo.<rôle>@${DOMAIN}.`);
   return { clinic, login: `demo@${DOMAIN}` };
