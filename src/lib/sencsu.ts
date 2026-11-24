@@ -3,6 +3,7 @@
 //   { "reference": "…", "rejets": [{ "facture": "<id de la ressource Claim>", "motif": "…" }] }
 import { createHash } from "node:crypto";
 import type { Connector } from "./national";
+import { authorization } from "./connector-auth";
 
 export const SENCSU_TOKEN_ENV = "GRAVITY_SENCSU_TOKEN";
 type Inv = { id: string; number: number; issued_at: string; patient: { member_number: string | null; rights_until: string | null } | null };
@@ -22,13 +23,12 @@ export async function submitBatch(c: Connector, bundle: object, invoices: Inv[])
     });
     return finish(`SIM-${sha.slice(0, 10).toUpperCase()}`, details, null);
   }
-  const token = process.env[SENCSU_TOKEN_ENV];
   if (!c.endpoint) return { status: "erreur", reference: null, details: [], http: null, error: "Adresse du service SEN-CSU non renseignée", sha };
-  if (!token) return { status: "erreur", reference: null, details: [], http: null, error: `Jeton ${SENCSU_TOKEN_ENV} absent des variables d'environnement`, sha };
   try {
+    const auth = await authorization("GRAVITY_SENCSU", c.timeout_ms);
     const r = await fetch(`${c.endpoint.replace(/\/$/, "")}/Claim/$submit`, {
       method: "POST", signal: AbortSignal.timeout(c.timeout_ms),
-      headers: { "Content-Type": "application/fhir+json", Accept: "application/json", Authorization: `Bearer ${token}` }, body,
+      headers: { "Content-Type": "application/fhir+json", Accept: "application/json", Authorization: auth }, body,
     });
     const j = await r.json().catch(() => null) as { reference?: string; rejets?: { facture: string; motif: string }[]; message?: string } | null;
     if (!r.ok) return { status: "erreur", reference: null, details: [], http: r.status, error: j?.message ?? `HTTP ${r.status}`, sha };

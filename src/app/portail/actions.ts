@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
 import { createServiceClient } from "@/lib/supabase/server";
 import { PORTAL_COOKIE, clientIp, codeHash, normCode, openSession, portalSession, sha256 } from "@/lib/portal";
-import { appUrl, createSession, type Account, type Provider } from "@/lib/mobile-money";
+import { appUrl, createSession, type Account, type Provider, resolveAccount } from "@/lib/mobile-money";
 
 const MAX_FAILS = 8;
 
@@ -60,7 +60,7 @@ export async function portalPay(invoiceId: string, provider: Provider) {
   const h = await headers();
   const base = appUrl(h.get("origin") ?? `${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}`);
   try {
-    const sess = await createSession(acc as Account, { id: r!.id, amount: remaining, publicToken: r!.public_token, invoiceNumber: inv!.number }, base);
+    const sess = await createSession(resolveAccount(acc as Account) as Account, { id: r!.id, amount: remaining, publicToken: r!.public_token, invoiceNumber: inv!.number }, base);
     await db.from("payment_requests").update({ provider_ref: sess.ref, checkout_url: sess.url, notif_token: sess.notifToken ?? null, ...(sess.expiresAt ? { expires_at: sess.expiresAt } : {}) }).eq("id", r!.id);
   } catch (e) {
     await db.from("payment_requests").update({ status: "echouee", error: (e as Error).message }).eq("id", r!.id);

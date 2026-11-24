@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { SYS } from "./fhir";
+import { authorization } from "./connector-auth";
 
 // Connecteurs nationaux : vérification des droits CSU et registre national des patients (DPP).
 // Trois modes : « desactive », « simulation » (réponse calculée sur place, rien ne sort de
@@ -16,6 +17,7 @@ export const CONNECTOR_LABEL: Record<ConnectorKind, string> = {
   dhis2: "Envoi automatique du rapport mensuel à DHIS2 (entrepôt national EDS-SN)",
 };
 export const CONNECTOR_TOKEN_ENV: Record<ConnectorKind, string> = { csu: "GRAVITY_CSU_TOKEN", registre_patients: "GRAVITY_DPP_TOKEN", sencsu: "GRAVITY_SENCSU_TOKEN", dhis2: "GRAVITY_DHIS2_TOKEN" };
+export const connectorPrefix = (k: ConnectorKind) => CONNECTOR_TOKEN_ENV[k].replace(/_TOKEN$/, "");
 export const MODE_LABEL: Record<string, string> = { desactive: "Désactivé", simulation: "Simulation", api: "Service national (API)", manuel: "Saisie manuelle" };
 
 export const COVERAGE_RESULT: Record<string, { label: string; tone: "ok" | "danger" | "warn" | "neutral" }> = {
@@ -66,16 +68,15 @@ export function simulateCoverage(q: CoverageQuery): CoverageAnswer {
 }
 
 async function call(c: Connector, path: string, init: RequestInit) {
-  const token = process.env[CONNECTOR_TOKEN_ENV[c.kind]];
   if (!c.endpoint) throw new Error("Adresse du service non configurée");
-  if (!token) throw new Error(`Jeton manquant sur le serveur (${CONNECTOR_TOKEN_ENV[c.kind]})`);
+  const auth = await authorization(connectorPrefix(c.kind), c.timeout_ms);
   const ctl = new AbortController();
   const t = setTimeout(() => ctl.abort(), c.timeout_ms);
   const started = Date.now();
   try {
     const res = await fetch(c.endpoint.replace(/\/+$/, "") + path, {
       ...init, signal: ctl.signal, cache: "no-store",
-      headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: `Bearer ${token}`, ...(init.headers ?? {}) },
+      headers: { Accept: "application/json", "Content-Type": "application/json", Authorization: auth, ...(init.headers ?? {}) },
     });
     const ms = Date.now() - started;
     const text = await res.text();

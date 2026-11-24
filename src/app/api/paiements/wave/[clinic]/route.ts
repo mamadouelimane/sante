@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { createServiceClient } from "@/lib/supabase/server";
-import { verifyWaveSignature } from "@/lib/mobile-money";
+import { verifyWaveSignature, resolveAccount } from "@/lib/mobile-money";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +9,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ clinic:
   const { clinic } = await params;
   const raw = await req.text();
   const db = createServiceClient();
-  const { data: acc } = await db.from("payment_accounts").select("webhook_secret, enabled").eq("clinic_id", clinic).eq("provider", "wave").maybeSingle();
+  const { data: row } = await db.from("payment_accounts").select("webhook_secret, enabled").eq("clinic_id", clinic).eq("provider", "wave").maybeSingle();
+  const acc = row ? resolveAccount({ ...row, provider: "wave" as const }) : null;
   if (!acc?.webhook_secret) return NextResponse.json({ error: "compte Wave non configuré" }, { status: 404 });
   if (!verifyWaveSignature(acc.webhook_secret, req.headers.get("wave-signature"), raw)) {
     return NextResponse.json({ error: "signature invalide" }, { status: 401 });

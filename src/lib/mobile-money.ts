@@ -1,4 +1,5 @@
 import crypto from "node:crypto";
+import { unseal } from "./secrets";
 
 /**
  * Paiement mobile : Wave (API Checkout) et Orange Money (Web Payment, developer.orange.com).
@@ -10,10 +11,24 @@ export type Provider = "wave" | "orange_money";
 export type Account = { provider: Provider; mode: "test" | "live"; enabled: boolean; api_key: string | null; webhook_secret: string | null; merchant_key: string | null };
 export type Session = { ref: string; url: string; notifToken?: string; expiresAt?: string };
 
+/**
+ * Identifiants effectifs d'un compte : variables d'environnement du serveur d'abord
+ * (GRAVITY_WAVE_API_KEY, GRAVITY_WAVE_WEBHOOK_SECRET, GRAVITY_ORANGE_MONEY_CLIENT_ID / _CLIENT_SECRET / _MERCHANT_KEY,
+ * utiles en installation souveraine d'un seul établissement), sinon valeurs saisies dans l'application, déchiffrées.
+ */
+export function resolveAccount<T extends Partial<Account> & { provider: Provider }>(acc: T): T & { source: "env" | "base" } {
+  const e = process.env;
+  if (acc.provider === "wave" && e.GRAVITY_WAVE_API_KEY)
+    return { ...acc, api_key: e.GRAVITY_WAVE_API_KEY, webhook_secret: e.GRAVITY_WAVE_WEBHOOK_SECRET ?? unseal(acc.webhook_secret), source: "env" };
+  if (acc.provider === "orange_money" && e.GRAVITY_ORANGE_MONEY_CLIENT_ID && e.GRAVITY_ORANGE_MONEY_CLIENT_SECRET)
+    return { ...acc, api_key: `${e.GRAVITY_ORANGE_MONEY_CLIENT_ID}:${e.GRAVITY_ORANGE_MONEY_CLIENT_SECRET}`, merchant_key: e.GRAVITY_ORANGE_MONEY_MERCHANT_KEY ?? unseal(acc.merchant_key), source: "env" };
+  return { ...acc, api_key: unseal(acc.api_key), webhook_secret: unseal(acc.webhook_secret), merchant_key: unseal(acc.merchant_key), source: "base" };
+}
+
 export const PROVIDER_LABEL: Record<Provider, string> = { wave: "Wave", orange_money: "Orange Money" };
 
-const WAVE = "https://api.wave.com/v1";
-const OM_TOKEN = "https://api.orange.com/oauth/v3/token";
+const WAVE = process.env.WAVE_API_BASE || "https://api.wave.com/v1";
+const OM_TOKEN = process.env.ORANGE_TOKEN_URL || "https://api.orange.com/oauth/v3/token";
 const OM_BASE = process.env.ORANGE_MONEY_BASE || "https://api.orange.com/orange-money-webpay/sn/v1";
 
 export function appUrl(origin?: string | null) {
@@ -102,4 +117,21 @@ export async function fetchStatus(acc: Account, req: { id: string; provider_ref:
   if (j.status === "FAILED") return { state: "echouee", raw: j };
   if (j.status === "EXPIRED") return { state: "expiree", raw: j };
   return { state: "en_attente", raw: j };
+}
+
+/** Vérifie les identifiants auprès de l'opérateur sans créer de paiement. */
+export async function testCredentials(acc: Account): Promise<{ ok: boolean; detail: string }> {
+  try {
+    if (acc.provider === "wave") {
+      if (!acc.api_key) return { ok: false, detail: "Clé API Wave absente" };
+      const r = await fetch(`${WAVE}/checkout/sessions/search?client_reference=gravity-sante-essai`, { headers: { Authorization: `Bearer ${acc.api_key}` }, signal: AbortSignal.timeout(10_000) });
+      if (r.status === 401 || r.status === 403) return { ok: false, detail: `Clé refusée par Wave (HTTP ${r.status})` };
+      return { ok: r.status < 500, detail: `Wave répond (HTTP ${r.status})` };
+    }
+    if (!acc.api_key?.includes(":")) return { ok: false, detail: "client_id:client_secret absent" };
+    await omToken(acc);
+    return { ok: true, detail: "Authentification Orange Money acceptée" };
+  } catch (e) {
+    return { ok: false, detail: (e as Error).message.slice(0, 200) };
+  }
 }

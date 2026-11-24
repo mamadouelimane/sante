@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/session";
 import { str, toInt } from "@/lib/format";
+import { sendTestMessage } from "@/lib/messaging";
+import { traceCall } from "@/lib/connector-trace";
 
 export async function saveMessaging(f: FormData) {
   await requireRole(["admin"]);
@@ -19,4 +21,18 @@ export async function saveMessaging(f: FormData) {
   }, { onConflict: "clinic_id" });
   if (error) redirect(`/parametres/messages?erreur=${encodeURIComponent(error.message)}`);
   redirect("/parametres/messages?ok=1");
+}
+
+export async function sendTestSms(f: FormData) {
+  const staff = await requireRole(["admin"]);
+  const supabase = await createClient();
+  const phone = (str(f.get("phone")) ?? "").replace(/\s/g, "");
+  if (!/^\+?\d{9,15}$/.test(phone)) redirect(`/parametres/messages?erreur=${encodeURIComponent("Numéro de téléphone invalide.")}`);
+  const { data: s } = await supabase.from("messaging_settings").select("clinic_id, mode, channel, endpoint, sender").maybeSingle();
+  if (!s || s.mode === "desactive") redirect(`/parametres/messages?erreur=${encodeURIComponent("Enregistrez d'abord un mode d'envoi.")}`);
+  const t0 = Date.now();
+  const r = await sendTestMessage(s!, phone, `Message d'essai de Gravity Santé pour ${staff.clinic.name}.`);
+  const ok = r.status !== "echec";
+  await traceCall(s!.mode === "orange" ? "sms_orange" : "sms", "message d'essai", ok, Date.now() - t0, ok ? (r.status === "simule" ? "Simulé : aucun message envoyé" : `Envoyé (référence ${r.ref ?? "—"})`) : r.error ?? "échec");
+  redirect(`/parametres/messages?${ok ? `essai=${r.status}` : `erreur=${encodeURIComponent(r.error ?? "Échec de l'envoi")}`}`);
 }

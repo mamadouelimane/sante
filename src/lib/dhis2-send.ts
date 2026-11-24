@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { dataValueSet } from "./dhis2";
 import type { Connector } from "./national";
+import { authMode, authorization } from "./connector-auth";
 
 // Envoi du rapport mensuel à l'instance DHIS2 nationale (POST /api/dataValueSets).
 // « simulation » : contrôle complet du jeu de valeurs sans rien envoyer. « api » : envoi réel, jeton dans
@@ -9,7 +10,7 @@ import type { Connector } from "./national";
 export const DHIS2_TOKEN_ENV = "GRAVITY_DHIS2_TOKEN";
 export type Dhis2Result = { status: "accepte" | "partiel" | "rejete" | "erreur"; http: number | null; imported: number; updated: number; ignored: number; conflicts: { object?: string; value: string }[]; error: string | null };
 
-function authHeader(token: string) {
+export function authHeader(token: string) {
   if (token.startsWith("d2pat_")) return `ApiToken ${token}`;
   if (token.includes(":")) return `Basic ${Buffer.from(token).toString("base64")}`;
   return `Bearer ${token}`;
@@ -29,14 +30,13 @@ export async function sendDhis2(db: SupabaseClient, clinicId: string, month: str
     r = { status: set.unmapped.length ? "partiel" : "accepte", http: null, imported: set.payload.dataValues.length, updated: 0, ignored: 0,
       conflicts: set.unmapped.map((k) => ({ object: k, value: "Indicateur sans élément de données : non transmis" })), error: null };
   } else {
-    const token = process.env[DHIS2_TOKEN_ENV];
-    if (!token) r = { status: "erreur", http: null, imported: 0, updated: 0, ignored: 0, conflicts: [], error: `Jeton ${DHIS2_TOKEN_ENV} absent des variables d'environnement` };
+    if (authMode("GRAVITY_DHIS2") === "absent") r = { status: "erreur", http: null, imported: 0, updated: 0, ignored: 0, conflicts: [], error: `Identifiants DHIS2 absents des variables d'environnement (${DHIS2_TOKEN_ENV})` };
     else if (!c.endpoint) r = { status: "erreur", http: null, imported: 0, updated: 0, ignored: 0, conflicts: [], error: "Adresse de l'instance DHIS2 non renseignée" };
     else {
       try {
         const res = await fetch(`${c.endpoint.replace(/\/$/, "")}/api/dataValueSets?importStrategy=CREATE_AND_UPDATE`, {
           method: "POST", body, signal: AbortSignal.timeout(c.timeout_ms),
-          headers: { "content-type": "application/json", accept: "application/json", authorization: authHeader(token) },
+          headers: { "content-type": "application/json", accept: "application/json", authorization: await authorization("GRAVITY_DHIS2", c.timeout_ms) },
         });
         const j = await res.json().catch(() => ({})) as Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
         const rep = j.response ?? j;

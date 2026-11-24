@@ -6,14 +6,14 @@ import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/session";
 import { toInt } from "@/lib/format";
 import { BILLING } from "@/lib/types";
-import { appUrl, createSession, fetchStatus, type Account, type Provider } from "@/lib/mobile-money";
+import { appUrl, createSession, fetchStatus, type Account, type Provider, resolveAccount } from "@/lib/mobile-money";
 
 const back = (id: string, q: string) => redirect(`/factures/${id}?${q}`);
 const msg = (s: string) => encodeURIComponent(s);
 
 async function account(clinicId: string, provider: Provider) {
   const { data } = await createServiceClient().from("payment_accounts").select("*").eq("clinic_id", clinicId).eq("provider", provider).maybeSingle();
-  return data as Account | null;
+  return data ? (resolveAccount(data as Account) as Account) : null;
 }
 
 export async function requestMobilePayment(invoiceId: string, f: FormData) {
