@@ -28,7 +28,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <PageHeader title="Pilotage de la direction" subtitle={`${monthTitle(month)} — comparé à ${monthTitle(prevMonth(month)).toLowerCase()}`}
-        actions={<div className="flex gap-2"><LinkButton variant="secondary" href="/pilotage/national">Vue nationale</LinkButton><LinkButton href={`/pilotage/rapport?mois=${month}`}>Rapport mensuel</LinkButton></div>} />
+        actions={<div className="flex gap-2"><LinkButton href="/pilotage/commande">Centre de commande</LinkButton><LinkButton variant="secondary" href="/pilotage/national">Vue nationale</LinkButton><LinkButton href={`/pilotage/rapport?mois=${month}`}>Rapport mensuel</LinkButton></div>} />
       <form className="mb-6 flex items-end gap-3">
         <label className="flex flex-col gap-1 text-sm font-medium">Mois<input type="month" name="mois" defaultValue={month} className="rounded-lg border border-line px-3 py-2" /></label>
         <button className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white">Afficher</button>
