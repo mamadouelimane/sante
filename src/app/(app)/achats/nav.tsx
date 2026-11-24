@@ -3,7 +3,7 @@ import { cx } from "@/components/ui";
 
 export function PurchasingNav({ current, full }: { current: string; full: boolean }) {
   const tabs = full
-    ? [["/achats", "Tableau de bord"], ["/achats/demandes", "Demandes"], ["/achats/commandes", "Bons de commande"], ["/achats/fournisseurs", "Fournisseurs"]]
+    ? [["/achats", "Tableau de bord"], ["/achats/demandes", "Demandes"], ["/achats/commandes", "Bons de commande"], ["/achats/fournisseurs", "Fournisseurs"], ["/achats/marches", "Marchés publics"], ["/achats/inventaires", "Inventaires"]]
     : [["/achats/demandes", "Mes demandes d'achat"]];
   return (
     <div className="mb-6 flex gap-1 overflow-x-auto border-b border-line print:hidden">
