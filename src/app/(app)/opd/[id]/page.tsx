@@ -13,6 +13,8 @@ import { DiagnosesPanel, IcdDatalist } from "@/components/diagnoses-panel";
 import { ClinicalAssistant } from "@/components/clinical-assistant";
 import { ActsPanel } from "@/components/acts-panel";
 import { Dictation } from "@/components/dictation";
+import { ScribePanel } from "@/components/scribe-panel";
+import { VisitPrepCard } from "@/components/visit-prep-card";
 import { aiOn, getAi } from "@/lib/ai-settings";
 
 const VITALS: [string, string, string][] = [
@@ -26,9 +28,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { id } = await params;
   const sp = await searchParams;
   const supabase = await createClient();
-  const dictee = aiOn(await getAi(supabase), "dictee");
+  const aiS = await getAi(supabase);
+  const dictee = aiOn(aiS, "dictee");
+  const scribe = aiOn(aiS, "scribe") && ["admin", "medecin"].includes(staff.role);
   const { data: v } = await supabase.from("opd_visits")
-    .select("id, status, reason, visit_date, patient:patients(id, first_name, last_name, file_number, sex, birth_date, phone), doctor:profiles(full_name)")
+    .select("id, status, reason, visit_date, appointment_id, patient:patients(id, first_name, last_name, file_number, sex, birth_date, phone), doctor:profiles(full_name)")
     .eq("id", id).maybeSingle();
   if (!v) notFound();
   type P = { id: string; first_name: string; last_name: string; file_number: string; sex: string | null; birth_date: string | null; phone: string | null };
@@ -70,6 +74,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <ActsPanel patientId={patient.id} visitId={id} back={`/opd/${id}`} edit={["admin", "medecin", "infirmier"].includes(staff.role)} />
         <ClinicalAssistant patientId={patient.id} visitId={id} back={`/opd/${id}`} editable={!done || staff.role === "medecin" || staff.role === "admin"}
           text={[v.reason, note?.notes, note?.diagnosis].filter(Boolean).join(". ")} />
+        <VisitPrepCard patientId={patient.id} appointmentId={v.appointment_id} day={String(v.visit_date).slice(0, 10)} back={`/opd/${id}`} />
+        {scribe && !done && <ScribePanel ctx={{ patientId: patient.id, visitId: id, admissionId: null, back: `/opd/${id}` }} />}
       </div>
       <form action={save} className="grid gap-6 lg:grid-cols-3">
         <div className="flex flex-col gap-6 lg:col-span-2">

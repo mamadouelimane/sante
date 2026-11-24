@@ -8,6 +8,8 @@ import { logAccess } from "@/lib/refs";
 import { dateTimeFr, fullName } from "@/lib/format";
 import { MSG_CATEGORY, MSG_MAX } from "@/lib/patient-messages";
 import { replyThread, threadAction } from "../actions";
+import { ReplyDraft } from "@/components/reply-draft";
+import { aiOn, getAi } from "@/lib/ai-settings";
 
 export const metadata = { title: "Conversation patient" };
 const OK: Record<string, string> = { repondu: "Réponse envoyée ; le patient est prévenu par SMS.", prendre: "Conversation prise en charge.", clore: "Conversation close.", rouvrir: "Conversation rouverte." };
@@ -20,6 +22,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { data: t } = await supabase.from("message_threads").select("id, subject, category, status, staff_unread, assigned_to, created_at, patient_id, patient:patients(id, first_name, last_name, file_number, birth_date, allergies), agent:profiles!message_threads_assigned_to_fkey(full_name)").eq("id", id).maybeSingle();
   if (!t) notFound();
   await logAccess(t.patient_id, "messagerie", id);
+  const draftOn = aiOn(await getAi(supabase), "reponse");
   const { data: msgs } = await supabase.from("messages").select("id, author_kind, body, created_at, author:profiles(full_name)").eq("thread_id", id).order("created_at");
   if (t.staff_unread && t.assigned_to === me.id) await supabase.rpc("staff_message_action", { p_thread: id, p_action: "lu" });
   const p = t.patient as unknown as { id: string; first_name: string; last_name: string; file_number: string; allergies: string[] };
@@ -44,6 +47,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           {open ? (
             <form action={replyThread.bind(null, id)} className="flex flex-col gap-2" data-repondre>
               <textarea name="body" rows={5} maxLength={MSG_MAX} aria-label="Réponse" className="w-full rounded-lg border border-line bg-surface px-3 py-2" placeholder="Votre réponse au patient" />
+              {draftOn && <ReplyDraft threadId={id} />}
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="close" value="1" /> Clore la conversation après cette réponse</label>
               <Submit className="self-end">Envoyer la réponse</Submit>
             </form>

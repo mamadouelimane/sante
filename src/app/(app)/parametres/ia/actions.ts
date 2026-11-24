@@ -18,3 +18,12 @@ export async function saveAi(f: FormData) {
   revalidatePath("/parametres/ia");
   redirect("/parametres/ia?ok=enregistre");
 }
+
+export async function saveAiExtras(f: FormData) {
+  await requireRole(["admin"]);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("set_ai_extras", { p_scribe: f.get("scribe") === "1", p_prep: f.get("preparation") === "1", p_reply: f.get("reponse") === "1", p_bot: f.get("rdv") === "1" });
+  if (error) redirect(`/parametres/ia?erreur=${encodeURIComponent(error.message)}`);
+  revalidatePath("/parametres/ia");
+  redirect("/parametres/ia?ok=enregistre");
+}

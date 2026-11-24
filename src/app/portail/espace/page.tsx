@@ -172,6 +172,7 @@ async function Booking({ clinicId, rdv, sp, phone, tr }: { clinicId: string; rdv
   return (
     <div className="flex flex-col gap-3">
       {sp.ok === "rdv" && <p className="rounded-lg bg-ok-soft p-3 text-sm text-ok" data-rdv-ok>Rendez-vous confirmé. Présentez-vous 15 minutes avant.</p>}
+      {sp.ok === "prepare" && <p className="rounded-lg bg-ok-soft p-3 text-sm text-ok" data-prep-ok>Merci : vos réponses ont été transmises au médecin.</p>}
       {sp.ok === "annule" && <p className="rounded-lg bg-ok-soft p-3 text-sm text-ok">Rendez-vous annulé.</p>}
       {sp.erreur_rdv && <p className="rounded-lg bg-danger-soft p-3 text-sm text-danger" data-rdv-erreur>{sp.erreur_rdv}</p>}
       {rdv.length === 0 && <p className="text-sm text-muted">{tr("portail.aucun")}</p>}
@@ -181,6 +182,7 @@ async function Booking({ clinicId, rdv, sp, phone, tr }: { clinicId: string; rdv
           {a.status === "prevu" && new Date(a.start_at).getTime() > Date.now() + 2 * 3600000 && (
             <form action={portalCancel.bind(null, a.id)}><button className="rounded-lg border border-line px-3 py-1.5 text-sm" data-annuler-rdv>Annuler</button></form>
           )}
+          {a.status === "prevu" && new Date(a.start_at).getTime() > Date.now() && <Link href={`/portail/preparer/${a.id}`} className="rounded-lg border border-primary px-3 py-1.5 text-sm text-primary" data-preparer-rdv>Préparer ma consultation</Link>}
         </section>
       ))}
       <section className="rounded-xl border border-line bg-surface p-4" data-prise-rdv>

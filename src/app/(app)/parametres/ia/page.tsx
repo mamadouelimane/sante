@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr } from "@/lib/format";
 import { getAi } from "@/lib/ai-settings";
 import { KEYS, hasKey } from "@/lib/ai-gateway";
-import { saveAi } from "./actions";
+import { saveAi, saveAiExtras } from "./actions";
 
 export const metadata = { title: "Intelligence artificielle" };
 export const dynamic = "force-dynamic";
@@ -15,7 +15,13 @@ const FEATURES = [
   ["recherche", "allow_search", "Recherche en langage courant", "Questions de la direction traduites en indicateurs déjà calculés par l'application."],
   ["wolof", "allow_wolof", "Assistant en wolof", "Orientation et rappels pour les patients, sans avis médical."],
 ] as const;
-const FEATURE_LABEL: Record<string, string> = { dictee: "Dictée", radio: "Radiographie", recherche: "Recherche", wolof: "Wolof" };
+const FEATURE_LABEL: Record<string, string> = { dictee: "Dictée", radio: "Radiographie", recherche: "Recherche", wolof: "Wolof", scribe: "Scribe", codage: "Codage", preparation: "Préparation patient", reponse: "Brouillon de réponse", rdv: "WhatsApp" };
+const EXTRAS = [
+  ["scribe", "allow_scribe", "Scribe d'ambiance et codage", "Écoute de la consultation (accord du patient), note structurée, codes CIM-10 et actes proposés. Rien n'est conservé ; le médecin valide tout."],
+  ["preparation", "allow_prep", "Préparation de la consultation par le patient", "Les réponses du patient (français ou wolof) deviennent la liste des points à aborder pour le médecin."],
+  ["reponse", "allow_reply", "Brouillons de réponse aux messages", "Un brouillon est proposé dans la messagerie ; le soignant le relit et l'envoie lui-même."],
+  ["rdv", "allow_bot", "Assistant de rendez-vous WhatsApp", "Comprend les demandes écrites librement en français ou en wolof (sans IA : menus numérotés)."],
+] as const;
 const STATUS: Record<string, { label: string; tone: "ok" | "danger" | "warn" }> = { ok: { label: "Réussi", tone: "ok" }, erreur: { label: "Erreur", tone: "danger" }, refuse: { label: "Refusé", tone: "warn" } };
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
@@ -81,6 +87,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             </label>
           )}
           <div><Submit>Enregistrer</Submit></div>
+        </form>
+      </Card>
+      <Card title="Fonctions avancées (agents)">
+        <form action={saveAiExtras} className="flex flex-col gap-2" data-ai-extras>
+          {EXTRAS.map(([k, col, label, hint]) => (
+            <label key={k} className="flex items-start gap-2 text-sm">
+              <input type="checkbox" name={k} value="1" defaultChecked={s[col]} className="mt-1 h-4 w-4 accent-[var(--color-primary)]" />
+              <span><b>{label}</b><br /><span className="text-muted">{hint}</span></span>
+            </label>))}
+          <div><Submit variant="secondary">Enregistrer les fonctions avancées</Submit></div>
         </form>
       </Card>
       <Card title="Journal des appels">
