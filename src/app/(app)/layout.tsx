@@ -18,6 +18,7 @@ import { LangSwitch } from "@/components/lang-switch";
 const NAV: { href: string; label: string; icon: string; roles: Role[] }[] = [
   { href: "/", label: "Tableau de bord", icon: "▦", roles: ALL_ROLES },
   { href: "/modules", label: "Modules de l'hôpital", icon: "▧", roles: ALL_ROLES },
+  { href: "/tableaux-de-bord", label: "Tableaux de bord de l'encadrement", icon: "▥", roles: ["admin", "direction", "comptable", "medecin", "infirmier"] },
   { href: "/pilotage", label: "Pilotage", icon: "◎", roles: ["admin", "direction"] },
   { href: "/previsions", label: "Prévisions", icon: "↗", roles: ["admin", "direction", "medecin", "infirmier", "pharmacie", "achats", "qualite"] },
   { href: "/recherche", label: "Recherche (langage courant)", icon: "?", roles: ["admin", "direction", "qualite", "comptable"] },

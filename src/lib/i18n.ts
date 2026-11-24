@@ -102,7 +102,7 @@ export const translator = (lang: Lang) => (key: MsgKey, vars?: Record<string, st
 
 /** Menu du personnel en anglais (le wolof reste en français pour les écrans métier). */
 export const NAV_EN: Record<string, string> = {
-  "/": "Dashboard", "/pilotage": "Management", "/patients": "Patients", "/services": "Departments", "/urgences": "Emergency",
+  "/": "Dashboard", "/tableaux-de-bord": "Management dashboards", "/pilotage": "Management", "/patients": "Patients", "/services": "Departments", "/urgences": "Emergency",
   "/rendez-vous": "Appointments", "/opd": "Consultations", "/salle-attente": "Waiting room", "/comptes-rendus": "Reports",
   "/programmes": "Health programmes", "/suivi-communautaire": "Lost to follow-up", "/deces": "Deaths and mortuary",
   "/soins": "Nursing care", "/messagerie": "Patient messages", "/samu": "EMS and ambulances", "/sterilisation": "Sterilisation", "/restauration": "Catering", "/hygiene": "Cleaning and hygiene", "/formation-continue": "Continuing education", "/previsions": "Forecasts", "/assistant": "Clinical assistant", "/recherche": "Plain-language search", "/garde": "Who is on duty?", "/modules": "Hospital modules", "/chevet": "Bedside (mobile)", "/maternite": "Mother and child", "/banque-de-sang": "Blood bank", "/dialyse": "Haemodialysis", "/bloc": "Operating theatre", "/admissions": "Inpatients",
