@@ -26,6 +26,8 @@ export async function scheduleSurgery(f: FormData) {
     anesthesia: str(f.get("anesthesia")), asa: toInt(f.get("asa"), 0) || null, created_by: staff.id,
   }).select("id").single();
   if (error) back(friendly(error.message));
+  const wl = str(f.get("waitlist_id"));
+  if (wl) await supabase.rpc("link_waitlist", { p_id: wl, p_surgery: data!.id });
   revalidatePath("/bloc");
   redirect(`/bloc/${data!.id}?ok=programmee`);
 }

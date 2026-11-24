@@ -63,7 +63,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           {can(staff, ["admin", "medecin"]) && <LinkButton variant="secondary" href={`/comptes-rendus/nouveau?patient=${p.id}&sejour=${id}`}>Compte rendu</LinkButton>}
           {open && can(staff, ["admin", "medecin"]) && <LinkButton variant="secondary" href={`/deces/nouveau?patient=${p.id}`}>Déclarer le décès</LinkButton>}
           {can(staff, BILLING) && <form action={billStay.bind(null, id)}><Submit>Facturer le séjour</Submit></form>}
-          {can(staff, ["admin", "medecin", "infirmier", "direction", "qualite"]) && <><LinkButton variant="secondary" href={`/admissions/${id}/reanimation`}>Réanimation</LinkButton><LinkButton variant="secondary" href={`/admissions/${id}/kine`}>Kinésithérapie</LinkButton><LinkButton variant="secondary" href={`/admissions/${id}/nutrition`}>Nutrition</LinkButton></>}
+          {can(staff, ["admin", "medecin", "infirmier", "direction", "qualite"]) && <><LinkButton variant="secondary" href={`/admissions/${id}/reanimation`}>Réanimation</LinkButton><LinkButton variant="secondary" href={`/admissions/${id}/kine`}>Kinésithérapie</LinkButton><LinkButton variant="secondary" href={`/admissions/${id}/nutrition`}>Nutrition</LinkButton><LinkButton variant="secondary" href={`/admissions/${id}/parcours`}>Parcours de soins</LinkButton></>}
         </>}
       />
       {sp.ok && <Notice tone="ok">{OK[sp.ok] ?? "Enregistré."}</Notice>}

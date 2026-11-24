@@ -41,7 +41,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <PageHeader title="Bloc opératoire" subtitle={`Programme du ${new Date(`${day}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}`}
-        actions={<div className="flex gap-2 text-sm"><Link className="text-primary" href={`/bloc?jour=${prev.toISOString().slice(0, 10)}`}>← Veille</Link><Link className="text-primary" href="/bloc">Aujourd&apos;hui</Link><Link className="text-primary" href={`/bloc?jour=${next.toISOString().slice(0, 10)}`}>Lendemain →</Link></div>} />
+        actions={<div className="flex gap-2 text-sm"><Link className="text-primary" href={`/bloc?jour=${prev.toISOString().slice(0, 10)}`}>← Veille</Link><Link className="text-primary" href="/bloc">Aujourd&apos;hui</Link><Link className="text-primary" href={`/bloc?jour=${next.toISOString().slice(0, 10)}`}>Lendemain →</Link><Link className="font-semibold text-primary" href="/bloc/attente">Liste d’attente</Link></div>} />
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <div className="mb-6 grid gap-4 sm:grid-cols-4">
         <Stat label="Interventions" value={active.length} hint={`dont ${active.filter((r) => r.urgency === "urgente").length} urgente(s)`} />
@@ -80,8 +80,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           ) : (
             <form action={scheduleSurgery} className="flex flex-col gap-3">
               <input type="hidden" name="patient_id" value={patient.id} />
+              {sp.attente && <input type="hidden" name="waitlist_id" value={sp.attente} />}
+              {sp.attente && <p className="rounded-lg bg-info-soft p-2 text-xs" data-from-waitlist>Programmation depuis la liste d’attente opératoire.</p>}
               <p className="text-sm"><b>{fullName(patient)}</b> <span className="text-muted">{patient.file_number}</span>{(patient.allergies ?? []).length > 0 && <span className="ml-2 font-semibold text-danger">Allergie : {patient.allergies.join(", ")}</span>}</p>
-              <Field label="Intervention"><Input name="procedure" required placeholder="Appendicectomie" /></Field>
+              <Field label="Intervention"><Input name="procedure" required placeholder="Appendicectomie" defaultValue={sp.intervention ?? ""} /></Field>
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Date"><Input name="date" type="date" defaultValue={day} required /></Field>
                 <Field label="Heure"><Input name="time" type="time" defaultValue="08:00" required /></Field>
