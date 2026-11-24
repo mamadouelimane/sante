@@ -14,14 +14,21 @@ export const getStaff = cache(async (): Promise<Staff> => {
   const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (aal && aal.nextLevel === "aal2" && aal.currentLevel !== "aal2") redirect("/connexion/verification");
   const { data: sec } = await supabase.rpc("session_security");
+  // compte ou établissement suspendus : message explicite (le profil n'est alors plus lisible)
+  if (sec?.has_profile && !sec.active) redirect("/connexion?erreur=compte-desactive");
+  if (sec?.clinic_suspended) redirect("/connexion?erreur=etablissement-suspendu");
   if (sec?.require_mfa && aal?.currentLevel !== "aal2") redirect("/compte/securite?obligatoire=1");
   const { data } = await supabase
     .from("profiles")
-    .select("id, clinic_id, full_name, email, role, active, clinic:clinics(id, name, address, phone, email, logo_url, require_mfa, idle_minutes, is_demo)")
+    .select("id, clinic_id, full_name, email, role, extra_roles, active, clinic:clinics(id, name, address, phone, email, logo_url, require_mfa, idle_minutes, is_demo, suspended_at)")
     .eq("id", user.id)
     .maybeSingle();
-  if (!data) redirect("/inscription?etape=clinique");
+  if (!data) {
+    const { data: op } = await supabase.rpc("is_platform_operator");
+    redirect(op ? "/plateforme" : "/inscription?etape=clinique");
+  }
   if (!data.active) redirect("/connexion?erreur=compte-desactive");
+  if ((data.clinic as unknown as { suspended_at: string | null } | null)?.suspended_at) redirect("/connexion?erreur=etablissement-suspendu");
   // appareil autorisé ? (politique de l'établissement ; les administrateurs ne sont jamais bloqués)
   const dev = (await cookies()).get("gs_device")?.value;
   if (dev) {
@@ -34,12 +41,13 @@ export const getStaff = cache(async (): Promise<Staff> => {
 /** Bloque la page si le rôle n'est pas autorisé. */
 export async function requireRole(roles: Role[]) {
   const staff = await getStaff();
-  if (!roles.includes(staff.role)) redirect("/?erreur=acces-refuse");
+  if (!can(staff, roles)) redirect("/?erreur=acces-refuse");
   return staff;
 }
 
+/** Rôle principal ou rôle complémentaire accordé par l'administrateur. */
 export function can(staff: Staff, roles: Role[]) {
-  return roles.includes(staff.role);
+  return roles.includes(staff.role) || (staff.extra_roles ?? []).some((r) => roles.includes(r));
 }
 
 /** Libellé lisible d'un appareil à partir de l'agent utilisateur (navigateur et système). */

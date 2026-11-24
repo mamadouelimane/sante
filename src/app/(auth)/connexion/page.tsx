@@ -8,6 +8,7 @@ export const metadata = { title: "Connexion" };
 const ERR: Record<string, string> = {
   identifiants: "Email ou mot de passe incorrect.",
   "compte-desactive": "Ce compte a été désactivé. Contactez l'administrateur de la clinique.",
+  "etablissement-suspendu": "L'accès à cet établissement est suspendu par l'équipe de la plateforme. Contactez votre direction.",
   inactivite: "Session fermée après une période d'inactivité, pour protéger les dossiers patients.",
 };
 
@@ -26,6 +27,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <Field label="Mot de passe"><Input name="password" type="password" required autoComplete="current-password" /></Field>
         <Button type="submit">Se connecter</Button>
       </form>
+      <p className="mt-4 text-sm text-muted" data-forgot>Mot de passe oublié ? Demandez à l&apos;administrateur de votre établissement un nouveau lien d&apos;activation : vous choisirez vous-même un nouveau mot de passe.</p>
       {open && (
         <p className="mt-5 text-center text-sm text-muted">
           Nouvelle clinique ? <Link href="/inscription" className="font-semibold text-primary">Créer un compte</Link>

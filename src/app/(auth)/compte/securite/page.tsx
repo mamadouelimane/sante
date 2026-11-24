@@ -21,7 +21,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   if (totp && aal?.currentLevel !== "aal2") redirect("/connexion/verification");
   return (
     <div className="flex flex-col gap-4">
-      {sp.obligatoire && <Notice tone="warn">Votre établissement exige la double authentification. Activez-la pour accéder au dossier patient.</Notice>}
+      {sp.obligatoire && <Notice tone="warn">{sp.suite === "/plateforme" ? "La double authentification est obligatoire pour la console de la plateforme. Activez-la avec une application d'authentification (Google Authenticator, Microsoft Authenticator…)." : "Votre établissement exige la double authentification pour votre fonction. Activez-la pour continuer."}</Notice>}
+      {totp && sp.suite?.startsWith("/") && !sp.suite.startsWith("//") && <Link href={sp.suite} className="rounded-lg bg-primary px-4 py-2 text-center text-sm font-semibold text-white" data-continue>Continuer</Link>}
       {sp.ok && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <Card title="Double authentification">
