@@ -15,6 +15,10 @@
     {
       "path": "/api/dhis2",
       "schedule": "47 3 5 * *"
+    },
+    {
+      "path": "/api/registre",
+      "schedule": "27 1 * * *"
     }
   ]
 }

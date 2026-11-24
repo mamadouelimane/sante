@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { createBrowserSupabase } from "@/lib/supabase/client";
-import { BACKUP_TABLES, LINKS, decryptBackup, encryptBackup, sha256Hex, type Payload } from "@/lib/backup-format";
+import { LINKS, decryptBackup, encryptBackup, sha256Hex, type Payload } from "@/lib/backup-format";
 import { recordBackupRun } from "./actions";
 
 type Check = { label: string; ok: boolean; detail?: string };
@@ -22,8 +22,13 @@ export function BackupTool({ clinic }: { clinic: { id: string; name: string } })
     try {
       const sb = createBrowserSupabase();
       const tables: Payload["tables"] = {};
-      for (const t of BACKUP_TABLES) {
-        setStatus(`Lecture : ${t}…`);
+      // toutes les tables de l'établissement (la liste suit automatiquement les nouveaux modules)
+      const { data: list, error: le } = await sb.rpc("backup_tables");
+      if (le) throw new Error(le.message);
+      const all = (list ?? []) as { name: string; rows: number }[];
+      for (const { name: t, rows: n } of all) {
+        if (!n) { tables[t] = []; continue; }
+        setStatus(`Lecture : ${t} (${all.findIndex((x) => x.name === t) + 1}/${all.length})…`);
         const rows: Record<string, unknown>[] = [];
         for (let off = 0; ; off += 2000) {
           const { data, error } = await sb.rpc("backup_table", { p_table: t, p_offset: off, p_limit: 2000 });

@@ -8,7 +8,7 @@ type Run = { kind: "sauvegarde" | "test_restauration"; ok: boolean; total_rows: 
 export async function recordBackupRun(run: Run) {
   const staff = await requireRole(["admin"]);
   const supabase = await createClient();
-  const manifest = Object.fromEntries(Object.entries(run.manifest ?? {}).filter(([k, v]) => /^[a-z_0-9]{1,40}$/.test(k) && Number.isFinite(v)).slice(0, 80));
+  const manifest = Object.fromEntries(Object.entries(run.manifest ?? {}).filter(([k, v]) => /^[a-z_0-9]{1,40}$/.test(k) && Number.isFinite(v)).slice(0, 400));
   const { error } = await supabase.from("backup_runs").insert({
     clinic_id: staff.clinic_id, kind: run.kind === "test_restauration" ? "test_restauration" : "sauvegarde", ok: !!run.ok,
     total_rows: Math.max(0, Math.floor(run.total_rows || 0)), manifest, sha256: run.sha256?.slice(0, 64) ?? null,

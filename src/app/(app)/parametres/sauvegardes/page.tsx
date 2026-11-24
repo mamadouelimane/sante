@@ -25,7 +25,7 @@ export default async function Page() {
       <div className="my-6 grid gap-4 sm:grid-cols-3">
         <Stat label="Dernière sauvegarde" value={lastBackup ? dateTimeFr(lastBackup.created_at) : "Jamais"} hint={lastBackup ? `${lastBackup.total_rows.toLocaleString("fr-FR")} enregistrements` : undefined} />
         <Stat label="Dernier test réussi" value={lastTest ? dateTimeFr(lastTest.created_at) : "Jamais"} hint={lastTest?.backup_created_at ? `sauvegarde du ${dateTimeFr(lastTest.backup_created_at)}` : undefined} />
-        <Stat label="Objectifs" value="24 h · 4 h" hint="perte de données maximale · délai de reprise" />
+        <Stat label="Objectifs" value="24 h · 4 h" hint="perte de données maximale · délai de reprise ; chaque sauvegarde est aussi inscrite au registre d'intégrité" />
       </div>
       <BackupTool clinic={{ id: staff.clinic_id, name: staff.clinic.name }} />
       <h2 className="mb-3 mt-8 text-lg font-bold">Journal</h2>
