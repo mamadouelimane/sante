@@ -11,7 +11,10 @@ export const requireOperator = cache(async () => {
   if (!op) redirect("/?erreur=acces-refuse");
   const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2") redirect("/connexion/verification");
-  if (aal?.currentLevel !== "aal2") redirect("/compte/securite?obligatoire=1&suite=/plateforme");
+  if (aal?.currentLevel !== "aal2") {
+    const { data: required } = await supabase.rpc("platform_mfa_required");
+    if (required) redirect("/compte/securite?obligatoire=1&suite=/plateforme");
+  }
   return { id: user.id, email: user.email ?? "" };
 });
 

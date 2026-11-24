@@ -177,7 +177,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           <form action={savePolicy} className="flex flex-col gap-4" data-policy-form>
             <fieldset><legend className="mb-2 text-sm font-semibold">Double authentification obligatoire pour ces rôles</legend>
               <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">{ALL_ROLES.map((r) => <label key={r} className="flex items-center gap-2"><input type="checkbox" name="mfa_roles" value={r} defaultChecked={mfaRoles.includes(r)} />{ROLE_LABEL[r]}</label>)}</div>
-              <p className="mt-1 text-xs text-muted">Elle reste toujours obligatoire pour les administrateurs.</p></fieldset>
+              <p className="mt-1 text-xs text-muted">Recommandée pour les administrateurs et la direction.</p></fieldset>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="require_all" value="1" defaultChecked={clinic?.require_mfa ?? false} />L&apos;exiger pour tout le personnel</label>
             <Field label="Déconnexion après inactivité (minutes)"><Input name="idle" type="number" min={5} max={240} defaultValue={clinic?.idle_minutes ?? 15} className="w-32" /></Field>
             <p className="text-xs text-muted">Déjà en place : mot de passe de 10 caractères avec lettres et chiffres, blocage après 5 échecs en 15 minutes, appareils autorisés (<Link className="text-primary" href="/parametres/appareils">réglage</Link>), journal des accès aux dossiers (<Link className="text-primary" href="/securite">sécurité</Link>).</p>

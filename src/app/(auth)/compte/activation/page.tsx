@@ -32,7 +32,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <Field label="Confirmation"><Input name="confirm" type="password" required minLength={10} autoComplete="new-password" /></Field>
         <Submit>Activer mon compte</Submit>
       </form>
-      {a.kind === "operateur" && <p className="mt-4 text-xs text-muted">Étape suivante : la double authentification (application d&apos;authentification sur votre téléphone) est obligatoire pour la console.</p>}
+
     </Card>
   );
 }

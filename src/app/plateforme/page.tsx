@@ -5,7 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { ROLE_LABEL } from "@/lib/labels";
 import type { Role } from "@/lib/types";
 import { ACTION_LABEL, since } from "@/lib/platform";
-import { setRegistration } from "./actions";
+import { setOperatorMfa, setRegistration } from "./actions";
 
 export const metadata = { title: "Vue d'ensemble" };
 type O = Record<string, number> & { inscriptions_ouvertes: boolean; par_role: Record<string, number> };
@@ -13,9 +13,10 @@ type O = Record<string, number> & { inscriptions_ouvertes: boolean; par_role: Re
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
   const supabase = await createClient();
-  const [{ data, error }, { data: last }] = await Promise.all([
+  const [{ data, error }, { data: last }, { data: mfaReq }] = await Promise.all([
     supabase.rpc("platform_overview"),
     supabase.from("admin_actions").select("id, at, actor_email, action, target_label, scope").order("at", { ascending: false }).limit(8),
+    supabase.rpc("platform_mfa_required"),
   ]);
   if (error || !data) return <Notice tone="danger">{error?.message ?? "Indisponible."}</Notice>;
   const o = data as O;
@@ -43,6 +44,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             <input type="hidden" name="open" value={o.inscriptions_ouvertes ? "0" : "1"} />
             <Submit variant={o.inscriptions_ouvertes ? "secondary" : "primary"}>{o.inscriptions_ouvertes ? "Fermer les inscriptions" : "Ouvrir les inscriptions"}</Submit>
           </form>
+          <div className="mt-4 border-t border-line pt-3" data-operator-mfa={mfaReq ? "1" : "0"}>
+            <p className="mb-2 text-sm">Double authentification des opérateurs : <b>{mfaReq ? "obligatoire" : "facultative"}</b></p>
+            <form action={setOperatorMfa}><input type="hidden" name="required" value={mfaReq ? "0" : "1"} />
+              <Submit variant="secondary">{mfaReq ? "La rendre facultative" : "La rendre obligatoire"}</Submit></form>
+          </div>
           <p className="mt-3 text-xs text-muted">{o.operateurs} opérateur(s) de la plateforme. <Link className="text-primary" href="/plateforme/operateurs">Gérer</Link></p>
         </Card>
         <Card title="Dernières actions d'administration" actions={<Link className="text-sm text-primary" href="/plateforme/journal">Tout le journal</Link>}>

@@ -72,3 +72,10 @@ export async function removeOperator(f: FormData) {
   const { error } = await supabase.rpc("platform_remove_operator", { p_user: id || null, p_email: String(f.get("email") ?? "") || null });
   back("/plateforme/operateurs", error ? { erreur: error.message } : { ok: "retire" });
 }
+
+export async function setOperatorMfa(f: FormData) {
+  await requireOperator();
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("platform_set_operator_mfa", { p_required: f.get("required") === "1" });
+  back("/plateforme", error ? { erreur: error.message } : { ok: "mfa" });
+}

@@ -37,5 +37,9 @@ export async function activateAccount(f: FormData) {
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email: a.email, password });
   if (error) redirect("/connexion");
-  redirect(a.kind === "operateur" ? "/compte/securite?obligatoire=1&suite=/plateforme" : "/");
+  if (a.kind === "operateur") {
+    const { data: required } = await supabase.rpc("platform_mfa_required");
+    redirect(required ? "/compte/securite?obligatoire=1&suite=/plateforme" : "/plateforme");
+  }
+  redirect("/");
 }
