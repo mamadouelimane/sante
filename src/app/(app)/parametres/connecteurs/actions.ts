@@ -6,7 +6,7 @@ import { requireRole } from "@/lib/session";
 import { str } from "@/lib/format";
 import { apiCoverage, apiSearch, getConnector, type ConnectorKind } from "@/lib/national";
 
-const KINDS: ConnectorKind[] = ["csu", "registre_patients", "sencsu"];
+const KINDS: ConnectorKind[] = ["csu", "registre_patients", "sencsu", "dhis2"];
 const err = (m: string): never => redirect(`/parametres/connecteurs?erreur=${encodeURIComponent(m)}`);
 
 export async function saveConnector(kind: ConnectorKind, f: FormData) {
@@ -37,6 +37,13 @@ export async function testConnector(kind: ConnectorKind) {
   if (kind === "csu") {
     const a = await apiCoverage(c, { nin: null, member_number: "TEST-GRAVITY-0001", payer_name: "test", payer_rate: 0, last_name: "TEST", first_name: "GRAVITY" });
     ok = a.result !== "erreur"; detail = ok ? `Service joignable (${a.ms} ms, réponse « ${a.result} »)` : a.error ?? "erreur";
+  } else if (kind === "dhis2") {
+    const t0 = Date.now(); const tok = process.env.GRAVITY_DHIS2_TOKEN ?? "";
+    try {
+      const r = await fetch(`${(c.endpoint ?? "").replace(/\/$/, "")}/api/system/info`, { signal: AbortSignal.timeout(c.timeout_ms),
+        headers: { Authorization: tok.startsWith("d2pat_") ? `ApiToken ${tok}` : tok.includes(":") ? `Basic ${Buffer.from(tok).toString("base64")}` : `Bearer ${tok}` } });
+      ok = r.ok; detail = ok ? `Instance DHIS2 joignable (${Date.now() - t0} ms)` : `HTTP ${r.status}`;
+    } catch (e) { detail = e instanceof Error ? e.message : "erreur"; }
   } else if (kind === "sencsu") {
     const t0 = Date.now();
     try {

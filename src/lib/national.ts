@@ -6,15 +6,16 @@ import { SYS } from "./fhir";
 // l'établissement) et « api » (appel HTTPS au service national ; le jeton est lu dans une
 // variable d'environnement du serveur, jamais en base).
 
-export type ConnectorKind = "csu" | "registre_patients" | "sencsu";
+export type ConnectorKind = "csu" | "registre_patients" | "sencsu" | "dhis2";
 export type Connector = { kind: ConnectorKind; mode: "desactive" | "simulation" | "api"; endpoint: string | null; timeout_ms: number };
 
 export const CONNECTOR_LABEL: Record<ConnectorKind, string> = {
   csu: "Vérification des droits CSU (Agence de la couverture maladie universelle)",
   registre_patients: "Registre national des patients (identifiant unique du dossier patient partagé)",
   sencsu: "Transmission des bordereaux à SEN-CSU (demandes de remboursement FHIR Claim)",
+  dhis2: "Envoi automatique du rapport mensuel à DHIS2 (entrepôt national EDS-SN)",
 };
-export const CONNECTOR_TOKEN_ENV: Record<ConnectorKind, string> = { csu: "GRAVITY_CSU_TOKEN", registre_patients: "GRAVITY_DPP_TOKEN", sencsu: "GRAVITY_SENCSU_TOKEN" };
+export const CONNECTOR_TOKEN_ENV: Record<ConnectorKind, string> = { csu: "GRAVITY_CSU_TOKEN", registre_patients: "GRAVITY_DPP_TOKEN", sencsu: "GRAVITY_SENCSU_TOKEN", dhis2: "GRAVITY_DHIS2_TOKEN" };
 export const MODE_LABEL: Record<string, string> = { desactive: "Désactivé", simulation: "Simulation", api: "Service national (API)", manuel: "Saisie manuelle" };
 
 export const COVERAGE_RESULT: Record<string, { label: string; tone: "ok" | "danger" | "warn" | "neutral" }> = {

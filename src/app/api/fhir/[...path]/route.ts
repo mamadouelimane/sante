@@ -5,6 +5,7 @@ import { SYS, VITAL_LOINC, bundle, outcome, patientResource } from "@/lib/fhir";
 import { SYS_ORDER, conditions, immunizations, ipsBundle, labObservations, organizationResource } from "@/lib/fhir-clinical";
 import { PROFESSION } from "@/lib/professions";
 import { loincByCode } from "@/lib/loinc";
+import { CLAIM_SELECT, claimResource } from "@/lib/fhir-claim";
 import { ATC_GROUPS, SYS_SNOMED, icdForSnomed, snomedForIcd } from "@/lib/terminology";
 
 // Serveur FHIR R4 en lecture, authentifié par clé d'API d'établissement.
@@ -159,6 +160,37 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ path
     return reply(bundle(base, (data ?? []).map(patientResource)));
   }
 
+  // ---- demandes de remboursement (Claim) : factures prises en charge par un organisme payeur
+  if (type === "Claim") {
+    const SEL = `${CLAIM_SELECT}, payer_status, rejection_reason, payer:payers(id, name)`;
+    type C = Parameters<typeof claimResource>[0] & { payer_status: string; rejection_reason: string | null; payer: { id: string; name: string } };
+    const toRes = (c: C) => {
+      const r = claimResource(c, clinicRow!, c.payer);
+      return { ...r, ...(c.payer_status === "annulee" ? { status: "cancelled" } : {}),
+        extension: [...r.extension, { url: "https://gravity-sante.sn/fhir/StructureDefinition/etat-tiers-payant", valueCode: c.payer_status },
+          ...(c.rejection_reason ? [{ url: "https://gravity-sante.sn/fhir/StructureDefinition/motif-rejet", valueString: c.rejection_reason }] : [])] };
+    };
+    if (id) {
+      const { data } = await db.from("invoices").select(SEL).eq("clinic_id", clinic).eq("id", id).not("payer_id", "is", null).neq("status", "annulee").maybeSingle();
+      const c = data as unknown as C | null;
+      if (!c?.patient || !(await sharedPatient(c.patient.id))) return reply(outcome("not-found", "Demande de remboursement introuvable ou partage refusé par le patient"), 404);
+      await log(c.patient.id, "claim");
+      return reply(toRes(c));
+    }
+    const cp = (sp.get("patient") ?? "").replace(/^Patient\//, "");
+    if (!cp) return reply(outcome("required", "Paramètre patient obligatoire"), 400);
+    if (!(await sharedPatient(cp))) return reply(outcome("not-found", "Patient introuvable ou partage refusé par le patient"), 404);
+    let q = db.from("invoices").select(SEL).eq("clinic_id", clinic).eq("patient_id", cp).not("payer_id", "is", null).neq("status", "annulee").order("issued_at", { ascending: false }).limit(100);
+    const created = sp.get("created");
+    if (created && /^(ge|le|gt|lt)?\d{4}-\d{2}-\d{2}$/.test(created)) {
+      const op = /^[a-z]{2}/.test(created) ? created.slice(0, 2) : "eq"; const d = created.replace(/^[a-z]{2}/, "");
+      q = op === "ge" ? q.gte("issued_at", d) : op === "le" ? q.lte("issued_at", `${d}T23:59:59`) : op === "gt" ? q.gt("issued_at", `${d}T23:59:59`) : op === "lt" ? q.lt("issued_at", d) : q.gte("issued_at", d).lte("issued_at", `${d}T23:59:59`);
+    }
+    const { data } = await q;
+    await log(cp, "claim");
+    return reply(bundle(base, ((data ?? []) as unknown as C[]).map(toRes)));
+  }
+
   const pid = (sp.get("patient") ?? sp.get("subject") ?? "").replace(/^Patient\//, "");
   if (!pid) return reply(outcome("required", "Paramètre patient obligatoire"), 400);
   const patient = await sharedPatient(pid);
@@ -239,6 +271,7 @@ function capability(base: string) {
         { type: "AllergyIntolerance", interaction: [{ code: "search-type" }], searchParam: search(["patient"]) },
         { type: "Condition", interaction: [{ code: "search-type" }], searchParam: search(["patient"]) },
         { type: "Immunization", interaction: [{ code: "search-type" }], searchParam: search(["patient"]) },
+        { type: "Claim", interaction: [{ code: "read" }, { code: "search-type" }], searchParam: [{ name: "patient", type: "reference" }, { name: "created", type: "date" }] },
         { type: "Organization", interaction: [{ code: "read" }, { code: "search-type" }] },
         { type: "Location", interaction: [{ code: "read" }, { code: "search-type" }] },
         { type: "Practitioner", interaction: [{ code: "read" }, { code: "search-type" }], searchParam: search(["identifier"]) },

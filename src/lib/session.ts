@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
 import { createClient } from "./supabase/server";
@@ -20,6 +22,12 @@ export const getStaff = cache(async (): Promise<Staff> => {
     .maybeSingle();
   if (!data) redirect("/inscription?etape=clinique");
   if (!data.active) redirect("/connexion?erreur=compte-desactive");
+  // appareil autorisé ? (politique de l'établissement ; les administrateurs ne sont jamais bloqués)
+  const dev = (await cookies()).get("gs_device")?.value;
+  if (dev) {
+    const { data: st } = await supabase.rpc("device_check", { p_hash: createHash("sha256").update(dev).digest("hex"), p_label: deviceLabel((await headers()).get("user-agent") ?? "") });
+    if (st && st !== "autorise") redirect(`/appareil?statut=${st}`);
+  }
   return data as unknown as Staff;
 });
 
@@ -32,4 +40,11 @@ export async function requireRole(roles: Role[]) {
 
 export function can(staff: Staff, roles: Role[]) {
   return roles.includes(staff.role);
+}
+
+/** Libellé lisible d'un appareil à partir de l'agent utilisateur (navigateur et système). */
+export function deviceLabel(ua: string) {
+  const os = /Android/i.test(ua) ? "Android" : /iPhone|iPad/i.test(ua) ? "iPhone/iPad" : /Windows/i.test(ua) ? "Windows" : /Mac OS X|Macintosh/i.test(ua) ? "Mac" : /Linux/i.test(ua) ? "Linux" : "Système inconnu";
+  const br = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Navigateur";
+  return `${br} sur ${os}`;
 }

@@ -4,7 +4,10 @@ import { getStaff } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr } from "@/lib/format";
 import { INDICATORS } from "@/lib/dhis2";
-import { createApiKey, revokeApiKey, saveDhis2 } from "../actions";
+import { createApiKey, revokeApiKey, saveDhis2, sendDhis2Now } from "../actions";
+import { getConnector, MODE_LABEL } from "@/lib/national";
+
+const SUB: Record<string, [string, "ok" | "warn" | "danger" | "neutral"]> = { accepte: ["Accepté", "ok"], partiel: ["Accepté avec réserves", "warn"], rejete: ["Rejeté", "danger"], erreur: ["Erreur d'envoi", "danger"] };
 
 export const metadata = { title: "Interopérabilité" };
 
@@ -12,10 +15,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const sp = await searchParams;
   const staff = await getStaff();
   const supabase = await createClient();
-  const [{ data: keys }, { data: maps }, { data: clinic }] = await Promise.all([
+  const [{ data: keys }, { data: maps }, { data: clinic }, { data: subs }, conn] = await Promise.all([
     supabase.from("api_clients").select("id, name, key_prefix, active, last_used_at, created_at").order("created_at", { ascending: false }),
     supabase.from("dhis2_mappings").select("indicator, data_element, category_option_combo"),
     supabase.from("clinics").select("dhis2_org_unit, facility_code").eq("id", staff.clinic_id).single(),
+    supabase.from("dhis2_submissions").select("id, period, mode, trigger, status, imported, updated, ignored, conflicts, error, created_at, sender:profiles!dhis2_submissions_sent_by_fkey(full_name)").order("created_at", { ascending: false }).limit(12),
+    getConnector(supabase, "dhis2"),
   ]);
   const map = new Map((maps ?? []).map((m) => [m.indicator, m]));
   const month = new Date(Date.now() - 15 * 86_400_000).toISOString().slice(0, 7);
@@ -23,6 +28,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <div className="flex flex-col gap-6">
       {sp.ok && <Notice tone="ok">Enregistré.</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
+      {sp.envoi && <div data-envoi={sp.envoi}><Notice tone={sp.envoi === "accepte" ? "ok" : sp.envoi === "partiel" ? "warn" : "danger"}>Rapport DHIS2 : {SUB[sp.envoi]?.[0] ?? sp.envoi}.</Notice></div>}
       {sp.cle && (
         <Notice tone="warn">
           <b>Clé créée — copiez-la maintenant, elle ne sera plus affichée :</b>
@@ -31,7 +37,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       )}
       <Card title="Serveur FHIR R4 (dossier patient partagé, autres structures)">
         <p className="mb-3 text-sm text-muted">
-          Adresse : <code className="font-mono">/api/fhir</code> · ressources Patient (et résumé international IPS : <code className="font-mono">Patient/&#123;id&#125;/$summary</code>), Encounter, Observation (constantes et résultats de laboratoire en LOINC), MedicationRequest (ATC), Condition (CIM-10), Immunization, AllergyIntolerance ;
+          Adresse : <code className="font-mono">/api/fhir</code> · ressources Patient (et résumé international IPS : <code className="font-mono">Patient/&#123;id&#125;/$summary</code>), Encounter, Observation (constantes et résultats de laboratoire en LOINC), MedicationRequest (ATC), Condition (CIM-10), Immunization, AllergyIntolerance, Claim (demandes de remboursement des factures prises en charge, avec leur état) ;
           registres : Organization (établissement et partenaires), Location (unités et lits libres), Practitioner (professionnels inscrits à l&apos;Ordre).
           Lecture seule, une clé par système appelant, chaque accès inscrit au journal ; le refus de partage du patient est respecté.
         </p>
@@ -54,6 +60,29 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <div className="mb-4 flex flex-wrap gap-2">
           <LinkButton prefetch={false} variant="secondary" href={`/rapports/dhis2?mois=${month}`}>Télécharger {month} (JSON DHIS2)</LinkButton>
           <LinkButton prefetch={false} variant="secondary" href={`/rapports/dhis2?mois=${month}&format=csv`}>Télécharger {month} (CSV)</LinkButton>
+        </div>
+        <div className="mb-4 rounded-lg border border-line p-4" data-dhis2-auto>
+          <p className="mb-3 text-sm">
+            Envoi automatique : <b>{conn.mode === "desactive" ? "désactivé" : `le 5 de chaque mois, pour le mois écoulé (${MODE_LABEL[conn.mode].toLowerCase()})`}</b>.
+            Le mode se règle dans Paramètres, Connecteurs nationaux. Un mois déjà accepté n&apos;est pas renvoyé automatiquement.
+          </p>
+          {(staff.role === "admin" || staff.role === "direction") && conn.mode !== "desactive" && (
+            <form action={sendDhis2Now} className="flex items-end gap-3">
+              <Field label="Mois"><Input name="mois" type="month" defaultValue={month} /></Field>
+              <Submit data-send-dhis2>Envoyer maintenant</Submit>
+            </form>)}
+          <div className="mt-4">
+            <Table head={["Période", "Déclenchement", "Résultat", "Valeurs", "Détail"]} empty="Aucun envoi pour l'instant.">
+              {(subs ?? []).map((x) => (
+                <tr key={x.id} data-submission={x.period}>
+                  <Td className="font-mono">{x.period.slice(0, 4)}-{x.period.slice(4)}</Td>
+                  <Td className="text-sm">{x.trigger === "auto" ? "Automatique" : `Manuel — ${(x.sender as unknown as { full_name: string } | null)?.full_name ?? ""}`}<div className="text-xs text-muted">{dateTimeFr(x.created_at)} · {MODE_LABEL[x.mode]}</div></Td>
+                  <Td><Badge tone={SUB[x.status][1]}>{SUB[x.status][0]}</Badge></Td>
+                  <Td className="text-sm">{x.imported} importée(s), {x.updated} mise(s) à jour, {x.ignored} ignorée(s)</Td>
+                  <Td className="text-xs">{x.error ?? ((x.conflicts as { value: string }[]).slice(0, 3).map((c) => c.value).join(" ; ") || "—")}</Td>
+                </tr>))}
+            </Table>
+          </div>
         </div>
         <form action={saveDhis2} className="flex flex-col gap-4">
           <div className="grid gap-3 sm:grid-cols-2">

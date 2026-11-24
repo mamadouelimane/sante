@@ -2,7 +2,9 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { SUPABASE_ANON_KEY, SUPABASE_URL, supabaseConfigured } from "@/lib/env";
 
-const PUBLIC = ["/connexion", "/inscription", "/configuration", "/api/fhir", "/hors-ligne", "/api/paiements", "/payer", "/api/demo/creation", "/verifier", "/etat", "/api/sante", "/api/erreurs", "/api/rappels", "/avis", "/visio", "/portail", "/langue", "/api/ussd", "/api/automates", "/api/dicom", "/asc", "/api/asc", "/bienvenue", "/modules", "/api/hie"];
+const DEVICE_COOKIE = "gs_device";
+
+const PUBLIC = ["/connexion", "/inscription", "/configuration", "/api/fhir", "/hors-ligne", "/api/paiements", "/payer", "/api/demo/creation", "/verifier", "/etat", "/api/sante", "/api/erreurs", "/api/rappels", "/avis", "/visio", "/portail", "/langue", "/api/ussd", "/api/automates", "/api/dicom", "/asc", "/api/asc", "/bienvenue", "/modules", "/api/hie", "/api/dhis2"];
 
 export async function middleware(request: NextRequest) {
   const path = request.nextUrl.pathname;
@@ -27,6 +29,16 @@ export async function middleware(request: NextRequest) {
     });
     const { data: { user } } = await supabase.auth.getUser();
     const isPublic = PUBLIC.some((p) => path.startsWith(p));
+    // identifiant d'appareil (cookie aléatoire, 2 ans) : sert à l'inventaire et au contrôle des appareils autorisés
+    // seulement sur une navigation de page : les requêtes parallèles (préchargements, actions) créeraient plusieurs identifiants
+    if (user && !request.cookies.get(DEVICE_COOKIE) && request.method === "GET" && (request.headers.get("sec-fetch-mode") ?? "navigate") === "navigate" && !request.headers.get("rsc") && !request.headers.get("next-router-prefetch")) {
+      const value = crypto.randomUUID() + crypto.randomUUID().replace(/-/g, "");
+      request.cookies.set(DEVICE_COOKIE, value);
+      const prev = response;
+      response = NextResponse.next({ request });
+      prev.cookies.getAll().forEach((c) => response.cookies.set(c));
+      response.cookies.set(DEVICE_COOKIE, value, { httpOnly: true, secure: request.nextUrl.protocol === "https:", sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 730 });
+    }
     // visiteur non connecté sur la racine : page d'accueil de l'hôpital
     if (!user && path === "/") {
       const url = request.nextUrl.clone();

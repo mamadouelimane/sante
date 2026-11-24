@@ -1,5 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { str } from "@/lib/format";
 import { passwordProblem } from "@/lib/password";
@@ -17,6 +18,9 @@ export async function signIn(formData: FormData) {
     redirect("/connexion?erreur=identifiants");
   }
   await admin.rpc("login_succeeded", { p_email: email });
+  // identifiant d'appareil posé dès la connexion (contrôle des appareils autorisés)
+  const jar = await cookies();
+  if (!jar.get("gs_device")) jar.set("gs_device", crypto.randomUUID() + crypto.randomUUID().replace(/-/g, ""), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 730 });
   const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2") redirect("/connexion/verification");
   redirect("/");

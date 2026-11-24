@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/session";
+import { sendDhis2 } from "@/lib/dhis2-send";
 import { PROFESSION } from "@/lib/professions";
 import { str, toInt } from "@/lib/format";
 import { ALL_ROLES, type Role } from "@/lib/types";
@@ -313,4 +314,15 @@ export async function saveFreeCareScheme(f: FormData) {
     ...(age !== null ? { age_limit: Math.max(0, Math.min(120, toInt(age))) } : {}),
   }).eq("id", id);
   back("/parametres/tarifs", error?.message);
+}
+
+/** Envoi immédiat du rapport DHIS2 d'un mois (même chemin que la tâche mensuelle). */
+export async function sendDhis2Now(f: FormData) {
+  const staff = await requireRole(["admin", "direction"]);
+  const month = /^\d{4}-\d{2}$/.test(String(f.get("mois") ?? "")) ? String(f.get("mois")) : null;
+  if (!month) back("/parametres/interoperabilite", "Mois invalide");
+  const r = await sendDhis2(createServiceClient(), staff.clinic_id, month!, "manuel", staff.id);
+  if (r.skipped) back("/parametres/interoperabilite", r.reason);
+  revalidatePath("/parametres/interoperabilite");
+  redirect(`/parametres/interoperabilite?envoi=${r.skipped ? "" : r.status}`);
 }
