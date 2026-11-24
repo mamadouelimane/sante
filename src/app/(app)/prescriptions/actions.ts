@@ -7,6 +7,7 @@ import { str } from "@/lib/format";
 import { checkPrescription, currentDrugs, type DrugRef } from "@/lib/drug-safety";
 
 import { isAntibiotic } from "@/lib/antibiotics";
+import { CHILD_MAX_MONTHS, checkPediatricDoses, childContext, type DoseRule } from "@/lib/pediatric-dose";
 
 type Line = { drugId: string; dose: string; route: string; frequency: string; duration: number; quantity: number; instructions?: string; indication?: string };
 const enc = encodeURIComponent;
@@ -25,18 +26,27 @@ export async function createPrescription(f: FormData) {
     if (!(l.quantity > 0) || !(l.duration > 0)) back("Quantité et durée doivent être supérieures à zéro.");
   }
   // contrôle définitif côté serveur, sur les données de la base
-  const [{ data: p }, { data: drugs }, { data: activeItems }] = await Promise.all([
-    supabase.from("patients").select("allergies").eq("id", patient_id).single(),
-    supabase.from("drugs").select("id, dci, name, allergens, high_risk, atc").in("id", lines.map((l) => l.drugId)),
+  const [{ data: p }, { data: drugs }, { data: activeItems }, { data: vit }, { data: rules }] = await Promise.all([
+    supabase.from("patients").select("allergies, birth_date").eq("id", patient_id).single(),
+    supabase.from("drugs").select("id, dci, name, allergens, high_risk, atc, strength, form").in("id", lines.map((l) => l.drugId)),
     supabase.from("prescription_items").select("duration_days, drug:drugs(id, dci, name, allergens, high_risk), prescription:prescriptions!inner(patient_id, status, created_at)")
       .eq("prescription.patient_id", patient_id).in("prescription.status", ["a_dispenser", "partielle", "dispensee"]).gte("prescription.created_at", new Date(Date.now() - 120 * 86_400_000).toISOString()),
+    supabase.from("vitals").select("weight, taken_at").eq("patient_id", patient_id).not("weight", "is", null).order("taken_at", { ascending: false }).limit(3),
+    supabase.from("pediatric_dose_rules").select("dci_key, label, route_group, kind, min_mg_kg_dose, max_mg_kg_dose, max_mg_kg_day, max_mg_dose, max_mg_day, min_age_months, bands, note, clinic_id, active"),
   ]);
   const byId = new Map((drugs ?? []).map((d) => [d.id, d as DrugRef]));
   // bon usage des antibiotiques : l'indication est obligatoire
   const noIndication = lines.filter((l) => isAntibiotic(byId.get(l.drugId)?.atc) && !l.indication?.trim()).map((l) => byId.get(l.drugId)!.dci);
   if (noIndication.length) back(`Indiquez pourquoi l'antibiotique est prescrit : ${noIndication.join(", ")}.`);
   const current = currentDrugs(activeItems);
-  const alerts = checkPrescription(p?.allergies ?? [], lines.map((l) => byId.get(l.drugId)!).filter(Boolean), current);
+  const child = childContext(p?.birth_date ?? null, vit);
+  const peds = child.ageMonths !== null && child.ageMonths < CHILD_MAX_MONTHS
+    ? checkPediatricDoses(child, lines.filter((l) => byId.has(l.drugId)).map((l) => {
+        const d = byId.get(l.drugId)! as DrugRef & { strength: string | null; form: string };
+        return { drugId: l.drugId, dci: d.dci, strength: d.strength, form: d.form, dose: l.dose, frequency: l.frequency, route: l.route || "orale" };
+      }), (rules ?? []) as DoseRule[]).alerts
+    : [];
+  const alerts = [...checkPrescription(p?.allergies ?? [], lines.map((l) => byId.get(l.drugId)!).filter(Boolean), current), ...peds];
   const override = str(f.get("override"));
   if (alerts.some((a) => a.level === "danger") && !override) back("Alerte bloquante : justifiez la prescription ou modifiez-la.");
 

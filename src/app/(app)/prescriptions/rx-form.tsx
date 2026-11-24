@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { Button, Field, Input, Select, Textarea } from "@/components/ui";
 import { Submit } from "@/components/submit";
 import { checkPrescription, type DrugRef } from "@/lib/drug-safety";
+import { checkPediatricDoses, type Child, type DoseRule } from "@/lib/pediatric-dose";
 import { AWARE, aware, INDICATIONS, isAntibiotic } from "@/lib/antibiotics";
 
 export type RxTemplate = { id: string; name: string; description: string | null; lines: Partial<Line>[] };
@@ -13,8 +14,8 @@ const EMPTY: Line = { drugId: "", dose: "", route: "orale", frequency: "", durat
 const ROUTES = ["orale", "intraveineuse", "intramusculaire", "sous-cutanée", "rectale", "cutanée", "inhalée", "vaginale"];
 const FREQ = ["1 fois par jour", "2 fois par jour", "3 fois par jour", "4 fois par jour", "toutes les 8 h", "toutes les 6 h", "si douleur ou fièvre", "dose unique"];
 
-export function RxForm({ drugs, allergies, current, action, hidden, templates = [], initial }: {
-  drugs: DrugOpt[]; allergies: string[]; current: DrugRef[];
+export function RxForm({ drugs, allergies, current, action, hidden, templates = [], initial, child, doseRules = [] }: {
+  drugs: DrugOpt[]; allergies: string[]; current: DrugRef[]; child?: Child; doseRules?: DoseRule[];
   action: (f: FormData) => Promise<void>; hidden: Record<string, string>; templates?: RxTemplate[]; initial?: Partial<Line>[];
 }) {
   const [lines, setLines] = useState<Line[]>(initial?.length ? initial.map((l) => ({ ...EMPTY, ...l })) : [{ ...EMPTY }]);
@@ -22,7 +23,11 @@ export function RxForm({ drugs, allergies, current, action, hidden, templates = 
   const [q, setQ] = useState("");
   const byId = useMemo(() => new Map(drugs.map((d) => [d.id, d])), [drugs]);
   const chosen = lines.map((l) => byId.get(l.drugId)).filter(Boolean) as DrugOpt[];
-  const alerts = checkPrescription(allergies, chosen, current);
+  const peds = child ? checkPediatricDoses(child, lines.filter((l) => byId.has(l.drugId)).map((l) => {
+    const d = byId.get(l.drugId)!;
+    return { drugId: l.drugId, dci: d.dci, strength: d.strength, form: d.form, dose: l.dose, frequency: l.frequency, route: l.route };
+  }), doseRules) : { alerts: [], infos: [] };
+  const alerts = [...checkPrescription(allergies, chosen, current), ...peds.alerts];
   const blocking = alerts.some((a) => a.level === "danger");
   const set = (i: number, patch: Partial<Line>) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const applyTemplate = (id: string) => {
@@ -89,6 +94,7 @@ export function RxForm({ drugs, allergies, current, action, hidden, templates = 
               {lines.length > 1 && <Button type="button" variant="ghost" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>Retirer</Button>}
             </div>
             {d && d.stock < l.quantity && <p className="text-xs text-warn sm:col-span-6">Stock insuffisant à la pharmacie ({d.stock}) : le patient devra compléter en officine.</p>}
+            {peds.infos.filter((x) => x.drugId === l.drugId && l.drugId).map((x, k) => <p key={`i${k}`} className="text-sm text-info sm:col-span-6" data-dose-ref>ⓘ {x.text}</p>)}
             {lineAlerts.map((a, k) => <p key={k} className={`text-sm font-semibold sm:col-span-6 ${a.level === "danger" ? "text-danger" : "text-warn"}`}>⚠ {a.text}</p>)}
           </fieldset>
         );
