@@ -11,6 +11,7 @@ import { approveOrder, cancelOrder, invoiceOrder, receiveOrder, removeOrderLine,
 
 export const metadata = { title: "Bon de commande" };
 const OK: Record<string, string> = {
+  pna: "Bon de commande PNA créé à partir du catalogue national : vérifiez les quantités, puis faites-le approuver.",
   creee: "Bon de commande créé.", ligne: "Ligne mise à jour.", approuve: "Commande approuvée (sous le seuil de visa).", a_approuver: "Commande soumise au visa de la direction.",
   vise: "Commande visée par la direction.", renvoyee: "Commande renvoyée en brouillon.", envoyee: "Commande envoyée au fournisseur.", annulee: "Commande annulée.",
   recue: "Réception enregistrée : le stock est à jour.", facturee: "Facture rapprochée et enregistrée en comptabilité.",
@@ -43,7 +44,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   return (
     <>
       <PageHeader title={`Bon de commande ${o.number}`} subtitle={`${sup.name} · ${dateFr(o.order_date)}${dep ? ` · ${dep.name}` : ""}`}
-        actions={<LinkButton variant="secondary" href={`/achats/commandes/${id}/imprimer`}>Imprimer / PDF</LinkButton>} />
+        actions={<><LinkButton variant="secondary" href={`/achats/commandes/${id}/imprimer`}>Imprimer / PDF</LinkButton>{sup.name.startsWith("PNA") && <LinkButton variant="secondary" prefetch={false} href={`/achats/commandes/${id}/pna`}>Fichier de commande PNA (CSV)</LinkButton>}</>} />
       <PurchasingNav current="/achats/commandes" full />
       {sp.ok && <Notice tone="ok">{OK[sp.ok] ?? "Enregistré."}</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}

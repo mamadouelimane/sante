@@ -28,7 +28,7 @@ export default async function Page() {
   const run = runs?.[0];
   return (
     <>
-      <PageHeader title="Ressources humaines" subtitle="Personnel, contrats, congés et paie" actions={<LinkButton href="/rh/personnel/nouveau">Nouvel agent</LinkButton>} />
+      <PageHeader title="Ressources humaines" subtitle="Personnel, contrats, congés et paie" actions={<><LinkButton variant="secondary" prefetch={false} href="/rh/edrh">Export e-DRH santé (CSV)</LinkButton><LinkButton href="/rh/personnel/nouveau">Nouvel agent</LinkButton></>} />
       <HrNav current="/rh" />
       <div className="mb-6 grid gap-4 sm:grid-cols-4" data-kpis>
         <Stat label="Effectif actif" value={active.length} hint={byContract.map(([k, n]) => `${n} ${CONTRACT[k]?.split(" ")[0]}`).join(" · ")} />

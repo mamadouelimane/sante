@@ -4,12 +4,12 @@ import { Submit } from "@/components/submit";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateFr, fcfa } from "@/lib/format";
-import { addNational, alignPrices, autoLink, importCatalog, linkDrug } from "./actions";
+import { addNational, alignPrices, autoLink, createPnaOrder, importCatalog, linkDrug } from "./actions";
 
 export const metadata = { title: "Catalogue national des médicaments" };
 type Sum = { version: { label: string; official: boolean; items: number; imported_at: string } | null; national: number; etablissement: number; relies: number; hors_liste: number; ecarts: number; au_dessus: number };
 type N = { code: string; dci: string; strength: string | null; form: string; unit: string; atc: string | null; category: string; levels: string[]; pna_price: number; public_price: number };
-const VUES = [["synthese", "Synthèse"], ["national", "Catalogue national"], ["correspondances", "Correspondances"], ["prix", "Écarts de prix"], ["import", "Mise à jour"]] as const;
+const VUES = [["synthese", "Synthèse"], ["national", "Catalogue national"], ["correspondances", "Correspondances"], ["prix", "Écarts de prix"], ["commande", "Commander à la PNA"], ["import", "Mise à jour"]] as const;
 const LEVEL: Record<string, string> = { poste: "Poste", cs: "Centre de santé", hopital: "Hôpital" };
 const OK: Record<string, string> = { ajoute: "Médicament ajouté à votre catalogue au prix public.", relie: "Correspondance enregistrée.", auto: "Correspondances automatiques établies", aligne: "Prix alignés", importe: "Catalogue national mis à jour" };
 
@@ -43,6 +43,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       {vue === "national" && <National q={sp.q ?? ""} cat={sp.cat ?? ""} niv={sp.niv ?? ""} write={write} />}
       {vue === "correspondances" && <Correspondances write={write} />}
       {vue === "prix" && <Prix write={write} />}
+      {vue === "commande" && <PnaOrder write={can(staff, ["admin", "pharmacie", "achats"])} />}
       {vue === "import" && (
         <Card title="Mettre à jour le catalogue national">
           <p className="mb-3 text-sm">Fichier CSV (séparateur « ; ») avec les colonnes <code>code;dci;dosage;forme;unite;atc;categorie;niveaux;prix_cession;prix_public</code>. Les références absentes du nouveau fichier sont retirées du référentiel ; les établissements conservent leurs médicaments.</p>
@@ -155,6 +156,44 @@ async function Prix({ write }: { write: boolean }) {
         </Table>
         {write && rows.length > 0 && <div className="mt-3"><Submit>Aligner les prix cochés sur le prix public</Submit></div>}
       </form>
+    </Card>
+  );
+}
+
+/** Proposition de commande à la PNA : médicaments reliés au catalogue national, stock actuel et seuil de réapprovisionnement. */
+async function PnaOrder({ write }: { write: boolean }) {
+  const supabase = await createClient();
+  const [{ data: drugs }, { data: nat }, { data: lots }] = await Promise.all([
+    supabase.from("drugs").select("id, dci, strength, form, reorder_level, national_code").eq("active", true).not("national_code", "is", null).order("dci"),
+    supabase.from("national_drugs").select("code, pna_price, unit").eq("active", true),
+    supabase.from("stock_lots").select("drug_id, quantity, expiry").gt("quantity", 0),
+  ]);
+  const today = new Date().toISOString().slice(0, 10);
+  const stock = new Map<string, number>();
+  for (const l of lots ?? []) if (!l.expiry || l.expiry > today) stock.set(l.drug_id, (stock.get(l.drug_id) ?? 0) + Number(l.quantity));
+  const price = new Map((nat ?? []).map((n) => [n.code, n]));
+  const rows = (drugs ?? []).filter((d) => price.has(d.national_code!)).map((d) => {
+    const st = stock.get(d.id) ?? 0, seuil = Number(d.reorder_level ?? 0);
+    return { ...d, st, seuil, proposed: seuil > 0 && st <= seuil ? Math.max(seuil * 2 - st, 0) : 0, pna: price.get(d.national_code!)! };
+  }).sort((a, b) => b.proposed - a.proposed || a.dci.localeCompare(b.dci, "fr"));
+  return (
+    <Card title="Bon de commande à la Pharmacie nationale d'approvisionnement">
+      <p className="mb-3 text-sm text-muted">Quantités proposées : de quoi revenir au double du seuil de réapprovisionnement pour les médicaments sous le seuil. Seuls les médicaments reliés au catalogue national figurent ici. La commande créée suit le circuit des achats (approbation, envoi, réception).</p>
+      {rows.length === 0 ? <p className="text-sm">Aucun médicament relié au catalogue national (onglet « Correspondances »).</p> : (
+        <form action={createPnaOrder} data-pna-form>
+          <Table head={["Code PNA", "Médicament", "Stock", "Seuil", "Prix de cession", "Quantité"]}>
+            {rows.map((r) => (
+              <tr key={r.id} data-pna-row={r.national_code}>
+                <Td className="font-mono text-xs">{r.national_code}</Td>
+                <Td className="text-sm">{r.dci} {r.strength ?? ""} <span className="text-muted">{r.form}</span></Td>
+                <Td className={`tabular-nums ${r.st <= r.seuil && r.seuil > 0 ? "font-semibold text-danger" : ""}`}>{r.st}</Td>
+                <Td className="tabular-nums">{r.seuil || "—"}</Td>
+                <Td className="tabular-nums">{fcfa(r.pna.pna_price)}</Td>
+                <Td><Input name={`q_${r.national_code}`} type="number" min={0} defaultValue={r.proposed || ""} className="w-24" disabled={!write} /></Td>
+              </tr>))}
+          </Table>
+          {write && <div className="mt-3 flex flex-wrap items-end gap-3"><Field label="Note"><Input name="notes" placeholder="Commande mensuelle" /></Field><Submit>Créer le bon de commande PNA</Submit></div>}
+        </form>)}
     </Card>
   );
 }

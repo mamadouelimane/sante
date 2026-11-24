@@ -25,3 +25,7 @@ Puis, dans Paramètres → Connecteurs nationaux : mode « Service national (API
 
 - Installation d'un seul établissement : `GRAVITY_WAVE_API_KEY`, `GRAVITY_WAVE_WEBHOOK_SECRET` ; `GRAVITY_ORANGE_MONEY_CLIENT_ID`, `GRAVITY_ORANGE_MONEY_CLIENT_SECRET`, `GRAVITY_ORANGE_MONEY_MERCHANT_KEY`.
 - Plateforme multi-établissements : chaque établissement saisit ses clés dans Paramètres → Paiement mobile ; elles sont **chiffrées au repos** (AES-256-GCM) avec la clé maîtresse `GRAVITY_SECRETS_KEY` (au moins 32 caractères aléatoires, à définir avant tout passage en mode réel). Bouton « Vérifier les identifiants » pour contrôler la clé auprès de l'opérateur.
+
+## État civil
+
+`GRAVITY_ETATCIVIL_TOKEN`, ou `GRAVITY_ETATCIVIL_CLIENT_ID` / `_CLIENT_SECRET` / `_TOKEN_URL`. Contrat : `POST {adresse}/declarations` → `201 { reference, statut }`.

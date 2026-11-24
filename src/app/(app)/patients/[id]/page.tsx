@@ -1,9 +1,10 @@
+import { BiometricPanel } from "./biometrie/panel";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge, Card, LinkButton, Notice, PageHeader, Table, Td } from "@/components/ui";
 import { Submit } from "@/components/submit";
 import { can, getStaff } from "@/lib/session";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { age, dateFr, dateTimeFr, fcfa, fullName } from "@/lib/format";
 import { ADM_STATUS, APPT_STATUS, ER_STATUS, RX_STATUS, INVOICE_STATUS, IMAGING_STATUS, LAB_STATUS, OPD_STATUS, TRIAGE } from "@/lib/labels";
 import { getPayers, getTariffCategories, logAccess, rightsState } from "@/lib/refs";
@@ -60,6 +61,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const update = updatePatient.bind(null, id);
   const queue = addToQueue.bind(null, id);
 
+  const bio = await (async () => {
+    const { data: c } = await supabase.from("clinics").select("biometric_mode, biometric_agent_url").eq("id", staff.clinic_id).single();
+    if (!c || c.biometric_mode === "desactive") return { mode: "desactive", url: "", enrolled: null };
+    const { data: e } = await createServiceClient().from("patient_biometrics").select("finger, simulated, enrolled_at").eq("patient_id", id).maybeSingle();
+    return { mode: c.biometric_mode as string, url: c.biometric_agent_url as string, enrolled: e };
+  })();
   return (
     <>
       {p.deceased_at && <p className="mb-3 rounded-lg bg-ink px-3 py-2 text-sm text-white" data-decede>Patient décédé le {new Date(p.deceased_at).toLocaleDateString("fr-FR")}{death ? <> · <Link className="underline" href={`/deces/${death.id}`}>certificat n° {death.number}</Link></> : null}</p>}
@@ -220,6 +227,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           </Card>
         </div>
         <div className="flex h-fit flex-col gap-6">
+        {bio.mode !== "desactive" && can(staff, ["admin", "accueil", "medecin", "infirmier"]) && (
+          <Card title="Empreinte digitale"><BiometricPanel patientId={id} mode={bio.mode as "simulation" | "agent"} agentUrl={bio.url} enrolled={bio.enrolled} /></Card>)}
         <FamilyCard patientId={id} birthDate={p.birth_date} phone={p.phone} edit={can(staff, ["admin", "accueil", "medecin", "infirmier"])} />
         <Card title="Informations" className="h-fit">
           {can(staff, FRONT) ? (

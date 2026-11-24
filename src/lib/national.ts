@@ -7,7 +7,7 @@ import { authorization } from "./connector-auth";
 // l'établissement) et « api » (appel HTTPS au service national ; le jeton est lu dans une
 // variable d'environnement du serveur, jamais en base).
 
-export type ConnectorKind = "csu" | "registre_patients" | "sencsu" | "dhis2";
+export type ConnectorKind = "csu" | "registre_patients" | "sencsu" | "dhis2" | "etat_civil";
 export type Connector = { kind: ConnectorKind; mode: "desactive" | "simulation" | "api"; endpoint: string | null; timeout_ms: number };
 
 export const CONNECTOR_LABEL: Record<ConnectorKind, string> = {
@@ -15,8 +15,9 @@ export const CONNECTOR_LABEL: Record<ConnectorKind, string> = {
   registre_patients: "Registre national des patients (identifiant unique du dossier patient partagé)",
   sencsu: "Transmission des bordereaux à SEN-CSU (demandes de remboursement FHIR Claim)",
   dhis2: "Envoi automatique du rapport mensuel à DHIS2 (entrepôt national EDS-SN)",
+  etat_civil: "Déclarations de naissance et de décès au centre d'état civil",
 };
-export const CONNECTOR_TOKEN_ENV: Record<ConnectorKind, string> = { csu: "GRAVITY_CSU_TOKEN", registre_patients: "GRAVITY_DPP_TOKEN", sencsu: "GRAVITY_SENCSU_TOKEN", dhis2: "GRAVITY_DHIS2_TOKEN" };
+export const CONNECTOR_TOKEN_ENV: Record<ConnectorKind, string> = { csu: "GRAVITY_CSU_TOKEN", registre_patients: "GRAVITY_DPP_TOKEN", sencsu: "GRAVITY_SENCSU_TOKEN", dhis2: "GRAVITY_DHIS2_TOKEN", etat_civil: "GRAVITY_ETATCIVIL_TOKEN" };
 export const connectorPrefix = (k: ConnectorKind) => CONNECTOR_TOKEN_ENV[k].replace(/_TOKEN$/, "");
 export const MODE_LABEL: Record<string, string> = { desactive: "Désactivé", simulation: "Simulation", api: "Service national (API)", manuel: "Saisie manuelle" };
 
@@ -215,4 +216,22 @@ export async function apiDppSend(c: Connector, bundle: Record<string, unknown>):
   } catch (e) {
     return { status: "erreur", reference: null, error: (e as Error).message };
   }
+}
+
+// ---------------------------------------------------------------- état civil
+// Contrat : POST {adresse}/declarations { type: naissance|deces, numero, code_verification, ...données } → 201 { reference, statut: transmise|enregistree }
+export type CivilAnswer = { status: "transmise" | "enregistree" | "rejetee" | "erreur"; reference: string | null; error: string | null };
+export async function sendCivilDeclaration(c: Connector, d: { kind: string; number: string; verification_code: string; data: Record<string, unknown> }): Promise<CivilAnswer> {
+  if (c.mode === "simulation") {
+    const missing = d.kind === "naissance" ? ["enfant_nom", "sexe", "ne_le", "mere_nom"].filter((k) => !d.data[k]) : ["defunt_nom", "decede_le"].filter((k) => !d.data[k]);
+    if (missing.length) return { status: "rejetee", reference: null, error: `Champs manquants : ${missing.join(", ")}` };
+    return { status: "transmise", reference: `SIM-EC-${h(d.number + d.verification_code).toString("hex").slice(0, 8).toUpperCase()}`, error: null };
+  }
+  try {
+    const r = await call(c, "/declarations", { method: "POST", body: JSON.stringify({ type: d.kind, numero: d.number, code_verification: d.verification_code, ...d.data }) });
+    const b = (r.body ?? {}) as Record<string, unknown>;
+    if (r.status === 422 || r.status === 400) return { status: "rejetee", reference: null, error: str(b.message) ?? `Rejet (HTTP ${r.status})` };
+    if (r.status !== 200 && r.status !== 201) return { status: "erreur", reference: null, error: `Réponse HTTP ${r.status}` };
+    return { status: b.statut === "enregistree" ? "enregistree" : "transmise", reference: str(b.reference), error: null };
+  } catch (e) { return { status: "erreur", reference: null, error: (e as Error).message }; }
 }

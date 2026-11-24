@@ -8,7 +8,7 @@ import { apiCoverage, apiSearch, connectorPrefix, getConnector, type ConnectorKi
 import { authorization } from "@/lib/connector-auth";
 import { traceCall } from "@/lib/connector-trace";
 
-const KINDS: ConnectorKind[] = ["csu", "registre_patients", "sencsu", "dhis2"];
+const KINDS: ConnectorKind[] = ["csu", "registre_patients", "sencsu", "dhis2", "etat_civil"];
 const err = (m: string): never => redirect(`/parametres/connecteurs?erreur=${encodeURIComponent(m)}`);
 
 export async function saveConnector(kind: ConnectorKind, f: FormData) {
@@ -46,7 +46,7 @@ export async function testConnector(kind: ConnectorKind) {
         headers: { Authorization: await authorization("GRAVITY_DHIS2", c.timeout_ms) } });
       ok = r.ok; detail = ok ? `Instance DHIS2 joignable (${Date.now() - t0} ms)` : `HTTP ${r.status}`;
     } catch (e) { detail = e instanceof Error ? e.message : "erreur"; }
-  } else if (kind === "sencsu") {
+  } else if (kind === "sencsu" || kind === "etat_civil") {
     const t0 = Date.now();
     try {
       const r = await fetch(`${(c.endpoint ?? "").replace(/\/$/, "")}/metadata`, { signal: AbortSignal.timeout(c.timeout_ms), headers: { Authorization: await authorization(connectorPrefix(kind), c.timeout_ms) } });

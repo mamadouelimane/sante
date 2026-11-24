@@ -21,6 +21,7 @@ export const NAV: { href: string; label: string; icon: string; roles: Role[] }[]
   { href: "/comptes-rendus", label: "Comptes rendus", icon: "✎", roles: ["admin", "medecin", "infirmier", "imagerie"] },
   { href: "/programmes", label: "Programmes de santé", icon: "◎", roles: ["admin", "medecin", "infirmier", "direction"] },
   { href: "/suivi-communautaire", label: "Perdus de vue", icon: "↺", roles: ["admin", "medecin", "infirmier", "accueil", "direction"] },
+  { href: "/etat-civil", label: "État civil", icon: "✎", roles: ["admin", "medecin", "infirmier", "accueil"] },
   { href: "/deces", label: "Décès et morgue", icon: "✝", roles: ["admin", "medecin", "infirmier", "direction", "accueil"] },
   { href: "/soins", label: "Soins infirmiers", icon: "♥", roles: ["admin", "medecin", "infirmier"] },
   { href: "/parcours", label: "Parcours de soins", icon: "➜", roles: ["admin", "medecin", "infirmier", "direction", "qualite"] },

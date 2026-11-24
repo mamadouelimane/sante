@@ -85,3 +85,12 @@ export async function importCatalog(f: FormData) {
   revalidatePath(P);
   go("import", `ok=importe&n=${rows.length}`);
 }
+
+export async function createPnaOrder(f: FormData) {
+  await requireRole(["admin", "pharmacie", "achats"]);
+  const items = [...f.entries()].filter(([k, v]) => k.startsWith("q_") && Number(v) > 0).map(([k, v]) => ({ code: k.slice(2), quantity: Math.round(Number(v)) }));
+  if (!items.length) go("commande", `erreur=${encodeURIComponent("Indiquez au moins une quantité.")}`);
+  const { data, error } = await (await createClient()).rpc("create_pna_order", { p_items: items, p_notes: String(f.get("notes") ?? "") || null });
+  if (error) go("commande", `erreur=${encodeURIComponent(error.message)}`);
+  redirect(`/achats/commandes/${data}?ok=pna`);
+}

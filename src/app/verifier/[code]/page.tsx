@@ -1,6 +1,7 @@
 import { createClient } from "@/lib/supabase/server";
 import { dateFr, unitFr } from "@/lib/format";
 import { DOC_KIND } from "@/lib/documents";
+import { verifyEsig } from "@/lib/esig-verify";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Vérification d'un document ou d'une ordonnance" };
@@ -18,7 +19,9 @@ export default async function Page({ params }: { params: Promise<{ code: string 
     const { data: rx } = await supabase.rpc("verify_prescription", { p_code: code });
     if (rx) return <Prescription rx={rx as Rx} />;
     const { data: cr } = await supabase.rpc("verify_report", { p_code: code });
-    if (cr) return <Report r={cr as Cr} />;
+    if (cr) { const c = cr as Cr; return <Report r={c} esigOk={c.esig ? await verifyEsig(c.esig.public_jwk, c.esig.payload, c.esig.signature) : null} />; }
+    const { data: cd } = await supabase.rpc("verify_civil_declaration", { p_code: code });
+    if (cd) return <Civil d={cd as Cd} />;
     const { data: dc } = await supabase.rpc("verify_death", { p_code: code });
     if (dc) return <Death d={dc as Dc} />;
     const { data: iv } = await supabase.rpc("verify_invoice", { p_code: code });
@@ -91,9 +94,10 @@ function Prescription({ rx }: { rx: Rx }) {
   );
 }
 
-type Cr = { number: number; title: string; kind: string; clinic: string; signer: string | null; signed_at: string | null; patient_initials: string; status: string; hash: string | null; intact: boolean; amended: boolean };
+type Cr = { number: number; title: string; kind: string; clinic: string; signer: string | null; signed_at: string | null; patient_initials: string; status: string; hash: string | null; intact: boolean; amended: boolean;
+  esig: { signature: string; at: string; fingerprint: string; public_jwk: JsonWebKey; algorithm: string; revoked_at: string | null; payload: string } | null };
 
-function Report({ r }: { r: Cr }) {
+function Report({ r, esigOk }: { r: Cr; esigOk: boolean | null }) {
   const state = r.status !== "signe" ? "non-signe" : r.intact ? "intact" : "altere";
   const head = { intact: ["Compte rendu authentique et intact", "text-ok", "border-ok"], altere: ["Compte rendu ALTÉRÉ : son contenu ne correspond plus à la signature", "text-danger", "border-danger"],
     "non-signe": ["Compte rendu non signé", "text-danger", "border-danger"] }[state];
@@ -108,8 +112,31 @@ function Report({ r }: { r: Cr }) {
           <div><dt className="inline text-muted">Patient : </dt><dd className="inline">{r.patient_initials}</dd></div>
           {r.amended && <div className="font-semibold text-warn">Un addendum signé complète ce compte rendu : demandez-le à l&apos;établissement.</div>}
         </dl>
+        {r.esig && (
+          <div className={`mt-4 rounded-lg border p-3 text-sm ${esigOk && r.intact ? "border-ok" : "border-danger"}`} data-esig-verify={esigOk && r.intact ? "valide" : "invalide"}>
+            <b className={esigOk && r.intact ? "text-ok" : "text-danger"}>{esigOk && r.intact ? "Signature électronique avancée valide" : "Signature électronique avancée INVALIDE"}</b>
+            <div className="mt-1 text-xs text-muted">ECDSA P-256 / SHA-256 · apposée le {dateFr(r.esig.at)} · clé <span className="font-mono">{r.esig.fingerprint.slice(0, 16)}…</span>{r.esig.revoked_at ? ` · clé révoquée depuis le ${dateFr(r.esig.revoked_at)} (signature antérieure)` : ""}</div>
+          </div>)}
         {r.hash && <p className="mt-4 break-all text-xs text-muted">Empreinte SHA-256 : <span className="font-mono">{r.hash}</span></p>}
         <p className="mt-2 text-xs text-muted">Le contenu médical n&apos;est pas affiché : comparez l&apos;empreinte avec celle imprimée sur le document.</p>
+      </div>
+    </main>
+  );
+}
+
+type Cd = { kind: string; number: string; clinic: string; status: string; reference: string | null; created_at: string; initials: string; date: string | null };
+function Civil({ d }: { d: Cd }) {
+  const ST: Record<string, string> = { a_transmettre: "préparée, pas encore transmise", transmise: "transmise au centre d'état civil", enregistree: "enregistrée par l'état civil", rejetee: "rejetée par l'état civil" };
+  return (
+    <main className="mx-auto max-w-lg px-4 py-16">
+      <div className="text-xs uppercase tracking-widest text-muted">Gravity Santé · vérification</div>
+      <div className="mt-4 rounded-xl border-2 border-ok bg-white p-6" data-verify={`etat-civil-${d.status}`}>
+        <h1 className="text-xl font-bold text-ok">Déclaration de {d.kind === "naissance" ? "naissance" : "décès"} authentique</h1>
+        <dl className="mt-4 space-y-1 text-sm">
+          <div><dt className="inline text-muted">Déclaration : </dt><dd className="inline">n° {d.number}, {d.clinic}</dd></div>
+          <div><dt className="inline text-muted">{d.kind === "naissance" ? "Enfant" : "Personne décédée"} : </dt><dd className="inline">{d.initials}{d.date ? `, ${d.kind === "naissance" ? "né(e)" : "décédé(e)"} le ${dateFr(d.date)}` : ""}</dd></div>
+          <div><dt className="inline text-muted">État : </dt><dd className="inline">{ST[d.status]}{d.reference ? ` (référence ${d.reference})` : ""}</dd></div>
+        </dl>
       </div>
     </main>
   );

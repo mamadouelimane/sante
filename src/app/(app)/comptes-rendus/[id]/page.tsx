@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EsigButton } from "./esig-button";
 import { notFound } from "next/navigation";
 import { Badge, Card, Field, Input, LinkButton, Notice, PageHeader, Textarea } from "@/components/ui";
 import { Submit } from "@/components/submit";
@@ -44,6 +45,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <div className="mb-4 flex flex-wrap gap-2">
         {draft ? <Badge tone="warn">Brouillon</Badge> : <span data-signe><Badge tone="ok">Signé électroniquement par {r.signer_name} le {dateTimeFr(r.signed_at)}</Badge></span>}
+        {r.esig_signature && <span data-esig-ok><Badge tone="ok">Signature électronique avancée apposée le {dateTimeFr(r.esig_at)}</Badge></span>}
         {amends && <Badge tone="info">Addendum au <Link className="underline" href={`/comptes-rendus/${amends.id}`}>compte rendu n° {amends.number}</Link></Badge>}
         {(addenda ?? []).map((a) => <Badge key={a.id} tone="warn"><Link className="underline" href={`/comptes-rendus/${a.id}`}>Addendum n° {a.number}{a.status === "brouillon" ? " (brouillon)" : ""}</Link></Badge>)}
       </div>
@@ -65,6 +67,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <Card>
           <h2 className="mb-3 text-lg font-semibold">{r.title}</h2>
           <pre className="whitespace-pre-wrap font-sans text-[15px] leading-relaxed" data-contenu>{r.body}</pre>
+          {!draft && !r.esig_signature && r.signed_by === staff.id && <EsigButton reportId={id} />}
           {draft && !mine && <p className="mt-4 text-sm text-muted">Brouillon de {author?.full_name} : seul l&apos;auteur peut le modifier et le signer.</p>}
           {!draft && <p className="mt-4 break-all text-xs text-muted">Empreinte SHA-256 : <span className="font-mono" data-empreinte>{r.signature_hash}</span> · code de vérification <span className="font-mono">{r.verification_code}</span></p>}
         </Card>

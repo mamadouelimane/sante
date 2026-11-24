@@ -1,0 +1,1 @@
+export const CIVIL_STATUS: Record<string, [string, "ok" | "warn" | "danger" | "info"]> = { a_transmettre: ["À transmettre", "warn"], transmise: ["Transmise", "info"], enregistree: ["Enregistrée", "ok"], rejetee: ["Rejetée", "danger"] };

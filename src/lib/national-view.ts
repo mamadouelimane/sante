@@ -55,6 +55,17 @@ export function byRegion(list: Facility[]) {
   }));
 }
 
+/** Regroupement par district sanitaire (dans sa région), pour les équipes cadres de district et les régions médicales. */
+export function byDistrict(list: Facility[]) {
+  const m = new Map<string, Facility[]>();
+  for (const f of list) { const k = `${f.region ?? "Région ?"}|${f.district ?? "District non renseigné"}`; m.set(k, [...(m.get(k) ?? []), f]); }
+  return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], "fr")).map(([k, fs]) => ({
+    region: k.split("|")[0], district: k.split("|")[1], n: fs.length,
+    sum: Object.fromEntries(INDICATORS.map(([key]) => [key, fs.reduce((s, f) => s + Number(f[key] ?? 0), 0)])) as Record<IndicatorKey, number>,
+    lits: fs.reduce((s, f) => s + f.lits, 0), lits_occupes: fs.reduce((s, f) => s + f.lits_occupes, 0),
+  }));
+}
+
 // ---- carte : projection équirectangulaire du cadre 12,2°N–16,8°N / 17,6°O–11,2°O
 export const MAP = { w: 640, h: 460, lat0: 12.2, lat1: 16.8, lng0: -17.6, lng1: -11.2 };
 export function project(lat: number, lng: number): [number, number] {

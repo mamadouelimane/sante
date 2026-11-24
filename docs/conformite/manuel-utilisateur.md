@@ -47,3 +47,14 @@ Ce manuel s'adresse au personnel soignant, administratif et technique. Chaque ag
 ## 6. Mon espace
 
 Planning, gardes, demandes de congé, formations suivies, sécurité de mon compte (double authentification, appareils).
+
+## 7. Signature électronique avancée (médecins)
+
+1. **Mon espace → Ma signature électronique** : choisissez un code de signature (8 caractères au moins). La clé est créée sur votre poste ; sa partie privée est chiffrée avec ce code, que personne d'autre ne connaît.
+2. Après avoir signé un compte rendu (mot de passe), cliquez sur **Signer électroniquement** et saisissez votre code.
+3. Le QR code imprimé permet à quiconque de vérifier la signature et l'intégrité du texte.
+4. Code oublié ou compromis : révoquez la clé et créez-en une nouvelle.
+
+## 8. Déclarations d'état civil
+
+Menu **État civil** : les naissances et décès certifiés des 60 derniers jours en attente de déclaration. Complétez le prénom de l'enfant et l'identité du père, préparez la déclaration, puis transmettez-la (ou imprimez-la avec son QR code pour le centre d'état civil). Aucune donnée médicale n'est transmise : ni poids, ni Apgar, ni cause du décès.

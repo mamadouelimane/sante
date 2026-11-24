@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Badge, Button, Card, Field, Input, Notice, PageHeader, Select, Stat, Table, Td } from "@/components/ui";
+import { Badge, Button, Card, Field, Input, LinkButton, Notice, PageHeader, Select, Stat, Table, Td } from "@/components/ui";
 import { getStaff } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateFr, fcfa } from "@/lib/format";
@@ -16,7 +16,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const { data: e } = await supabase.from("employees").select("id, matricule, job_title, contract_type, hire_date, contract_end, department:departments(name)").eq("profile_id", staff.id).maybeSingle();
   if (!e) return (
     <>
-      <PageHeader title="Mon espace" subtitle={staff.full_name} />
+      <PageHeader title="Mon espace" subtitle={staff.full_name} actions={<LinkButton variant="secondary" href="/mon-espace/signature">Ma signature électronique</LinkButton>} />
       <Notice tone="info">Votre compte n&apos;est pas encore rattaché à un dossier du personnel. Les ressources humaines doivent le faire pour que vous puissiez demander vos congés et consulter vos bulletins.</Notice>
     </>);
   const [{ data: bal }, { data: leaves }, { data: slips }] = await Promise.all([
@@ -28,7 +28,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const list = ((slips ?? []) as unknown as { id: string; net: number; run: { month: string } }[]).sort((x, y) => y.run.month.localeCompare(x.run.month));
   return (
     <>
-      <PageHeader title="Mon espace" subtitle={`${staff.full_name} · ${e.matricule} · ${e.job_title}`} />
+      <PageHeader title="Mon espace" subtitle={`${staff.full_name} · ${e.matricule} · ${e.job_title}`} actions={<LinkButton variant="secondary" href="/mon-espace/signature">Ma signature électronique</LinkButton>} />
       {sp.ok && <Notice tone="ok">{OK[sp.ok] ?? "Enregistré."}</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <div className="mb-6 grid gap-4 sm:grid-cols-3">

@@ -11,7 +11,7 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  `connect-src 'self' https://*.supabase.co wss://*.supabase.co ${supabase} ${supabaseWs}`.trim(),
+  `connect-src 'self' http://127.0.0.1:7755 http://localhost:7755 https://*.supabase.co wss://*.supabase.co ${supabase} ${supabaseWs}`.trim(),
   "worker-src 'self' blob:",
   "manifest-src 'self'",
   `frame-src ${visio}`,

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const TABS = [["/plateforme", "Vue d'ensemble"], ["/plateforme/etablissements", "Établissements"], ["/plateforme/utilisateurs", "Utilisateurs"],
-  ["/plateforme/support", "Support"], ["/plateforme/securite", "Sécurité et sauvegardes"], ["/plateforme/operateurs", "Opérateurs"], ["/plateforme/journal", "Journal"]];
+  ["/plateforme/support", "Support"], ["/plateforme/autorites", "Autorités sanitaires"], ["/plateforme/securite", "Sécurité et sauvegardes"], ["/plateforme/operateurs", "Opérateurs"], ["/plateforme/journal", "Journal"]];
 
 export function PlatformNav() {
   const path = usePathname();

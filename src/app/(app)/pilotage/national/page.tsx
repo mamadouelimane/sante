@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { dateFr, dateTimeFr } from "@/lib/format";
 import { monthTitle } from "@/lib/management";
 import {
-  FACILITY_LEVEL, GAMBIA_LABEL, INDICATORS, MAP, REGIONS, REGION_CENTER, alertsOf, byRegion, outlinePath, positionOf, project,
+  FACILITY_LEVEL, GAMBIA_LABEL, INDICATORS, MAP, REGIONS, REGION_CENTER, alertsOf, byDistrict, byRegion, outlinePath, positionOf, project,
   type Facility, type IndicatorKey, type Overview,
 } from "@/lib/national-view";
 import { saveFacilityProfile } from "./actions";
@@ -128,6 +128,17 @@ function Authority({ ov, list, month, ind }: { ov: Overview; list: Facility[]; m
             <tr key={r.region} data-region={r.region}>
               <Td className="font-semibold">{r.region}</Td><Td>{r.n}</Td>
               {INDICATORS.slice(0, 7).map(([k]) => <Td key={k} className="tabular-nums">{r.sum[k]}</Td>)}
+              <Td>{r.lits ? `${Math.round((100 * r.lits_occupes) / r.lits)} %` : "—"}</Td>
+            </tr>
+          ))}
+        </Table>
+      </Card>
+      <Card title="Par district sanitaire" className="mt-6">
+        <Table head={["Région", "District", "Établissements", ...INDICATORS.slice(0, 6).map(([, l]) => l), "Occupation"]}>
+          {byDistrict(list).map((r) => (
+            <tr key={`${r.region}|${r.district}`} data-district={r.district}>
+              <Td className="text-sm">{r.region}</Td><Td className="font-semibold">{r.district}</Td><Td>{r.n}</Td>
+              {INDICATORS.slice(0, 6).map(([k]) => <Td key={k} className="tabular-nums">{r.sum[k]}</Td>)}
               <Td>{r.lits ? `${Math.round((100 * r.lits_occupes) / r.lits)} %` : "—"}</Td>
             </tr>
           ))}

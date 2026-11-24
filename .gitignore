@@ -46,3 +46,5 @@ node_modules
 .next
 tests/captures
 tests/resultats.json
+mobile/node_modules
+mobile/android

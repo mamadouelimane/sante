@@ -1,0 +1,15 @@
+{
+  "appId": "sn.gravitysante.app",
+  "appName": "Gravity Santé",
+  "webDir": "www",
+  "server": {
+    "url": "https://gravity-sante.vercel.app",
+    "cleartext": false,
+    "errorPath": "hors-ligne.html"
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true,
+    "webContentsDebuggingEnabled": false
+  }
+}

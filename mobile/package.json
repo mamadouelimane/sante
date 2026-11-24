@@ -1,0 +1,17 @@
+{
+  "name": "gravity-sante-android",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Application Android Gravity Santé (enveloppe Capacitor de la plateforme web)",
+  "scripts": {
+    "android:init": "npx cap add android && npx cap sync android",
+    "android:apk": "cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/core": "^6.1.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2"
+  }
+}
