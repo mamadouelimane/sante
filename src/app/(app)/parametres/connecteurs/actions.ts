@@ -6,7 +6,7 @@ import { requireRole } from "@/lib/session";
 import { str } from "@/lib/format";
 import { apiCoverage, apiSearch, getConnector, type ConnectorKind } from "@/lib/national";
 
-const KINDS: ConnectorKind[] = ["csu", "registre_patients"];
+const KINDS: ConnectorKind[] = ["csu", "registre_patients", "sencsu"];
 const err = (m: string): never => redirect(`/parametres/connecteurs?erreur=${encodeURIComponent(m)}`);
 
 export async function saveConnector(kind: ConnectorKind, f: FormData) {
@@ -37,6 +37,12 @@ export async function testConnector(kind: ConnectorKind) {
   if (kind === "csu") {
     const a = await apiCoverage(c, { nin: null, member_number: "TEST-GRAVITY-0001", payer_name: "test", payer_rate: 0, last_name: "TEST", first_name: "GRAVITY" });
     ok = a.result !== "erreur"; detail = ok ? `Service joignable (${a.ms} ms, réponse « ${a.result} »)` : a.error ?? "erreur";
+  } else if (kind === "sencsu") {
+    const t0 = Date.now();
+    try {
+      const r = await fetch(`${(c.endpoint ?? "").replace(/\/$/, "")}/metadata`, { signal: AbortSignal.timeout(c.timeout_ms), headers: { Authorization: `Bearer ${process.env.GRAVITY_SENCSU_TOKEN ?? ""}` } });
+      ok = r.status < 500; detail = ok ? `Service joignable (${Date.now() - t0} ms, HTTP ${r.status})` : `HTTP ${r.status}`;
+    } catch (e) { detail = e instanceof Error ? e.message : "erreur"; }
   } else {
     const a = await apiSearch(c, { id: "test", first_name: "GRAVITY", last_name: "TEST", sex: null, birth_date: "1900-01-01", phone: null, address: null, nin: null, file_number: "TEST", updated_at: new Date().toISOString() });
     ok = a.status !== "erreur"; detail = ok ? `Service joignable (${a.ms} ms)` : a.error ?? "erreur";

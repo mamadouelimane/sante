@@ -10,12 +10,13 @@ export const metadata = { title: "Connecteurs nationaux" };
 const CONTRACT: Record<ConnectorKind, string> = {
   csu: "POST {adresse}/eligibilite  { nin, numero_adherent, nom, prenom }  →  { statut: ouverts | fermes | inconnu, taux, fin_droits, regime, beneficiaire, reference }",
   registre_patients: "GET {adresse}/Patient?identifier=…|NIN (FHIR R4, Bundle)  ·  POST {adresse}/Patient (création)  ·  identifiant national : système https://sante.gouv.sn/fhir/NamingSystem/dpp",
+  sencsu: "POST {adresse}/Claim/$submit  (Bundle FHIR R4 de ressources Claim, une par facture)  →  { reference, rejets: [{ facture, motif }] }  ·  GET {adresse}/metadata pour le test",
 };
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const sp = await searchParams;
   const supabase = await createClient();
-  const kinds: ConnectorKind[] = ["csu", "registre_patients"];
+  const kinds: ConnectorKind[] = ["csu", "registre_patients", "sencsu"];
   const conns = await Promise.all(kinds.map((k) => getConnector(supabase, k)));
   const { data: tests } = await supabase.from("national_connectors").select("kind, last_test_at, last_test_ok, last_test_detail");
   return (

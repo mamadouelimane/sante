@@ -47,3 +47,22 @@ export async function settleBatch(batchId: string, f: FormData) {
   revalidatePath("/tiers-payant");
   redirect(`/tiers-payant/${batchId}?ok=regle`);
 }
+
+/** Transmission électronique du bordereau à SEN-CSU (simulation ou service national). */
+export async function sendToSencsu(batchId: string) {
+  await requireRole(["admin", "caisse"]);
+  const supabase = await createClient();
+  const { getConnector } = await import("@/lib/national");
+  const { batchClaims } = await import("@/lib/fhir-claim");
+  const { submitBatch } = await import("@/lib/sencsu");
+  const c = await getConnector(supabase, "sencsu");
+  if (c.mode === "desactive") redirect(`/tiers-payant/${batchId}?erreur=${enc("La transmission à SEN-CSU est désactivée (Paramètres, Connecteurs nationaux).")}`);
+  const { bundle, invoices } = await batchClaims(supabase, batchId);
+  if (!invoices.length) redirect(`/tiers-payant/${batchId}?erreur=${enc("Bordereau vide.")}`);
+  const r = await submitBatch(c, bundle, invoices);
+  const { error } = await supabase.rpc("record_claim_submission", { p_batch: batchId, p_mode: c.mode, p_status: r.status, p_reference: r.reference, p_claims: invoices.length,
+    p_details: r.details, p_http: r.http, p_error: r.error, p_sha: r.sha });
+  if (error) redirect(`/tiers-payant/${batchId}?erreur=${enc(error.message)}`);
+  revalidatePath("/tiers-payant");
+  redirect(`/tiers-payant/${batchId}?${r.status === "erreur" ? `erreur=${enc(`Transmission échouée : ${r.error}`)}` : `ok=transmis&rejets=${r.details.length}`}`);
+}

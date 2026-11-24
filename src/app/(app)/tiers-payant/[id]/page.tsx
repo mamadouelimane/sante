@@ -8,10 +8,11 @@ import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateFr, dateTimeFr, fcfa, fullName } from "@/lib/format";
 import { BATCH_STATUS } from "@/lib/labels";
-import { markSent, settleBatch } from "../actions";
+import { markSent, sendToSencsu, settleBatch } from "../actions";
+import { getConnector, MODE_LABEL } from "@/lib/national";
 
 export const metadata = { title: "Bordereau" };
-const OK: Record<string, string> = { cree: "Bordereau créé : imprimez-le ou exportez-le pour l'organisme.", envoye: "Bordereau marqué comme envoyé.", regle: "Règlement enregistré." };
+const OK: Record<string, string> = { transmis: "Bordereau transmis à SEN-CSU.", cree: "Bordereau créé : imprimez-le ou exportez-le pour l'organisme.", envoye: "Bordereau marqué comme envoyé.", regle: "Règlement enregistré." };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const { id } = await params;
@@ -27,6 +28,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const list = (invs ?? []) as unknown as I[];
   const payer = b.payer as { name: string; rate: number };
   const write = can(staff, ["admin", "caisse"]);
+  const [{ data: py }, conn, { data: subs }] = await Promise.all([
+    supabase.from("payers").select("kind").eq("id", b.payer_id).single(),
+    getConnector(supabase, "sencsu"),
+    supabase.from("claim_submissions").select("id, mode, status, remote_reference, claims, rejected, details, error, sent_at, who:profiles(full_name)").eq("batch_id", id).order("sent_at", { ascending: false }),
+  ]);
+  const csu = py?.kind === "csu";
+  const SUB: Record<string, { l: string; t: "ok" | "warn" | "danger" | "neutral" }> = { accuse: { l: "Accusé de réception", t: "ok" }, rejet_partiel: { l: "Rejets partiels", t: "warn" }, rejete: { l: "Tout rejeté", t: "danger" }, erreur: { l: "Échec de transmission", t: "danger" } };
 
   return (
     <>
@@ -34,7 +42,26 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <PageHeader title={`Bordereau n° ${b.number} — ${payer.name}`} subtitle={`Créé le ${dateTimeFr(b.created_at)} · ${list.length} facture(s) · ${fcfa(b.total)}`}
           actions={<><Badge tone={BATCH_STATUS[b.status]?.tone}>{BATCH_STATUS[b.status]?.label}</Badge><PrintButton /><Link className="text-sm text-primary" href="/tiers-payant">← Tiers payant</Link></>} />
         {sp.ok && <Notice tone="ok">{OK[sp.ok]}{sp.ecartees ? ` ${sp.ecartees} facture(s) écartée(s) restent à transmettre après correction.` : ""}</Notice>}
-        {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
+        {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
+        {sp.ok === "transmis" && Number(sp.rejets) > 0 && <Notice tone="warn">{sp.rejets} facture(s) rejetée(s) : elles sont retirées du bordereau et repassent à corriger avant un nouvel envoi.</Notice>}
+        {csu && (
+          <Card title="Transmission électronique à SEN-CSU" className="mb-6">
+            <div className="flex flex-col gap-3 text-sm" data-transmission>
+              <p>Mode : <b>{MODE_LABEL[conn.mode]}</b>{conn.mode === "simulation" ? " — contrôles faits sur place, rien ne sort de l'établissement." : ""}{b.remote_reference ? <> · référence SEN-CSU <b data-reference>{b.remote_reference}</b></> : ""}</p>
+              <div className="flex flex-wrap gap-2">
+                {write && !b.settled_at && conn.mode !== "desactive" && list.length > 0 && <form action={sendToSencsu.bind(null, id)}><Submit pendingText="Transmission…">{subs?.length ? "Transmettre de nouveau" : "Transmettre à SEN-CSU"}</Submit></form>}
+                <a className="rounded-lg border border-line px-3 py-2" href={`/tiers-payant/${id}/fhir`}>Télécharger au format FHIR</a>
+              </div>
+              {(subs ?? []).map((x) => (
+                <div key={x.id} className="rounded-lg border border-line p-2" data-envoi={x.status}>
+                  <Badge tone={SUB[x.status].t}>{SUB[x.status].l}</Badge> <span className="text-xs text-muted">{dateTimeFr(x.sent_at)} · {x.claims} demande(s) · {x.mode} · {(x.who as unknown as { full_name: string } | null)?.full_name ?? ""}</span>
+                  {x.error && <p className="text-xs text-danger">{x.error}</p>}
+                  {(x.details as { number: number; reason: string }[]).length > 0 && <ul className="mt-1 list-disc pl-5 text-xs">{(x.details as { number: number; reason: string }[]).map((d) => <li key={d.number}>Facture {String(d.number).padStart(5, "0")} : {d.reason}</li>)}</ul>}
+                </div>
+              ))}
+            </div>
+          </Card>
+        )}
       </div>
       <article className="print-area mb-6 rounded-xl border border-line bg-white p-8 text-sm">
         <PrintHeader clinic={staff.clinic} title={`BORDEREAU DE TRANSMISSION N° ${b.number}`} />
