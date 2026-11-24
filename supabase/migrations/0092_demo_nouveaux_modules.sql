@@ -93,6 +93,7 @@ begin
       for k in 1 .. 3 loop perform record_kine_session(r.id, 30, 'Désencombrement, exercices respiratoires et lever au fauteuil', 4, 2, 'bonne'); end loop;
     end loop;
     for i in 1 .. least(15, coalesce(array_length(adms, 1), 0)) loop
+      if (select birth_date from patients where id = (select patient_id from admissions where id = adms[i])) > t0 - interval '15 years' then continue; end if;
       perform assess_nutrition((select patient_id from admissions where id = adms[i]), adms[i], 48 + (random() * 30)::numeric, 155 + (random() * 25)::numeric, null,
         case when i % 4 = 0 then 9 else 2 end, i % 3 = 0, i % 5 = 0, case when i % 4 = 0 then 'Compléments oraux, pesée hebdomadaire' else 'Alimentation normale' end, null, null, null);
     end loop;
