@@ -6,16 +6,17 @@ import { createClient } from "@/lib/supabase/server";
 import { logAccess } from "@/lib/refs";
 import { dateTimeFr, fullName } from "@/lib/format";
 import { ANESTHESIA, CHECKLIST, SURGERY_STATUS, type Phase } from "@/lib/checklist";
-import { checkPhase, setSurgeryStatus } from "../actions";
+import { checkPhase, setSurgeryPrice, setSurgeryStatus } from "../actions";
 
 export const metadata = { title: "Intervention" };
-const OK: Record<string, string> = { programmee: "Intervention programmée.", check: "Étape de la check-list validée.", en_cours: "Intervention démarrée.", terminee: "Intervention terminée, compte rendu enregistré.", annulee: "Intervention annulée." };
+const OK: Record<string, string> = { tarif: "Tarif de l'intervention enregistré.", programmee: "Intervention programmée.", check: "Étape de la check-list validée.", en_cours: "Intervention démarrée.", terminee: "Intervention terminée, compte rendu enregistré.", annulee: "Intervention annulée." };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const { id } = await params;
   const sp = await searchParams;
-  await requireRole(["admin", "medecin", "infirmier", "direction"]);
+  const staff = await requireRole(["admin", "medecin", "infirmier", "direction"]);
   const supabase = await createClient();
+  const { data: blocActs } = await supabase.from("billable_acts").select("id, label, price").eq("category", "bloc").eq("active", true).order("price");
   const { data: s } = await supabase.from("surgeries").select("*, theatre:theatres(name), patient:patients(id, first_name, last_name, file_number, allergies, blood_group), surgeon:profiles!surgeries_surgeon_id_fkey(full_name)").eq("id", id).maybeSingle();
   if (!s) notFound();
   const p = s.patient as { id: string; first_name: string; last_name: string; file_number: string; allergies: string[]; blood_group: string | null };
@@ -73,6 +74,18 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </Card>
       )}
       {s.status === "annulee" && <Notice tone="warn">Annulée : {s.cancel_reason}</Notice>}
+      {s.status !== "annulee" && (
+        <Card title="Tarif de l'intervention">
+          <p className="mb-2 text-sm" data-tarif>{s.price != null ? `${Number(s.price).toLocaleString("fr-FR")} FCFA — repris à la facturation une fois l'intervention terminée.` : "Aucun tarif : l'intervention ne sera pas facturée tant qu'il n'est pas fixé."}</p>
+          {["admin", "medecin"].includes(staff.role) && (
+            <form action={setSurgeryPrice.bind(null, id)} className="flex flex-wrap items-end gap-2" data-form-tarif>
+              <Field label="Acte du catalogue"><select name="act" defaultValue={s.act_id ?? ""} className="rounded-lg border border-line px-3 py-2 text-sm">{[<option key="" value="">—</option>, ...(blocActs ?? []).map((a) => <option key={a.id} value={a.id}>{a.label} ({a.price.toLocaleString("fr-FR")} FCFA)</option>)]}</select></Field>
+              <Field label="Prix ajusté (FCFA)"><Input name="price" inputMode="numeric" defaultValue={s.price ?? ""} /></Field>
+              <Submit variant="secondary" pendingText="…">Enregistrer</Submit>
+            </form>
+          )}
+        </Card>
+      )}
     </>
   );
 }

@@ -53,3 +53,12 @@ export async function setSurgeryStatus(id: string, status: "en_cours" | "termine
   revalidatePath("/bloc");
   redirect(`/bloc/${id}${error ? `?erreur=${enc(friendly(error.message))}` : `?ok=${status}`}`);
 }
+
+/** Tarif de l'intervention (acte du catalogue, prix ajustable) : repris à la facturation du séjour ou des soins externes. */
+export async function setSurgeryPrice(id: string, f: FormData) {
+  await requireRole(["admin", "medecin"]);
+  const supabase = await createClient();
+  const price = String(f.get("price") ?? "").replace(/\s/g, "");
+  const { error } = await supabase.rpc("set_surgery_price", { p_surgery: id, p_act: str(f.get("act")), p_price: price ? Math.round(Number(price)) : null });
+  redirect(`/bloc/${id}?${error ? `erreur=${enc(error.message)}` : "ok=tarif"}`);
+}

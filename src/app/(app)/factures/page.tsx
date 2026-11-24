@@ -27,7 +27,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
   return (
     <>
-      <PageHeader title="Facturation" subtitle={`Reste à encaisser sur cette liste : ${fcfa(due)}`} actions={<LinkButton href="/factures/nouvelle">+ Nouvelle facture</LinkButton>} />
+      <PageHeader title="Facturation" subtitle={`Reste à encaisser sur cette liste : ${fcfa(due)}`} actions={<><LinkButton variant="secondary" href="/factures/a-facturer">À facturer</LinkButton><LinkButton href="/factures/nouvelle">+ Nouvelle facture</LinkButton></>} />
       <form className="mb-4 flex flex-wrap gap-2">
         <Select name="statut" defaultValue={statut} className="w-auto">
           <option value="">Tous les statuts</option>

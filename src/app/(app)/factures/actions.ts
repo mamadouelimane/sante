@@ -6,6 +6,7 @@ import { requireRole } from "@/lib/session";
 import { str, toInt } from "@/lib/format";
 import { BILLING } from "@/lib/types";
 
+type Unbilled = { kind: string; ref_id: string; label: string; quantity: number; unit_price: number; done_at: string; source: string };
 type Line = { kind: string; ref_id: string | null; label: string; quantity: number; unit_price: number; base_price?: number };
 const KINDS = new Set(["consultation", "service", "forfait", "examen", "autre", "medicament", "sejour", "acte"]);
 const METHODS = new Set(["especes", "wave", "orange_money", "carte", "assurance", "autre"]);
@@ -111,6 +112,9 @@ export async function billStay(admissionId: string) {
     const left = i.dispensed - (billed.get(i.id) ?? 0);
     if (left > 0) lines.push({ kind: "medicament", ref_id: i.id, label: `${i.drug.dci} ${i.drug.form} ${i.drug.strength ?? ""}`.trim(), quantity: left, unit_price: i.drug.price });
   }
+  // analyses, imagerie, interventions et actes du séjour non encore facturés
+  const { data: extra } = await supabase.rpc("unbilled_items", { p_patient: a.patient_id, p_admission: admissionId });
+  for (const u of (extra ?? []) as Unbilled[]) lines.push({ kind: u.kind, ref_id: u.ref_id, label: u.label, quantity: u.quantity, unit_price: u.unit_price, base_price: u.unit_price });
   if (!lines.length) redirect(`/admissions/${admissionId}?erreur=${enc("Tout est déjà facturé pour ce séjour.")}`);
   const r = await insertInvoice(supabase, staff.id, staff.clinic_id, a.patient_id, lines, { admission_id: admissionId });
   if (r.error) redirect(`/admissions/${admissionId}?erreur=${enc(r.error)}`);
@@ -167,4 +171,33 @@ export async function applyFreeCare(invoiceId: string, f: FormData) {
   if (error) redirect(`/factures/${invoiceId}?erreur=${enc(error.message)}`);
   revalidatePath(`/factures/${invoiceId}`);
   redirect(`/factures/${invoiceId}?ok=gratuite`);
+}
+
+/** Soins externes : facture en une fois les analyses, examens d'imagerie, interventions et actes non encore facturés. */
+export async function billPending(patientId: string, back = "/factures/a-facturer") {
+  const staff = await requireRole(BILLING);
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("unbilled_items", { p_patient: patientId, p_admission: null });
+  if (error) redirect(`${back}?erreur=${enc(error.message)}`);
+  const lines: Line[] = ((data ?? []) as Unbilled[]).map((u) => ({ kind: u.kind, ref_id: u.ref_id, label: u.label, quantity: u.quantity, unit_price: u.unit_price, base_price: u.unit_price }));
+  if (!lines.length) redirect(`${back}?erreur=${enc("Rien à facturer pour ce patient.")}`);
+  const r = await insertInvoice(supabase, staff.id, staff.clinic_id, patientId, lines, {});
+  if (r.error) redirect(`${back}?erreur=${enc(r.error)}`);
+  revalidatePath("/factures/a-facturer");
+  redirect(`/factures/${r.id}?ok=creee`);
+}
+
+export async function seedActs() {
+  await requireRole(["admin", "caisse", "comptable", "direction"]);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("seed_billable_acts");
+  redirect(`/factures/a-facturer?vue=catalogue&${error ? `erreur=${enc(error.message)}` : "ok=catalogue"}`);
+}
+
+export async function saveAct(f: FormData) {
+  await requireRole(["admin", "caisse", "comptable", "direction"]);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("save_billable_act", { p_code: str(f.get("code")) ?? "", p_label: str(f.get("label")) ?? "", p_category: str(f.get("category")) ?? "autre",
+    p_price: Math.round(Number(String(f.get("price") ?? "").replace(/\s/g, ""))) || 0, p_active: f.get("active") !== "0" });
+  redirect(`/factures/a-facturer?vue=catalogue&${error ? `erreur=${enc(error.message.includes("check") ? "Code : 2 à 12 lettres majuscules, chiffres ou tirets." : error.message)}` : "ok=acte"}`);
 }
