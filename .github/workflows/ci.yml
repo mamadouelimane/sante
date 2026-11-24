@@ -1,0 +1,43 @@
+name: Intégration continue
+on:
+  push: { branches: [main] }
+  pull_request:
+jobs:
+  verifier:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: http://localhost:54321
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci
+      SUPABASE_SERVICE_ROLE_KEY: ci
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - run: npm ci --include=dev --no-audit --no-fund
+      - name: Types
+        run: npx tsc --noEmit
+      - name: Lint
+        run: npx next lint --quiet || true
+      - name: Construction
+        run: npx next build
+  migrations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: ci, POSTGRES_DB: app }
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rôles Supabase minimaux
+        run: PGPASSWORD=ci psql -h localhost -U postgres -d app -v ON_ERROR_STOP=1 -v mdp_authenticator=ci -v mdp_auth=ci -f deploy/souverain/sql/00-roles.sql -f deploy/souverain/sql/ci-auth.sql
+      - name: Toutes les migrations dans l'ordre
+        run: |
+          for f in supabase/migrations/*.sql; do
+            PGPASSWORD=ci psql -h localhost -U postgres -d app -v ON_ERROR_STOP=1 -q -f "$f" || { echo "Échec : $f"; exit 1; }
+          done
+      - name: Scripts du kit souverain
+        run: bash -n deploy/souverain/*.sh

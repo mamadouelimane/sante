@@ -20,7 +20,10 @@ export function HelpPanel({ onOpen, labels = { open: "? Aide", close: "Fermer", 
           <p className="mb-2 text-muted">{h.intro}</p>
           <ol className="list-decimal space-y-1 pl-5">{h.steps.map((s) => <li key={s}>{s}</li>)}</ol>
           {h.tips?.length ? <ul className="mt-2 space-y-1 text-xs text-muted">{h.tips.map((t) => <li key={t}>💡 {t}</li>)}</ul> : null}
-          <Link href="/formation" onClick={() => setOpen(false)} className="mt-3 inline-block text-xs font-semibold text-primary underline">{labels.path}</Link>
+          <div className="mt-3 flex flex-wrap gap-3">
+            <Link href="/formation" onClick={() => setOpen(false)} className="text-xs font-semibold text-primary underline">{labels.path}</Link>
+            <Link href={`/support/nouvelle?page=${encodeURIComponent(path)}`} onClick={() => setOpen(false)} className="text-xs font-semibold text-primary underline" data-signaler>Signaler un problème</Link>
+          </div>
         </div>
       )}
       <button

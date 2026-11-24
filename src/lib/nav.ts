@@ -60,4 +60,5 @@ export const NAV: { href: string; label: string; icon: string; roles: Role[] }[]
   { href: "/rapports", label: "Rapports", icon: "▤", roles: ["admin", "direction"] },
   { href: "/securite", label: "Sécurité", icon: "⚿", roles: ["admin", "direction"] },
   { href: "/parametres", label: "Paramètres", icon: "⚙", roles: ["admin"] },
+  { href: "/support", label: "Assistance", icon: "☎", roles: ALL_ROLES },
 ];

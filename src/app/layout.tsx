@@ -1,3 +1,4 @@
+import { EnvironmentBanner } from "@/components/environment-banner";
 import type { Metadata } from "next";
 import "./globals.css";
 
@@ -13,7 +14,7 @@ export const viewport = { themeColor: "#0b6b55" };
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="fr">
-      <body>{children}<script dangerouslySetInnerHTML={{ __html: `if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){})})}` }} /></body>
+      <body><EnvironmentBanner />{children}<script dangerouslySetInnerHTML={{ __html: `if("serviceWorker" in navigator){window.addEventListener("load",function(){navigator.serviceWorker.register("/sw.js").catch(function(){})})}` }} /></body>
     </html>
   );
 }

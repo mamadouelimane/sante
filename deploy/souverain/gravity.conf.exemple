@@ -34,3 +34,6 @@ SANS_APT=0
 # Variables optionnelles de l'application (une par ligne), ex. clés de connecteurs nationaux, passerelle SMS…
 VARIABLES_SUPPLEMENTAIRES="GRAVITY_SMS_TOKEN=
 NEXT_PUBLIC_VISIO_URL=https://visio.hopital-regional.sn"
+
+# production | recette | formation (un bandeau est affiché hors production)
+ENVIRONNEMENT=production

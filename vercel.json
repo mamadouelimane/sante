@@ -19,6 +19,14 @@
     {
       "path": "/api/registre",
       "schedule": "27 1 * * *"
+    },
+    {
+      "path": "/api/sauvegarde",
+      "schedule": "43 2 * * *"
+    },
+    {
+      "path": "/api/sauvegarde",
+      "schedule": "13 3 * * *"
     }
   ]
 }

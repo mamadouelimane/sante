@@ -3,6 +3,7 @@ import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr } from "@/lib/format";
 import { BackupTool } from "./backup-tool";
+import { AutoBackupTool } from "./auto-backup-tool";
 
 export const metadata = { title: "Sauvegardes" };
 const DAY = 86_400_000;
@@ -10,6 +11,10 @@ const DAY = 86_400_000;
 export default async function Page() {
   const staff = await requireRole(["admin"]);
   const supabase = await createClient();
+  const [{ data: ck }, { data: arch }] = await Promise.all([
+    supabase.from("clinics").select("backup_key_fingerprint, backup_key_set_at").eq("id", staff.clinic_id).maybeSingle(),
+    supabase.from("backup_archives").select("id, created_at, size_bytes, total_rows, storage, key_fingerprint").order("created_at", { ascending: false }).limit(20),
+  ]);
   const { data } = await supabase.from("backup_runs").select("id, kind, ok, total_rows, size_bytes, sha256, backup_created_at, note, created_at, author:profiles(full_name)").order("created_at", { ascending: false }).limit(50);
   type R = { id: string; kind: string; ok: boolean; total_rows: number; size_bytes: number | null; sha256: string | null; backup_created_at: string | null; note: string | null; created_at: string; author: { full_name: string } | null };
   const runs = (data ?? []) as unknown as R[];
@@ -27,6 +32,8 @@ export default async function Page() {
         <Stat label="Dernier test réussi" value={lastTest ? dateTimeFr(lastTest.created_at) : "Jamais"} hint={lastTest?.backup_created_at ? `sauvegarde du ${dateTimeFr(lastTest.backup_created_at)}` : undefined} />
         <Stat label="Objectifs" value="24 h · 4 h" hint="perte de données maximale · délai de reprise ; chaque sauvegarde est aussi inscrite au registre d'intégrité" />
       </div>
+      <div className="mb-6"><AutoBackupTool clinic={{ id: staff.clinic_id, name: staff.clinic.name }} fingerprint={ck?.backup_key_fingerprint ?? null} keySetAt={ck?.backup_key_set_at ?? null} archives={arch ?? []} /></div>
+      <h2 className="mb-3 text-lg font-bold">Sauvegarde manuelle sur ce poste</h2>
       <BackupTool clinic={{ id: staff.clinic_id, name: staff.clinic.name }} />
       <h2 className="mb-3 mt-8 text-lg font-bold">Journal</h2>
       <Table head={["Date", "Opération", "Enregistrements", "Taille", "Empreinte", "Résultat", "Par"]} empty="Aucune opération.">
