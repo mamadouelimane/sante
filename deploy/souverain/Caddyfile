@@ -1,0 +1,12 @@
+# Passerelle HTTPS (variante conteneurisée). « tls internal » : certificat émis par l'autorité locale de Caddy,
+# à installer sur les postes ; remplacer par un certificat de l'hôpital ou du datacenter national si disponible.
+{$DOMAINE} {
+	tls internal
+	handle_path /rest/v1/* {
+		reverse_proxy rest:3001
+	}
+	handle_path /auth/v1/* {
+		reverse_proxy auth:9999
+	}
+	reverse_proxy app:3000
+}

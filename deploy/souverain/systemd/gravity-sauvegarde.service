@@ -1,0 +1,6 @@
+[Unit]
+Description=Gravity Santé — sauvegarde chiffrée
+[Service]
+Type=oneshot
+User=postgres
+ExecStart=@PREFIX@/bin/sauvegarde.sh @PREFIX@/etc/sauvegarde.env

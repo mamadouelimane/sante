@@ -1,0 +1,71 @@
+# Variante conteneurisée (datacenter disposant d'un registre d'images). Même architecture que installer.sh.
+#   1) node cles.mjs > .env  2) compléter .env (URL_PUBLIQUE=…)  3) docker compose up -d  4) docker compose run --rm migrations
+services:
+  base:
+    image: postgres:16
+    restart: always
+    environment: { POSTGRES_PASSWORD: "${MDP_POSTGRES:?}", POSTGRES_DB: gravity }
+    volumes: [ "donnees:/var/lib/postgresql/data" ]
+    healthcheck: { test: ["CMD", "pg_isready", "-U", "postgres"], interval: 5s, retries: 20 }
+  roles:
+    image: postgres:16
+    depends_on: { base: { condition: service_healthy } }
+    environment: { PGPASSWORD: "${MDP_POSTGRES}" }
+    volumes: [ "./sql:/sql:ro" ]
+    command: psql -h base -U postgres -d gravity -v ON_ERROR_STOP=1 -v mdp_authenticator=${MDP_AUTHENTICATOR} -v mdp_auth=${MDP_AUTH} -f /sql/00-roles.sql
+  auth:
+    image: supabase/gotrue:v2.169.0
+    restart: always
+    depends_on: { roles: { condition: service_completed_successfully } }
+    environment:
+      GOTRUE_DB_DRIVER: postgres
+      DATABASE_URL: postgres://supabase_auth_admin:${MDP_AUTH}@base:5432/gravity?search_path=auth
+      GOTRUE_DB_NAMESPACE: auth
+      GOTRUE_JWT_SECRET: ${JWT_SECRET}
+      GOTRUE_JWT_EXP: 3600
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_SITE_URL: ${URL_PUBLIQUE}
+      API_EXTERNAL_URL: ${URL_PUBLIQUE}/auth/v1
+      GOTRUE_API_HOST: 0.0.0.0
+      PORT: 9999
+      GOTRUE_DISABLE_SIGNUP: "true"
+      GOTRUE_MAILER_AUTOCONFIRM: "true"
+      GOTRUE_MFA_TOTP_ENROLL_ENABLED: "true"
+      GOTRUE_MFA_TOTP_VERIFY_ENABLED: "true"
+  migrations:
+    image: postgres:16
+    profiles: [ "outils" ]
+    environment: { PGHOST: base, PGUSER: postgres, PGDATABASE: gravity, PGPASSWORD: "${MDP_POSTGRES}" }
+    volumes: [ "../../supabase/migrations:/migrations:ro", "./migrer.sh:/migrer.sh:ro" ]
+    entrypoint: [ "bash", "/migrer.sh", "/migrations" ]
+  rest:
+    image: postgrest/postgrest:v12.2.3
+    restart: always
+    depends_on: [ auth ]
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${MDP_AUTHENTICATOR}@base:5432/gravity
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_JWT_SECRET: ${JWT_SECRET}
+      PGRST_SERVER_PORT: 3001
+  app:
+    build:
+      context: ../..
+      dockerfile: deploy/souverain/Dockerfile
+      args: { NEXT_PUBLIC_SUPABASE_URL: "${URL_PUBLIQUE}", NEXT_PUBLIC_SUPABASE_ANON_KEY: "${ANON_KEY}" }
+    restart: always
+    environment:
+      NEXT_PUBLIC_SUPABASE_URL: ${URL_PUBLIQUE}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${ANON_KEY}
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_KEY}
+      CRON_SECRET: ${CRON_SECRET}
+  passerelle:
+    image: caddy:2
+    restart: always
+    ports: [ "80:80", "443:443" ]
+    volumes: [ "./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data" ]
+    environment: { DOMAINE: "${DOMAINE:-localhost}" }
+    depends_on: [ app, rest, auth ]
+volumes: { donnees: {}, caddy: {} }

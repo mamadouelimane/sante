@@ -1,0 +1,36 @@
+# Configuration d'un serveur Gravity Santé — copier en gravity.conf, adapter, puis : sudo ./installer.sh
+# Les valeurs contenant des espaces doivent être entre guillemets.
+
+# Adresse par laquelle les postes de l'hôpital ouvrent l'application (nom du serveur sur le réseau local, ou domaine)
+URL_PUBLIQUE=https://sih.hopital-regional.sn
+
+# Dossier d'installation et base de données (PostgreSQL installé sur le même serveur par défaut)
+PREFIX=/opt/gravity-sante
+PGHOST=/var/run/postgresql
+PGPORT=5432
+BASE=gravity
+
+# Port d'écoute de la passerelle (point d'entrée unique). 443 avec un certificat, 80 ou 8080 sinon.
+PORT_PASSERELLE=443
+PASSERELLE_CERT=/etc/ssl/hopital/sih.crt
+PASSERELLE_CLE=/etc/ssl/hopital/sih.key
+
+# Sauvegardes chiffrées chaque nuit ; DOSSIER_COPIE = second support (disque externe monté, NAS) pour la règle 3-2-1
+DOSSIER_SAUVEGARDES=/var/backups/gravity-sante
+DOSSIER_COPIE=/mnt/sauvegarde-externe
+CONSERVATION_JOURS=14
+
+# Premier accès : l'établissement et son administrateur, et/ou un opérateur de la plateforme (lien d'activation affiché)
+ETABLISSEMENT="Hôpital régional de Kaolack"
+ADMIN_NOM="Responsable informatique"
+ADMIN_EMAIL=dsi@hopital-kaolack.sn
+OPERATEUR_EMAIL=
+
+# Installation sans Internet : dossier contenant postgrest, auth et migrations/ (voir paquet-hors-ligne.sh)
+SOURCES_BINAIRES=
+# Serveur déjà préparé (paquets installés) : 1 pour ne pas utiliser apt
+SANS_APT=0
+
+# Variables optionnelles de l'application (une par ligne), ex. clés de connecteurs nationaux, passerelle SMS…
+VARIABLES_SUPPLEMENTAIRES="GRAVITY_SMS_TOKEN=
+NEXT_PUBLIC_VISIO_URL=https://visio.hopital-regional.sn"

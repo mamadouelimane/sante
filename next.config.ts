@@ -22,6 +22,8 @@ const csp = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // serveur local (kit souverain) : application autonome, sans dépendance à Vercel
+  ...(process.env.GRAVITY_STANDALONE === "1" ? { output: "standalone" as const } : {}),
   // pièces jointes du dossier (scans, photos) : jusqu'à 5 Mo par fichier
   experimental: { serverActions: { bodySizeLimit: "6mb" } },
   async headers() {

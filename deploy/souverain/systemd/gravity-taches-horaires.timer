@@ -1,0 +1,7 @@
+[Unit]
+Description=Gravity Santé — échanges nationaux toutes les heures
+[Timer]
+OnCalendar=hourly
+Persistent=true
+[Install]
+WantedBy=timers.target

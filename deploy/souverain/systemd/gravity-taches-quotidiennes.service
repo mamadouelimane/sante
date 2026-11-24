@@ -1,0 +1,6 @@
+[Unit]
+Description=Gravity Santé — tâches quotidiennes (santé, rappels, registre d'intégrité, DHIS2)
+[Service]
+Type=oneshot
+Environment=CONF=@PREFIX@/etc/taches.env
+ExecStart=@PREFIX@/bin/taches.sh quotidiennes

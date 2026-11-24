@@ -1,0 +1,6 @@
+[Unit]
+Description=Gravity Santé — envoi des échanges nationaux en attente
+[Service]
+Type=oneshot
+Environment=CONF=@PREFIX@/etc/taches.env
+ExecStart=@PREFIX@/bin/taches.sh horaires

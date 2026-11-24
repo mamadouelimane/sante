@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { Badge, Input, Notice, PageHeader, Table, Td } from "@/components/ui";
+import { Badge, Field, Input, Notice, PageHeader, Table, Td } from "@/components/ui";
+import { ActivationLink } from "@/components/activation-link";
 import { Submit } from "@/components/submit";
 import { createClient } from "@/lib/supabase/server";
 import { since } from "@/lib/platform";
-import { setClinicSuspension } from "../actions";
+import { createClinic, setClinicSuspension } from "../actions";
 
 export const metadata = { title: "Établissements" };
 type C = { id: string; name: string; region: string | null; facility_level: string | null; is_demo: boolean; created_at: string; suspended_at: string | null; suspended_reason: string | null;
@@ -16,6 +17,18 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <PageHeader title="Établissements" subtitle="Activité, comptes et politique de sécurité de chaque établissement ; suspension en cas d'impayé, d'incident ou de fermeture" />
+      {sp.lien && <ActivationLink link={sp.lien} who={sp.pour ?? "l'administrateur"} />}
+      <details className="mb-6 rounded-[var(--radius-card)] border border-line bg-surface p-4" data-create-clinic>
+        <summary className="cursor-pointer font-semibold text-primary">+ Ouvrir un nouvel établissement</summary>
+        <form action={createClinic} className="mt-4 grid gap-3 sm:grid-cols-2">
+          <Field label="Nom de l'établissement"><Input name="name" required placeholder="Centre de santé de Pikine" /></Field>
+          <Field label="Téléphone"><Input name="phone" type="tel" /></Field>
+          <Field label="Nom de l'administrateur"><Input name="full_name" required placeholder="M. Ousmane Fall" /></Field>
+          <Field label="E-mail de l'administrateur"><Input name="email" type="email" required /></Field>
+          <div className="sm:col-span-2"><Submit>Créer l&apos;établissement et le lien d&apos;activation de son administrateur</Submit></div>
+        </form>
+        <p className="mt-2 text-xs text-muted">L&apos;établissement est créé avec ses 60 services, ses référentiels et son plan comptable ; son administrateur choisit son mot de passe avec le lien.</p>
+      </details>
       {sp.ok && <Notice tone="ok">{sp.ok === "suspendu" ? "Établissement suspendu : plus aucun de ses comptes ne peut se connecter." : "Établissement réactivé."}</Notice>}
       {(sp.erreur || error) && <Notice tone="danger">{sp.erreur ?? error?.message}</Notice>}
       <Table head={["Établissement", "Comptes", "Patients", "Dernière connexion", "Double authentification", "État"]}>

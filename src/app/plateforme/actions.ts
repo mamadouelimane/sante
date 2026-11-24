@@ -79,3 +79,19 @@ export async function setOperatorMfa(f: FormData) {
   const { error } = await supabase.rpc("platform_set_operator_mfa", { p_required: f.get("required") === "1" });
   back("/plateforme", error ? { erreur: error.message } : { ok: "mfa" });
 }
+
+export async function createClinic(f: FormData) {
+  const op = await requireOperator();
+  const name = String(f.get("name") ?? "").trim(), full = String(f.get("full_name") ?? "").trim();
+  const email = String(f.get("email") ?? "").trim().toLowerCase(), phone = String(f.get("phone") ?? "").trim() || null;
+  if (!name || !full || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) back("/plateforme/etablissements", { erreur: "Nom de l'établissement, nom et adresse e-mail de l'administrateur obligatoires." });
+  const admin = createServiceClient();
+  if (await findAuthUser(admin, email)) back("/plateforme/etablissements", { erreur: "Un compte existe déjà avec cette adresse." });
+  const { data: u, error } = await admin.auth.admin.createUser({ email, password: unusablePassword(), email_confirm: true });
+  if (error || !u.user) back("/plateforme/etablissements", { erreur: error?.message ?? "Création du compte impossible." });
+  const supabase = await createClient();
+  const { data: clinic, error: e2 } = await supabase.rpc("platform_create_clinic", { p_admin: u.user!.id, p_name: name, p_full_name: full, p_phone: phone });
+  if (e2) { await admin.auth.admin.deleteUser(u.user!.id); back("/plateforme/etablissements", { erreur: e2.message }); }
+  const link = await createActivation(admin, { email, userId: u.user!.id, kind: "personnel", clinicId: clinic as string, createdBy: op.id });
+  back("/plateforme/etablissements", { lien: link, pour: `${full} (administrateur de ${name})` });
+}
