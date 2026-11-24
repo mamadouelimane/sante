@@ -8,13 +8,14 @@ import { age, dateFr, dateTimeFr, fcfa, fullName } from "@/lib/format";
 import { ADM_STATUS, APPT_STATUS, ER_STATUS, RX_STATUS, INVOICE_STATUS, IMAGING_STATUS, LAB_STATUS, OPD_STATUS, TRIAGE } from "@/lib/labels";
 import { getPayers, getTariffCategories, logAccess, rightsState } from "@/lib/refs";
 import { BreakGlass } from "./break-glass";
+import { FamilyCard } from "./family";
 import { BILLING, CLINICAL, FRONT, LAB_ROLES, WARD_ROLES } from "@/lib/types";
 import { updatePatient } from "../actions";
 import { PatientFields } from "../patient-form";
 import { addToQueue } from "../../opd/actions";
 import { ProblemList } from "@/components/diagnoses-panel";
 
-const OK: Record<string, string> = { cree: "Patient enregistré.", modifie: "Dossier mis à jour.", rdv: "Rendez-vous créé.", urgence: "Accès d'urgence ouvert pour 4 heures : il est enregistré et sera revu par l'administration.", diagnostic_maj: "Liste des problèmes mise à jour.", fusionne: "Dossiers fusionnés : toutes les données sont maintenant sur ce dossier." };
+const OK: Record<string, string> = { cree: "Patient enregistré.", modifie: "Dossier mis à jour.", rdv: "Rendez-vous créé.", urgence: "Accès d'urgence ouvert pour 4 heures : il est enregistré et sera revu par l'administration.", diagnostic_maj: "Liste des problèmes mise à jour.", responsable: "Responsable enregistré.", responsable_retire: "Responsable retiré.", fusionne: "Dossiers fusionnés : toutes les données sont maintenant sur ce dossier." };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const { id } = await params;
@@ -218,6 +219,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           </Card>
         </div>
         <div className="flex h-fit flex-col gap-6">
+        <FamilyCard patientId={id} birthDate={p.birth_date} phone={p.phone} edit={can(staff, ["admin", "accueil", "medecin", "infirmier"])} />
         <Card title="Informations" className="h-fit">
           {can(staff, FRONT) ? (
             <form action={update} className="flex flex-col gap-4">
