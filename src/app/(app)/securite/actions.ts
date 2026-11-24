@@ -29,3 +29,11 @@ export async function reviewAccess(id: number) {
   const { error } = await supabase.rpc("review_access", { p_id: id });
   back("urgences", error?.message);
 }
+
+/** Réponse de la direction à un accès signalé par le patient depuis son portail. */
+export async function answerReport(id: string, f: FormData) {
+  await requireRole(["admin", "direction"]);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("answer_access_report", { p_report: id, p_status: String(f.get("status") ?? ""), p_response: String(f.get("response") ?? "") });
+  back("signalements", error?.message);
+}

@@ -1,10 +1,13 @@
 "use server";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { createHash } from "node:crypto";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
+import { ipsBundle } from "@/lib/fhir-clinical";
+import { logAccess } from "@/lib/refs";
 import { requireRole } from "@/lib/session";
 import { str } from "@/lib/format";
 import { patientResource } from "@/lib/fhir";
-import { apiCoverage, apiPublish, apiSearch, getConnector, normNin, simulateCoverage, simulatePublish, simulateSearch, type LocalPatient, type RegistryAnswer } from "@/lib/national";
+import { apiCoverage, apiDppSend, apiPublish, simulateDppSend, apiSearch, getConnector, normNin, simulateCoverage, simulatePublish, simulateSearch, type LocalPatient, type RegistryAnswer } from "@/lib/national";
 
 const go = (pid: string, q: string): never => redirect(`/patients/${pid}/droits?${q}`);
 const err = (pid: string, m: string): never => go(pid, `erreur=${encodeURIComponent(m)}`);
@@ -119,4 +122,24 @@ export async function unlinkNational(patientId: string) {
   const { error } = await supabase.rpc("link_national_id", { p_patient: patientId, p_national_id: null, p_mode: "manuel", p_detail: { motif: "détachement par l'administrateur" } });
   if (error) err(patientId, error.message);
   go(patientId, "registre=detache");
+}
+
+/** Dépose la synthèse du dossier (document IPS FHIR) dans le dossier patient partagé national. */
+export async function sendToDpp(patientId: string) {
+  const staff = await requireRole(["admin", "medecin", "infirmier"]);
+  const supabase = await createClient();
+  const { data: p } = await supabase.from("patients").select("id, first_name, last_name, sex, birth_date, phone, address, nin, national_id, file_number, updated_at, allergies").eq("id", patientId).maybeSingle();
+  if (!p) err(patientId, "Dossier introuvable.");
+  const c = await getConnector(supabase, "registre_patients");
+  if (c.mode === "desactive") err(patientId, "Le connecteur du dossier partagé est désactivé.");
+  const { data: clinic } = await supabase.from("clinics").select("id, name, address, phone, facility_code").eq("id", staff.clinic_id).single();
+  const { data: adm } = await supabase.from("admissions").select("id").eq("patient_id", patientId).not("discharged_at", "is", null).order("discharged_at", { ascending: false }).limit(1).maybeSingle();
+  const doc = await ipsBundle(supabase, p!, clinic!, "https://gravity-sante.vercel.app/api/fhir", staff.full_name);
+  const body = JSON.stringify(doc);
+  const sha = createHash("sha256").update(body).digest("hex");
+  const a = c.mode === "api" ? await apiDppSend(c, doc as unknown as Record<string, unknown>) : simulateDppSend(p!.national_id, sha);
+  await logAccess(patientId, "envoi_dpp");
+  await createServiceClient().from("dpp_submissions").insert({ clinic_id: staff.clinic_id, patient_id: patientId, admission_id: adm?.id ?? null, mode: c.mode,
+    status: a.status, reference: a.reference, error: a.error, payload_sha: sha, sent_by: staff.id });
+  go(patientId, `dpp=${a.status}`);
 }

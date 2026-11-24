@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { dateFr, dateTimeFr, fullName } from "@/lib/format";
 import { rightsState } from "@/lib/refs";
 import { COVERAGE_RESULT, MODE_LABEL, REGISTRY_ACTION, REGISTRY_STATUS, getConnector, identityGaps, type LocalPatient, type RegistryIdentity } from "@/lib/national";
-import { checkCoverage, linkNational, manualCoverage, publishRegistry, searchRegistry, unlinkNational } from "./actions";
+import { checkCoverage, linkNational, manualCoverage, publishRegistry, searchRegistry, sendToDpp, unlinkNational } from "./actions";
 
 export const metadata = { title: "Droits et identité nationale" };
 
@@ -33,9 +33,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const supabase = await createClient();
   const { data: p } = await supabase.from("patients").select("id, first_name, last_name, sex, birth_date, phone, address, nin, file_number, updated_at, payer_id, coverage_rate, member_number, rights_until, national_id, national_linked_at").eq("id", id).maybeSingle();
   if (!p) notFound();
-  const [{ data: payers }, { data: checks }, { data: exchanges }, csu, reg, found] = await Promise.all([
+  const [{ data: payers }, { data: checks }, { data: dpp }, { data: exchanges }, csu, reg, found] = await Promise.all([
     supabase.from("payers").select("id, name, kind, rate").eq("active", true).order("name"),
     supabase.from("coverage_checks").select("id, mode, result, rate, rights_until, regime, reference, error, response_ms, checked_at, payer:payers(name), by:profiles!coverage_checks_checked_by_fkey(full_name)").eq("patient_id", id).order("checked_at", { ascending: false }).limit(20),
+    supabase.from("dpp_submissions").select("id, status, mode, reference, error, created_at, by:profiles!dpp_submissions_sent_by_fkey(full_name)").eq("patient_id", id).order("created_at", { ascending: false }).limit(10),
     supabase.from("registry_exchanges").select("id, action, mode, status, national_id, error, done_at, by:profiles!registry_exchanges_done_by_fkey(full_name)").eq("patient_id", id).order("done_at", { ascending: false }).limit(20),
     getConnector(supabase, "csu"),
     getConnector(supabase, "registre_patients"),
@@ -59,6 +60,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {v && <Notice tone={v[1]}>{v[0]}</Notice>}
       {r && <Notice tone={r[1]}>{r[0]}</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
+      {sp.dpp && <div data-dpp-result={sp.dpp}><Notice tone={sp.dpp === "accepte" ? "ok" : "danger"}>{sp.dpp === "accepte" ? "Synthèse déposée dans le dossier patient partagé." : "Le dossier partagé a refusé le document : voir le détail ci-dessous."}</Notice></div>}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Couverture maladie">
@@ -142,6 +144,22 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               <Td>{c.by?.full_name ?? "—"}</Td>
             </tr>
           ))}
+        </Table>
+      </Card>
+      <Card title="Dossier patient partagé national" className="mt-6">
+        <p className="mb-3 text-sm text-muted">
+          Dépose la synthèse du dossier (antécédents, allergies, traitements, vaccins, derniers résultats : document IPS au format FHIR) dans le dossier
+          patient unique partagé, pour qu’elle soit consultable par les autres établissements. Le patient doit d’abord être rattaché au registre national.
+        </p>
+        {can(staff, ["admin", "medecin", "infirmier"]) && reg.mode !== "desactive" && (
+          <form action={sendToDpp.bind(null, id)} className="mb-4"><Submit data-send-dpp>Déposer la synthèse ({MODE_LABEL[reg.mode].toLowerCase()})</Submit></form>)}
+        <Table head={["Date", "Mode", "Résultat", "Référence", "Agent"]} empty="Aucun dépôt.">
+          {((dpp ?? []) as unknown as { id: string; status: string; mode: string; reference: string | null; error: string | null; created_at: string; by: { full_name: string } | null }[]).map((d) => (
+            <tr key={d.id} data-dpp={d.status}>
+              <Td>{dateTimeFr(d.created_at)}</Td><Td>{MODE_LABEL[d.mode]}</Td>
+              <Td><Badge tone={d.status === "accepte" ? "ok" : "danger"}>{d.status === "accepte" ? "Accepté" : d.status === "rejete" ? "Refusé" : "Erreur"}</Badge>{d.error ? <span className="ml-2 text-xs text-muted">{d.error}</span> : null}</Td>
+              <Td className="font-mono text-xs">{d.reference ?? "—"}</Td><Td>{d.by?.full_name ?? "—"}</Td>
+            </tr>))}
         </Table>
       </Card>
       <Card title="Échanges avec le registre national" className="mt-6">

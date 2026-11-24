@@ -188,3 +188,30 @@ export async function getConnector(supabase: { from: (t: string) => any }, kind:
   const { data } = await supabase.from("national_connectors").select("kind, mode, endpoint, timeout_ms").eq("kind", kind).maybeSingle();
   return (data as Connector | null) ?? { kind, mode: "simulation", endpoint: null, timeout_ms: 8000 };
 }
+
+// ---------------------------------------------------------------- dossier patient partagé : dépôt de documents
+export type DppSendAnswer = { status: "accepte" | "rejete" | "erreur"; reference: string | null; error: string | null };
+
+/** Simulation : le dossier partagé n'accepte que les documents d'un patient rattaché au registre national. */
+export function simulateDppSend(nationalId: string | null, sha: string): DppSendAnswer {
+  if (!nationalId) return { status: "rejete", reference: null, error: "Patient non rattaché au registre national : rapprochez d'abord son identité" };
+  return { status: "accepte", reference: `SIM-DOC-${sha.slice(0, 10).toUpperCase()}`, error: null };
+}
+
+/** POST {endpoint}/Bundle (document IPS) → 201 avec l'identifiant du document dans le dossier partagé. */
+export async function apiDppSend(c: Connector, bundle: Record<string, unknown>): Promise<DppSendAnswer> {
+  try {
+    const r = await call(c, "/Bundle", { method: "POST", body: JSON.stringify(bundle), headers: { "Content-Type": "application/fhir+json" } });
+    if (r.status === 200 || r.status === 201) {
+      const b = (r.body ?? {}) as Record<string, unknown>;
+      return { status: "accepte", reference: str(b.id) ?? str((b.identifier as Record<string, unknown> | undefined)?.value), error: null };
+    }
+    if (r.status === 400 || r.status === 422) {
+      const iss = ((r.body as Record<string, unknown> | null)?.issue as { diagnostics?: string }[] | undefined)?.[0]?.diagnostics;
+      return { status: "rejete", reference: null, error: iss ? String(iss).slice(0, 300) : `Document refusé (HTTP ${r.status})` };
+    }
+    return { status: "erreur", reference: null, error: `Réponse HTTP ${r.status}` };
+  } catch (e) {
+    return { status: "erreur", reference: null, error: (e as Error).message };
+  }
+}

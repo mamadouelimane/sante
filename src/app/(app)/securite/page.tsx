@@ -6,10 +6,10 @@ import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { dateTimeFr, fullName } from "@/lib/format";
 import { ROLE_LABEL } from "@/lib/labels";
 import type { Role } from "@/lib/types";
-import { reviewAccess, savePolicy } from "./actions";
+import { answerReport, reviewAccess, savePolicy } from "./actions";
 
 export const metadata = { title: "Sécurité" };
-const TABS = [["urgences", "Accès d'urgence"], ["journal", "Journal des consultations"], ["comptes", "Comptes"], ["politique", "Politique de sécurité"]] as const;
+const TABS = [["urgences", "Accès d'urgence"], ["signalements", "Signalements des patients"], ["journal", "Journal des consultations"], ["comptes", "Comptes"], ["politique", "Politique de sécurité"]] as const;
 const RES: Record<string, string> = { dossier: "Dossier patient", sejour: "Séjour", ordonnance: "Ordonnance", consultation: "Consultation", bris_de_glace: "Accès d'urgence" };
 
 type L = { id: number; at: string; resource: string; emergency: boolean; reason: string | null; reviewed_at: string | null; user: { full_name: string; role: string } | null; patient: { id: string; first_name: string; last_name: string; file_number: string } | null };
@@ -45,6 +45,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     journal = ((await q).data ?? []) as unknown as L[];
   }
   const admin = can(staff, ["admin"]);
+  type Rep = { id: string; status: string; note: string | null; response: string | null; created_at: string; patient: { id: string; first_name: string; last_name: string; file_number: string } | null; access: { at: string; resource: string; user: { full_name: string; role: string } | null } | null };
+  const { data: reps } = await supabase.from("patient_access_reports").select("id, status, note, response, created_at, patient:patients(id, first_name, last_name, file_number), access:access_log(at, resource, user:profiles!access_log_user_fk(full_name, role))").order("status").order("created_at", { ascending: false }).limit(100);
+  const openReps = ((reps ?? []) as unknown as Rep[]).filter((r) => r.status === "ouvert").length;
 
   return (
     <>
@@ -53,7 +56,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       {sp.ok && <Notice tone="ok">Enregistré.</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <div className="mb-6 grid gap-4 sm:grid-cols-4">
-        <Stat label="Accès d'urgence à revoir" value={(pending ?? []).length} />
+        <Stat label="Accès d'urgence à revoir" value={(pending ?? []).length} hint={openReps ? `${openReps} signalement(s) de patients à traiter` : undefined} />
         <Stat label="Consultations tracées (30 j)" value={views30 ?? 0} />
         <Stat label="Accès d'urgence (30 j)" value={urg30 ?? 0} />
         <Stat label="Double authentification" value={staff.clinic.require_mfa ? "Obligatoire" : "Facultative"} hint={`déconnexion après ${staff.clinic.idle_minutes ?? 15} min d'inactivité`} />
@@ -73,6 +76,25 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               <Td>{admin && <form action={reviewAccess.bind(null, l.id)}><Submit variant="secondary" className="px-3 py-1" pendingText="…">Justifié, revu</Submit></form>}</Td>
             </tr>
           ))}
+        </Table>
+      )}
+
+      {vue === "signalements" && (
+        <Table head={["Signalé le", "Patient", "Accès contesté", "Remarque du patient", "Réponse"]} empty="Aucun signalement.">
+          {((reps ?? []) as unknown as Rep[]).map((r) => (
+            <tr key={r.id} data-report={r.status}>
+              <Td className="tabular-nums">{dateTimeFr(r.created_at)}</Td>
+              <Td>{r.patient ? <Link prefetch={false} className="text-primary" href={`/patients/${r.patient.id}`}>{fullName(r.patient)}</Link> : "—"}<div className="text-xs text-muted">{r.patient?.file_number}</div></Td>
+              <Td>{r.access?.user?.full_name}<div className="text-xs text-muted">{ROLE_LABEL[r.access?.user?.role as Role]} · {r.access ? dateTimeFr(r.access.at) : ""} · {r.access?.resource}</div>
+                {r.patient && r.access?.user && <Link prefetch={false} className="text-xs text-primary" href={`/securite?vue=journal&patient=${r.patient.id}`}>Voir tout le journal du dossier</Link>}</Td>
+              <Td className="max-w-xs text-sm">{r.note ?? "—"}</Td>
+              <Td className="min-w-64">{r.status === "ouvert" ? (
+                <form action={answerReport.bind(null, r.id)} className="flex flex-col gap-2" data-answer>
+                  <select name="status" className="rounded-lg border border-line p-1.5 text-sm"><option value="justifie">Accès justifié (soins, gestion)</option><option value="abusif">Accès injustifié : mesures prises</option></select>
+                  <textarea name="response" rows={2} required placeholder="Réponse lisible par le patient" className="rounded-lg border border-line p-1.5 text-sm" />
+                  <Submit variant="secondary" className="px-3 py-1">Répondre au patient</Submit>
+                </form>) : <span className="text-sm"><Badge tone={r.status === "justifie" ? "ok" : "danger"}>{r.status === "justifie" ? "Justifié" : "Injustifié"}</Badge> {r.response}</span>}</Td>
+            </tr>))}
         </Table>
       )}
 
