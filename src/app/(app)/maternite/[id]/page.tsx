@@ -10,7 +10,7 @@ import { ANC_SCHEDULE, DANGER_SIGNS, DELIVERY_MODE, ancAlerts, deliveryAlerts, g
 import { addAncVisit, closePregnancy, recordDelivery } from "../actions";
 
 export const metadata = { title: "Suivi de grossesse" };
-const OK: Record<string, string> = { declaree: "Suivi de grossesse ouvert.", cpn: "Consultation prénatale enregistrée.", accouchement: "Accouchement enregistré ; un dossier a été ouvert pour chaque enfant vivant.", close: "Grossesse clôturée." };
+const OK: Record<string, string> = { partogramme_clos: "Partogramme clos : enregistrez maintenant l'accouchement ci-dessous.", declaree: "Suivi de grossesse ouvert.", cpn: "Consultation prénatale enregistrée.", accouchement: "Accouchement enregistré ; un dossier a été ouvert pour chaque enfant vivant.", close: "Grossesse clôturée." };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const { id } = await params;
@@ -36,7 +36,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   return (
     <>
       <PageHeader title={`Grossesse — ${fullName(p)}`} subtitle={`${p.file_number} · G${g.gravida} P${g.para} · DDR ${dateFr(g.lmp)} · terme prévu ${dateFr(g.edd)}`}
-        actions={<><LinkButton variant="secondary" href={`/patients/${p.id}`}>Dossier patient</LinkButton><LinkButton variant="secondary" href="/maternite">Toutes les grossesses</LinkButton></>} />
+        actions={<><LinkButton href={`/maternite/${id}/partogramme`}>Partogramme</LinkButton><LinkButton variant="secondary" href={`/patients/${p.id}`}>Dossier patient</LinkButton><LinkButton variant="secondary" href="/maternite">Toutes les grossesses</LinkButton></>} />
       {sp.ok && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       {lastAlerts.map((a, i) => <Notice key={i} tone={a.level === "danger" ? "danger" : "warn"}>{a.text}</Notice>)}
