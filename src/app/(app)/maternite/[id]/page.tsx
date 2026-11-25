@@ -8,6 +8,8 @@ import { logAccess } from "@/lib/refs";
 import { dateFr, dateTimeFr, fullName } from "@/lib/format";
 import { ANC_SCHEDULE, DANGER_SIGNS, DELIVERY_MODE, ancAlerts, deliveryAlerts, gaWeeks } from "@/lib/maternity";
 import { addAncVisit, closePregnancy, recordDelivery } from "../actions";
+import { PregnancyNav } from "../preg-nav";
+import { ONSET, PRESENTATION } from "@/lib/maternity-safety";
 
 export const metadata = { title: "Suivi de grossesse" };
 const OK: Record<string, string> = { partogramme_clos: "Partogramme clos : enregistrez maintenant l'accouchement ci-dessous.", declaree: "Suivi de grossesse ouvert.", cpn: "Consultation prénatale enregistrée.", accouchement: "Accouchement enregistré ; un dossier a été ouvert pour chaque enfant vivant.", close: "Grossesse clôturée." };
@@ -36,7 +38,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   return (
     <>
       <PageHeader title={`Grossesse — ${fullName(p)}`} subtitle={`${p.file_number} · G${g.gravida} P${g.para} · DDR ${dateFr(g.lmp)} · terme prévu ${dateFr(g.edd)}`}
-        actions={<><LinkButton href={`/maternite/${id}/partogramme`}>Partogramme</LinkButton><LinkButton variant="secondary" href={`/patients/${p.id}`}>Dossier patient</LinkButton><LinkButton variant="secondary" href="/maternite">Toutes les grossesses</LinkButton></>} />
+        actions={<><LinkButton variant="secondary" href={`/patients/${p.id}`}>Dossier patient</LinkButton><LinkButton variant="secondary" href="/maternite">Toutes les grossesses</LinkButton></>} />
+      <PregnancyNav id={id} current="suivi" />
       {sp.ok && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       {lastAlerts.map((a, i) => <Notice key={i} tone={a.level === "danger" ? "danger" : "warn"}>{a.text}</Notice>)}
@@ -110,7 +113,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 <Td>{b.rank}{!b.alive && <> <Badge tone="danger">mort-né</Badge></>}</Td><Td>{b.sex ?? "—"}</Td><Td>{b.weight_g ? `${b.weight_g} g` : "—"}</Td>
                 <Td>{b.apgar1 ?? "—"} / {b.apgar5 ?? "—"}</Td>
                 <Td className="text-xs">{[b.breastfed_1h && "allaité < 1 h", b.vitamin_k && "vitamine K", b.bcg && "BCG", b.polio0 && "polio 0"].filter(Boolean).join(" · ") || "—"}</Td>
-                <Td>{b.patient_id ? <Link className="text-primary" href={`/patients/${b.patient_id}`}>Ouvrir</Link> : "—"}</Td>
+                <Td>{b.alive ? <Link className="text-primary" href={`/maternite/nouveau-ne/${b.id}`}>Surveillance</Link> : "—"}{b.patient_id && <> · <Link className="text-primary" href={`/patients/${b.patient_id}`}>Dossier</Link></>}</Td>
               </tr>
             ))}
           </Table>
@@ -121,8 +124,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <form action={recordDelivery.bind(null, id)} className="grid gap-3 sm:grid-cols-4">
               <Field label="Date et heure"><Input name="delivered_at" type="datetime-local" /></Field>
               <Field label="Mode"><Select name="mode" defaultValue="voie_basse">{Object.entries(DELIVERY_MODE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
-              <Field label="Pertes sanguines (ml)"><Input name="blood_loss_ml" type="number" min={0} /></Field>
+              <Field label="Pertes sanguines (ml)" hint="Puis mesurez au sac gradué à 15, 30 et 60 min (onglet Accouchement sûr)"><Input name="blood_loss_ml" type="number" min={0} /></Field>
               <Field label="Nombre d'enfants"><Input name="count" type="number" min={1} max={4} defaultValue={1} /></Field>
+              <Field label="Début du travail"><Select name="labour_onset" defaultValue="spontane">{Object.entries(ONSET).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
+              <Field label="Présentation"><Select name="presentation" defaultValue="cephalique">{Object.entries(PRESENTATION).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
               <Field label="Périnée"><Input name="perineum" placeholder="intact, déchirure 1er degré…" /></Field>
               <Field label="Complications (virgules)" className="sm:col-span-2"><Input name="complications" /></Field>
               <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" name="amtsl" value="1" defaultChecked /> Délivrance active (ocytocine)</label>

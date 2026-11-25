@@ -6,6 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr, fullName } from "@/lib/format";
 import { LIQUOR, activePhase, assess, lineAt, type Obs } from "@/lib/partograph";
 import { addObs, closeLabour, openLabour } from "./actions";
+import { PregnancyNav } from "../../preg-nav";
+import { LcgView } from "./lcg";
 
 export const metadata = { title: "Partogramme" };
 export const dynamic = "force-dynamic";
@@ -60,7 +62,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { data: g } = await supabase.from("pregnancies").select("id, status, lmp, gravida, para, patient:patients(id, first_name, last_name, file_number)").eq("id", id).maybeSingle();
   if (!g) notFound();
   const p = g.patient as unknown as { id: string; first_name: string; last_name: string; file_number: string };
-  const { data: recs } = await supabase.from("labour_records").select("id, started_at, membranes_ruptured_at, status, closed_at, closing_note").eq("pregnancy_id", id).order("started_at", { ascending: false });
+  const { data: recs } = await supabase.from("labour_records").select("id, started_at, membranes_ruptured_at, status, closed_at, closing_note, tool, companion_name").eq("pregnancy_id", id).order("started_at", { ascending: false });
   const rec = (recs ?? []).find((r) => r.id === sp.suivi) ?? (recs ?? [])[0];
   const { data: obsRows } = rec ? await supabase.from("labour_obs").select("*, who:profiles(full_name)").eq("record_id", rec.id).order("observed_at") : { data: [] };
   const obs = (obsRows ?? []) as (Obs & { id: string; drugs: string | null; note: string | null; who: { full_name: string } | null })[];
@@ -71,21 +73,25 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const c = [...obs].reverse().find((o) => o.cervix_cm !== null);
   return (
     <>
-      <PageHeader title={`Partogramme — ${fullName(p)}`} subtitle={`${p.file_number} · G${g.gravida} P${g.para}${rec ? ` · suivi ouvert le ${dateTimeFr(rec.started_at)}` : ""}`}
+      <PageHeader title={`${rec?.tool === "partogramme" ? "Partogramme" : "Suivi du travail"} — ${fullName(p)}`} subtitle={`${p.file_number} · G${g.gravida} P${g.para}${rec ? ` · suivi ouvert le ${dateTimeFr(rec.started_at)}` : ""}`}
         actions={<LinkButton variant="secondary" href={`/maternite/${id}`}>Grossesse</LinkButton>} />
+      <PregnancyNav id={id} current="travail" />
       {sp.ok && OK[sp.ok] && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
       {!live && g.status === "en_cours" && write && (
-        <Card title="Ouvrir le partogramme">
+        <Card title="Ouvrir le suivi du travail">
           <form action={openLabour.bind(null, id)} className="flex flex-wrap items-end gap-3" data-ouvrir>
+            <Field label="Outil"><Select name="tool" defaultValue="lcg"><option value="lcg">Guide de soins du travail OMS 2020</option><option value="partogramme">Partogramme classique</option></Select></Field>
+            <Field label="Accompagnant (nom)"><Input name="companion" /></Field>
             <Field label="Début du suivi"><Input type="datetime-local" name="started_at" defaultValue={local()} /></Field>
             <Field label="Rupture des membranes (si déjà rompues)"><Input type="datetime-local" name="membranes_at" /></Field>
             <Submit>Ouvrir</Submit>
           </form>
-          <p className="mt-2 text-xs text-muted">Heure de Dakar. La ligne d&apos;alerte part de la première dilatation à 4 cm ou plus (phase active).</p>
+          <p className="mt-2 text-xs text-muted">Heure de Dakar. Le guide OMS 2020 commence la phase active à 5 cm et remplace les lignes d&apos;alerte et d&apos;action par des durées limites à chaque centimètre ; le partogramme classique reste disponible.</p>
         </Card>
       )}
-      {rec && (
+      {rec && rec.tool === "lcg" && <LcgView pregnancyId={id} rec={rec} obs={obs as never} para={g.para} write={write} />}
+      {rec && rec.tool !== "lcg" && (
         <div className="flex flex-col gap-6">
           <div className="flex flex-wrap gap-2 text-sm">
             <Badge tone={live ? "primary" : "neutral"}>{ISSUE[rec.status]}</Badge>

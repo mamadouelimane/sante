@@ -43,7 +43,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <PageHeader title="Mère et enfant" subtitle="Grossesses suivies, 8 contacts prénatals recommandés par l'OMS, accouchements"
-        actions={<><Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/maternite/planification">Planification familiale</Link>
+        actions={<><Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/maternite/neonatologie">Néonatologie</Link>
+          <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/maternite/indicateurs">Robson et indicateurs</Link>
+          <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/maternite/revues">Revues des décès</Link>
+          <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/maternite/planification">Planification familiale</Link>
           <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/maternite/pcime">PCIME</Link></>} />
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <div className="mb-6 grid gap-4 sm:grid-cols-4">
@@ -84,6 +87,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               <div className="grid grid-cols-2 gap-3">
                 <Field label="Gestité (G)"><Input name="gravida" type="number" min={1} defaultValue={1} /></Field>
                 <Field label="Parité (P)"><Input name="para" type="number" min={0} defaultValue={0} /></Field>
+                <Field label="Césariennes antérieures"><Input name="previous_cs" type="number" min={0} max={10} defaultValue={0} /></Field>
               </div>
               <fieldset className="text-sm"><legend className="mb-1 font-medium">Facteurs de risque</legend>
                 {RISKS.map((r) => <label key={r} className="flex items-center gap-2"><input type="checkbox" name="risk" value={r} /> {r}</label>)}

@@ -22,7 +22,7 @@ export async function declarePregnancy(f: FormData) {
   const { data: p } = await supabase.from("patients").select("sex").eq("id", patient_id!).single();
   if (p?.sex === "M") redirect(`/maternite?erreur=${enc("Ce dossier est enregistré au sexe masculin.")}`);
   const { data, error } = await supabase.from("pregnancies").insert({
-    clinic_id: staff.clinic_id, patient_id, lmp, edd: eddFrom(lmp!), gravida: toInt(f.get("gravida"), 1), para: toInt(f.get("para"), 0),
+    clinic_id: staff.clinic_id, patient_id, lmp, edd: eddFrom(lmp!), gravida: toInt(f.get("gravida"), 1), para: toInt(f.get("para"), 0), previous_cs: toInt(f.get("previous_cs"), 0),
     risk_factors: f.getAll("risk").map(String), created_by: staff.id,
   }).select("id").single();
   if (error) redirect(`/maternite?patient=${patient_id}&erreur=${enc(error.code === "23505" ? "Cette patiente a déjà une grossesse en cours." : error.message)}`);
@@ -54,7 +54,7 @@ export async function recordDelivery(id: string, f: FormData) {
   const { data: adm } = await supabase.from("admissions").select("id").eq("patient_id", preg!.patient_id).eq("status", "en_cours").maybeSingle();
   const { data: d, error } = await supabase.from("deliveries").insert({
     clinic_id: staff.clinic_id, pregnancy_id: id, admission_id: adm?.id ?? null, delivered_at: at, ga_weeks: gaWeeks(preg!.lmp, at).weeks,
-    mode: str(f.get("mode")) ?? "voie_basse", amtsl: f.get("amtsl") === "1", blood_loss_ml: num(f.get("blood_loss_ml")),
+    mode: str(f.get("mode")) ?? "voie_basse", labour_onset: str(f.get("labour_onset")) ?? "spontane", presentation: str(f.get("presentation")) ?? "cephalique", amtsl: f.get("amtsl") === "1", blood_loss_ml: num(f.get("blood_loss_ml")),
     perineum: str(f.get("perineum")), complications: list(f.get("complications")), attendant_id: staff.id, notes: str(f.get("notes")),
   }).select("id").single();
   if (error) redirect(`/maternite/${id}?erreur=${enc(error.message)}`);

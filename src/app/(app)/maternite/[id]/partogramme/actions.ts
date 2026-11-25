@@ -17,7 +17,7 @@ const msg = (m: string) => (m.includes("check") ? "Valeur hors limites : vérifi
 export async function openLabour(id: string, f: FormData) {
   await requireRole([...ROLES]);
   const supabase = await createClient();
-  const { error } = await supabase.rpc("open_labour", { p_pregnancy: id, p_started: when(f.get("started_at")) ?? new Date().toISOString(), p_membranes: when(f.get("membranes_at")) });
+  const { error } = await supabase.rpc("open_labour", { p_pregnancy: id, p_started: when(f.get("started_at")) ?? new Date().toISOString(), p_membranes: when(f.get("membranes_at")), p_tool: str(f.get("tool")) ?? "lcg", p_companion: str(f.get("companion")) });
   if (error) go(id, `erreur=${enc(msg(error.message))}`);
   revalidatePath(`/maternite/${id}`);
   go(id, "ok=ouvert");
