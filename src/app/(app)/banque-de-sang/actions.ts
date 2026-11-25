@@ -31,7 +31,7 @@ export async function requestBlood(f: FormData) {
   const patient = String(f.get("patient_id") ?? "");
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("request_transfusion", {
-    p_patient: patient, p_admission: str(f.get("admission_id")), p_product: String(f.get("product") ?? "CGR"), p_qty: Number(f.get("quantity") ?? 1),
+    p_justification: str(f.get("hb_justification")) ?? "", p_patient: patient, p_admission: str(f.get("admission_id")), p_product: String(f.get("product") ?? "CGR"), p_qty: Number(f.get("quantity") ?? 1),
     p_urgency: String(f.get("urgency") ?? "programmee"), p_indication: String(f.get("indication") ?? ""), p_hb: f.get("hb") ? Number(String(f.get("hb")).replace(",", ".")) : null,
   });
   if (error) redirect(`${B}/nouvelle?patient=${patient}&erreur=${enc(error.message)}`);
@@ -58,4 +58,41 @@ export async function transfusionAction(requestId: string, id: string, action: "
   const { error } = await supabase.rpc("transfusion_action", { p_id: id, p_action: action, p_check: f.get("check") === "on", p_vitals: str(f.get("vitals")), p_reaction: f.get("reaction") === "on", p_details: str(f.get("details")) });
   if (error) redirect(`${B}/demande/${requestId}?erreur=${enc(error.message)}`);
   redirect(`${B}/demande/${requestId}?ok=${action}`);
+}
+
+// ---------------------------------------------------------------- lot 112 : sécurité transfusionnelle
+const back = (id: string, q: string): never => redirect(`${B}/demande/${id}?${q}`);
+const dt = (v: FormDataEntryValue | null) => { const s = str(v); return s ? new Date(s.length === 16 ? `${s}:00Z` : s).toISOString() : null; };
+export async function recordGroup(requestId: string, patientId: string, f: FormData) {
+  await requireRole(["admin", "labo"]);
+  const g = String(f.get("group") ?? "");
+  const { error } = await (await createClient()).rpc("record_blood_group", { p_patient: patientId, p_abo: g.replace(/[+-]$/, ""), p_rh: g.slice(-1), p_sample_at: dt(f.get("sample_at")), p_sampled_by: str(f.get("sampled_by")) });
+  if (error) back(requestId, `erreur=${enc(error.message)}`);
+  back(requestId, "ok=groupage");
+}
+export async function recordRai(requestId: string, f: FormData) {
+  await requireRole(["admin", "labo"]);
+  const { error } = await (await createClient()).rpc("record_rai", { p_request: requestId, p_result: String(f.get("result") ?? ""), p_at: dt(f.get("at")), p_specificity: str(f.get("specificity")) });
+  if (error) back(requestId, `erreur=${enc(error.message)}`);
+  back(requestId, "ok=rai");
+}
+export async function startTransfusion(requestId: string, id: string, f: FormData) {
+  await requireRole(["admin", "medecin", "infirmier"]);
+  const { error } = await (await createClient()).rpc("transfusion_start", { p_id: id, p_scan: str(f.get("scan")), p_bedside_abo: str(f.get("bedside_abo")), p_second: str(f.get("second")), p_vitals: str(f.get("vitals")) });
+  if (error) back(requestId, `erreur=${enc(error.message)}`);
+  back(requestId, "ok=debuter");
+}
+export async function vitals15(requestId: string, id: string, f: FormData) {
+  await requireRole(["admin", "medecin", "infirmier"]);
+  const { error } = await (await createClient()).rpc("transfusion_vitals15", { p_id: id, p_vitals: str(f.get("vitals")) });
+  if (error) back(requestId, `erreur=${enc(error.message)}`);
+  back(requestId, "ok=surveillance");
+}
+export async function finishTransfusion(requestId: string, id: string, f: FormData) {
+  await requireRole(["admin", "medecin", "infirmier"]);
+  const imp = str(f.get("imputability"));
+  const { error } = await (await createClient()).rpc("transfusion_finish", { p_id: id, p_vitals: str(f.get("vitals")), p_reaction: f.get("reaction") === "on",
+    p_type: str(f.get("reaction_type")), p_imputability: imp ? Number(imp) : null, p_details: str(f.get("details")) });
+  if (error) back(requestId, `erreur=${enc(error.message)}`);
+  back(requestId, "ok=terminer");
 }

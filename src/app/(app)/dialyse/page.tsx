@@ -5,7 +5,7 @@ import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateFr, todayISO } from "@/lib/format";
 import { ACCESS, DAYS, SHIFT } from "@/lib/blood";
-import { enroll, planWeek, sessionAction } from "./actions";
+import { enroll, planWeek, saveSerology, sessionAction } from "./actions";
 
 export const metadata = { title: "Hémodialyse" };
 const ST: Record<string, { l: string; t: "info" | "warn" | "ok" | "neutral" | "danger" }> = { prevue: { l: "Prévue", t: "info" }, en_cours: { l: "En cours", t: "warn" }, terminee: { l: "Terminée", t: "ok" }, absent: { l: "Absent", t: "danger" }, annulee: { l: "Annulée", t: "neutral" } };
@@ -34,8 +34,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     patient: { first_name: string; last_name: string; file_number: string }; enr: { dry_weight: number | null; vascular_access: string; isolation: boolean } };
   return (
     <>
-      <PageHeader title="Hémodialyse" subtitle="Patients suivis, planning des séances et paramètres de dialyse" />
-      {sp.erreur && <div className="mb-4"><Notice tone="danger">{sp.erreur}</Notice></div>}
+      <PageHeader title="Hémodialyse" subtitle="Patients suivis, planning des séances et paramètres de dialyse" actions={<Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/dialyse/indicateurs">Indicateurs</Link>} />
+      {sp.erreur && <div className="mb-4"><Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice></div>}
       {sp.ok && <div className="mb-4"><Notice tone="ok">{sp.ok === "inscrit" ? "Patient inscrit en dialyse." : sp.ok}</Notice></div>}
       <div className="mb-6 grid gap-3 sm:grid-cols-4">
         <Stat label="Patients suivis" value={(enrolled ?? []).length} />
@@ -66,6 +66,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                         {s.enr.isolation && <Badge tone="warn">Poste isolé</Badge>}<Badge tone={ST[s.status].t}>{ST[s.status].l}</Badge>
                         {s.machine && <span className="text-xs">Générateur {s.machine}</span>}
                       </div>
+                      {s.status === "terminee" && (s as unknown as { urr: number | null }).urr != null && <p className="text-xs" data-adequation><Badge tone={Number(s.ktv) >= 1.2 ? "ok" : "danger"}>Kt/V {String(s.ktv ?? "?").replace(".", ",")}</Badge> URR {String((s as unknown as { urr: number }).urr).replace(".", ",")} %</p>}
                       {s.status === "terminee" && <p className="text-xs" data-bilan>Poids {String(s.pre_weight).replace(".", ",")} → {String(s.post_weight).replace(".", ",")} kg{gain ? ` (prise interdialytique ${gain} kg)` : ""} · UF {s.uf_ml ?? "?"} ml · {s.duration_min} min · TA {s.pre_bp ?? "?"} → {s.post_bp ?? "?"}{s.ktv ? ` · Kt/V ${String(s.ktv).replace(".", ",")}` : ""}{s.incidents ? ` · ${s.incidents}` : ""}</p>}
                       {care && s.status === "prevue" && (
                         <form className="flex flex-wrap items-center gap-2">
@@ -80,6 +81,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                         <form className="flex flex-wrap items-center gap-2">
                           <input name="post_weight" placeholder="Poids après (kg)" className={inp} /><input name="post_bp" placeholder="TA après" className={inp} />
                           <input name="uf_ml" placeholder="UF réalisée (ml)" className={inp} /><input name="duration_min" placeholder="Durée (min)" className={inp} /><input name="ktv" placeholder="Kt/V" className={inp} />
+                          <input name="pre_urea" placeholder="Urée avant (mmol/l)" className={inp} /><input name="post_urea" placeholder="Urée après" className={inp} />
+                          <select name="access_used" defaultValue="" className="rounded border border-line px-2 py-1 text-xs"><option value="">Abord utilisé…</option><option value="fav">Fistule</option><option value="prothese">Prothèse</option><option value="catheter">Cathéter</option></select>
+                          <label className="flex items-center gap-1 text-xs"><input type="checkbox" name="idh" />Hypotension per-dialytique</label>
                           <input name="incidents" placeholder="Incidents (crampes, hypotension…)" className="w-56 rounded border border-line px-2 py-1 text-xs" />
                           <Submit className="px-2 py-1 text-xs" formAction={sessionAction.bind(null, s.id, day, "terminer")}>Débrancher</Submit>
                         </form>
@@ -107,10 +111,18 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               </form>
             </Card>
           )}
-          <Table head={["Patient", "Abord", "Poids sec", "Jours", "Créneau", "Depuis"]} empty="Aucun patient suivi.">
+          <Table head={["Patient", "Abord", "Poids sec", "Jours", "Créneau", "Depuis", "Sérologies (6 mois)"]} empty="Aucun patient suivi.">
             {(enrolled ?? []).map((e) => (
               <tr key={e.id} data-inscrit={e.patient.file_number}><Td>{e.patient.first_name} {e.patient.last_name} <span className="text-xs text-muted">{e.patient.file_number}</span>{e.isolation && <> <Badge tone="warn">isolé</Badge></>}</Td>
-                <Td>{ACCESS[e.vascular_access]}</Td><Td>{e.dry_weight ?? "—"} kg</Td><Td>{(e.days as number[]).map((x) => DAYS[x]).join(", ")}</Td><Td>{SHIFT[e.shift]}</Td><Td>{dateFr(e.started_on)}</Td></tr>
+                <Td>{ACCESS[e.vascular_access]}</Td><Td>{e.dry_weight ?? "—"} kg</Td><Td>{(e.days as number[]).map((x) => DAYS[x]).join(", ")}</Td><Td>{SHIFT[e.shift]}</Td><Td>{dateFr(e.started_on)}</Td>
+                <Td>{e.serology_at && new Date(e.serology_at).getTime() >= Date.now() - 180 * 864e5
+                  ? <span data-serology="ok">AgHBs {e.hbsag} · VHC {e.hcv} · VIH {e.hiv} · {dateFr(e.serology_at)}</span>
+                  : <span data-serology="due" className="font-semibold text-danger">À faire</span>}
+                  {care && <form action={saveSerology.bind(null, e.id)} className="mt-1 flex flex-wrap items-center gap-1" data-serology-form>
+                    {(["hbsag", "hcv", "hiv"] as const).map((k) => <select key={k} name={k} defaultValue="negatif" className="rounded border border-line px-1 py-1 text-xs" aria-label={k}><option value="negatif">{k.toUpperCase()} −</option><option value="positif">{k.toUpperCase()} +</option></select>)}
+                    <input type="date" name="on" className="rounded border border-line px-1 py-1 text-xs" />
+                    <Submit variant="ghost" className="px-2 py-1 text-xs" pendingText="…">OK</Submit>
+                  </form>}</Td></tr>
             ))}
           </Table>
         </>

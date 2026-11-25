@@ -18,7 +18,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <PageHeader title="Demande de produits sanguins" subtitle={`${p.first_name} ${p.last_name} — ${p.file_number} — groupe au dossier : ${p.blood_group ?? "inconnu (groupage à faire)"}`} />
-      {sp.erreur && <div className="mb-4"><Notice tone="danger">{sp.erreur}</Notice></div>}
+      {sp.erreur && <div className="mb-4"><Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice></div>}
       <Card>
         <form action={requestBlood} className="grid gap-3 sm:grid-cols-2">
           <input type="hidden" name="patient_id" value={p.id} />
@@ -27,6 +27,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           <Field label="Nombre de poches"><Input name="quantity" type="number" min={1} max={10} defaultValue={1} /></Field>
           <Field label="Urgence"><Select name="urgency" defaultValue="programmee">{Object.entries(URGENCY).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</Select></Field>
           <Field label="Hémoglobine (g/dL)"><Input name="hb" inputMode="decimal" placeholder="ex. 6,2" /></Field>
+          <Field label="Si Hb ≥ 8 g/dL : justification" hint="Stratégie restrictive : cardiopathie, saignement actif, symptômes mal tolérés." className="sm:col-span-2"><Input name="hb_justification" /></Field>
           <Field label="Indication" className="sm:col-span-2"><Input name="indication" required minLength={3} placeholder="Anémie sévère mal tolérée, hémorragie de la délivrance…" /></Field>
           <div className="sm:col-span-2"><Submit>Envoyer à la banque de sang</Submit></div>
         </form>

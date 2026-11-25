@@ -38,7 +38,19 @@ export async function sessionAction(id: string, day: string, action: string, f: 
     const v = str(f.get(k)); if (v) p[k] = ["pre_weight", "post_weight", "ktv"].includes(k) ? v.replace(",", ".") : v;
   }
   const supabase = await createClient();
+  if (action === "terminer") {
+    const n = (k: string) => { const v = str(f.get(k)); return v ? Number(v.replace(",", ".")) : null; };
+    const { error: e0 } = await supabase.rpc("dialysis_session_labs", { p_id: id, p_pre_urea: n("pre_urea"), p_post_urea: n("post_urea"), p_idh: f.get("idh") === "on", p_access: str(f.get("access_used")) });
+    if (e0) redirect(`${D}?jour=${day}&erreur=${enc(e0.message)}`);
+  }
   const { error } = await supabase.rpc("dialysis_session_action", { p_id: id, p_action: action, p });
   if (error) redirect(`${D}?jour=${day}&erreur=${enc(error.message)}`);
   revalidatePath(D); redirect(`${D}?jour=${day}&ok=${enc("Séance mise à jour.")}#${id}`);
+}
+
+export async function saveSerology(enrollment: string, f: FormData) {
+  await requireRole(["admin", "medecin", "infirmier"]);
+  const { error } = await (await createClient()).rpc("dialysis_serology", { p_enrollment: enrollment, p_hbsag: str(f.get("hbsag")), p_hcv: str(f.get("hcv")), p_hiv: str(f.get("hiv")), p_on: str(f.get("on")) });
+  if (error) redirect(`${D}?vue=patients&erreur=${enc(error.message)}`);
+  revalidatePath(D); redirect(`${D}?vue=patients&ok=${enc("Sérologies enregistrées.")}`);
 }
