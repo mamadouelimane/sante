@@ -28,7 +28,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       <PageHeader title="Laboratoire" subtitle="Demandes d'examens, saisie et validation des résultats"
         actions={can(staff, ["admin", "labo", "medecin"]) ? <div className="flex gap-2">
           {can(staff, ["admin", "labo"]) && <LinkButton variant="secondary" href="/labo/automates">Automates</LinkButton>}<LinkButton variant="secondary" href="/labo/microbiologie">Microbiologie</LinkButton><LinkButton variant="secondary" href="/labo/antibiogramme">Antibiogramme</LinkButton>
-          <LinkButton variant="secondary" href="/labo/qualite">Contrôle qualité</LinkButton></div> : undefined} />
+          <LinkButton variant="secondary" href="/labo/qualite">Contrôle qualité</LinkButton>
+          {can(staff, ["admin", "labo"]) && <LinkButton variant="secondary" href="/labo/reception">Réception des tubes</LinkButton>}
+          <LinkButton variant="secondary" href="/labo/anapath">Anatomie pathologique</LinkButton>
+          {can(staff, ["admin", "labo"]) && <LinkButton variant="secondary" href="/labo/indicateurs">Indicateurs</LinkButton>}</div> : undefined} />
       <div className="mb-4 flex gap-1 border-b border-line">
         {TABS.map((t) => (
           <Link key={t.key} href={`?vue=${t.key}`} className={cx("border-b-2 px-4 py-2 text-sm font-semibold", t.key === tab.key ? "border-primary text-primary" : "border-transparent text-muted hover:text-ink")}>{t.label}</Link>
