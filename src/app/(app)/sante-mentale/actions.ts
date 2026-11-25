@@ -35,3 +35,43 @@ export async function saveFollowup(f: FormData) {
   revalidatePath("/sante-mentale");
   redirect("/sante-mentale?ok=suivi");
 }
+
+// ---------------------------------------------------------------- lot 114
+export async function screenSuicide(f: FormData) {
+  await requireRole(["admin", "medecin", "infirmier"]);
+  const { supabase, pid } = await patientId(f);
+  const answers = [1, 2, 3, 4, 5, 6].map((i) => f.get(`c${i}`) === "oui");
+  const { data, error } = await supabase.rpc("record_cssrs", { p_patient: pid, p_answers: answers, p_measures: str(f.get("measures")) });
+  if (error) err(error.message);
+  revalidatePath("/sante-mentale");
+  redirect(`/sante-mentale?cssrs=${(data as { level: string }).level}`);
+}
+const C = "/sante-mentale/contention";
+const cerr = (m: string): never => redirect(`${C}?erreur=${encodeURIComponent(m)}`);
+export async function startRestraint(f: FormData) {
+  await requireRole(["admin", "medecin"]);
+  const supabase = await createClient();
+  const { data: p } = await supabase.from("patients").select("id").eq("file_number", (str(f.get("file")) ?? "").toUpperCase()).maybeSingle();
+  if (!p) cerr("Numéro de dossier introuvable.");
+  const { error } = await supabase.rpc("mh_restraint_start", { p_patient: p!.id, p_kind: String(f.get("kind") ?? ""), p_reason: str(f.get("reason")) ?? "", p_alternatives: str(f.get("alternatives")) ?? "" });
+  if (error) cerr(error.message);
+  revalidatePath(C); redirect(`${C}?ok=debut`);
+}
+export async function checkRestraint(id: string, f: FormData) {
+  await requireRole(["admin", "medecin", "infirmier"]);
+  const { error } = await (await createClient()).rpc("mh_restraint_check", { p_id: id, p_obs: str(f.get("obs")) ?? "", p_needs: f.get("needs") === "on" });
+  if (error) cerr(error.message);
+  revalidatePath(C); redirect(`${C}?ok=surveillance`);
+}
+export async function renewRestraint(id: string, f: FormData) {
+  await requireRole(["admin", "medecin"]);
+  const { error } = await (await createClient()).rpc("mh_restraint_renew", { p_id: id, p_reason: str(f.get("reason")) ?? "" });
+  if (error) cerr(error.message);
+  revalidatePath(C); redirect(`${C}?ok=renouvellement`);
+}
+export async function endRestraint(id: string, f: FormData) {
+  await requireRole(["admin", "medecin", "infirmier"]);
+  const { error } = await (await createClient()).rpc("mh_restraint_end", { p_id: id, p_note: str(f.get("note")) });
+  if (error) cerr(error.message);
+  revalidatePath(C); redirect(`${C}?ok=fin`);
+}

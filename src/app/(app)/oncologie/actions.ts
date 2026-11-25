@@ -33,7 +33,7 @@ export async function prescribeCycle(id: string, f: FormData) {
   await requireRole(["admin", "medecin"]);
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("prescribe_cycle", { p_case: id, p_protocol: str(f.get("protocol_id")), p_cycle: toInt(f.get("cycle"), 1), p_date: str(f.get("date")),
-    p_weight: num(f.get("weight")), p_height: num(f.get("height")), p_reduction: toInt(f.get("reduction"), 0), p_neutro: num(f.get("neutro")), p_platelets: toInt(f.get("platelets"), -1) < 0 ? null : toInt(f.get("platelets"), 0), p_note: str(f.get("note")) });
+    p_weight: num(f.get("weight")), p_height: num(f.get("height")), p_reduction: toInt(f.get("reduction"), 0), p_neutro: num(f.get("neutro")), p_platelets: toInt(f.get("platelets"), -1) < 0 ? null : toInt(f.get("platelets"), 0), p_note: str(f.get("note")), p_override: str(f.get("override")) ?? "" });
   revalidatePath(`/oncologie/${id}`);
   if (error) err(`/oncologie/${id}`, error.message);
   go(`/oncologie/${id}`, `ok=${(data as { status: string }).status}`);
@@ -61,4 +61,12 @@ export async function seedProtocols() {
   const supabase = await createClient();
   await supabase.rpc("seed_chemo_protocols", { p_clinic: staff.clinic_id });
   go("/oncologie", "ok=protocoles");
+}
+
+export async function addToxicity(id: string, cycle: string, f: FormData) {
+  await requireRole(["admin", "medecin", "infirmier"]);
+  const { error } = await (await createClient()).rpc("chemo_toxicity", { p_cycle: cycle, p_term: str(f.get("term")) ?? "", p_grade: toInt(f.get("grade"), 1), p_action: str(f.get("action")), p_fn: f.get("fn") === "on" });
+  revalidatePath(`/oncologie/${id}`);
+  if (error) err(`/oncologie/${id}`, error.message);
+  go(`/oncologie/${id}`, "ok=toxicite");
 }

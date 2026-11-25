@@ -5,7 +5,9 @@ import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateFr, dateTimeFr, fullName } from "@/lib/format";
 import { FREQ, GAD7, MH_CONDITION, PHQ9, SEVERITY } from "@/lib/specialties";
-import { saveFollowup, screen } from "./actions";
+import { saveFollowup, screen, screenSuicide } from "./actions";
+import { CSSRS } from "@/lib/onco-safety";
+import { LinkButton } from "@/components/ui";
 
 export const metadata = { title: "Santé mentale" };
 
@@ -25,7 +27,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const late = (fu ?? []).filter((x) => x.next_visit && x.next_visit < today);
   return (
     <>
-      <PageHeader title="Santé mentale" subtitle="Dépistage (PHQ-9, GAD-7) et file active des patients suivis · accès réservé aux soignants, consultations tracées" />
+      <PageHeader title="Santé mentale" subtitle="Dépistage (PHQ-9, GAD-7, risque suicidaire C-SSRS) et file active des patients suivis · accès réservé aux soignants, consultations tracées" actions={<><LinkButton variant="secondary" href="/sante-mentale/contention">Isolement et contention</LinkButton><LinkButton variant="secondary" href="/sante-mentale/indicateurs">Indicateurs</LinkButton></>} />
       {sp.score && (
         <div data-result={sp.gravite}><Notice tone={sp.risque ? "danger" : Number(sp.score) >= 10 ? "warn" : "ok"}>
           {sp.outil === "gad7" ? "GAD-7" : "PHQ-9"} : score {sp.score}, intensité {SEVERITY[sp.gravite]?.toLowerCase()}.
@@ -33,6 +35,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         </Notice></div>)}
       {sp.ok && <Notice tone="ok">Suivi enregistré.</Notice>}
       {sp.erreur && <div data-erreur><Notice tone="danger">{sp.erreur}</Notice></div>}
+      {sp.cssrs && <div data-cssrs={sp.cssrs}><Notice tone={sp.cssrs === "eleve" ? "danger" : sp.cssrs === "aucun" ? "ok" : "warn"}>Risque suicidaire : {{ aucun: "pas d'idée suicidaire", faible: "faible", modere: "modéré", eleve: "ÉLEVÉ : surveillance constante et avis psychiatrique immédiat" }[sp.cssrs]}.</Notice></div>}
+      <Card title="Dépistage du risque suicidaire (C-SSRS)" className="mb-6">
+        <form action={screenSuicide} className="flex flex-col gap-2 text-sm" data-cssrs-form>
+          <Field label="N° de dossier"><Input name="file" required className="w-40" /></Field>
+          {CSSRS.map((q, i) => <label key={i} className="flex items-center justify-between gap-2 border-b border-line pb-1"><span>{i + 1}. {q}</span><Select name={`c${i + 1}`} defaultValue="non" className="w-24 py-1"><option value="non">Non</option><option value="oui">Oui</option></Select></label>)}
+          <Field label="Mesures immédiates et plan de sécurité (obligatoire si risque modéré ou élevé)"><Textarea name="measures" rows={2} /></Field>
+          <div><Submit>Évaluer le risque</Submit></div>
+        </form>
+      </Card>
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <Stat label="Patients en file active" value={(fu ?? []).length} />
         <Stat label="Rendez-vous de suivi dépassés" value={late.length} />

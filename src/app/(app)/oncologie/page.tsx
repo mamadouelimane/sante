@@ -25,7 +25,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <PageHeader title="Cancérologie" subtitle="Registre des cancers, réunions de concertation (RCP) et chimiothérapie"
-        actions={<Link className="text-sm font-semibold text-primary" href={`/oncologie/registre?annee=${y}`} prefetch={false}>Export du registre {y} (CSV)</Link>} />
+        actions={<><Link className="text-sm font-semibold text-primary" href="/oncologie/indicateurs">Indicateurs</Link><Link className="text-sm font-semibold text-primary" href={`/oncologie/registre?annee=${y}`} prefetch={false}>Export du registre {y} (CSV)</Link></>} />
       {sp.ok === "protocoles" && <Notice tone="ok">Protocoles de référence chargés.</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <div className="mb-6 grid gap-4 sm:grid-cols-4">

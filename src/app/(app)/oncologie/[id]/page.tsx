@@ -7,10 +7,11 @@ import { createClient } from "@/lib/supabase/server";
 import { logAccess } from "@/lib/refs";
 import { dateFr, fullName } from "@/lib/format";
 import { BASIS, CANCER_STATUS, CYCLE_STATUS, MODALITIES } from "@/lib/specialties";
-import { addBoard, cycleStep, prescribeCycle, setCaseStatus } from "../actions";
+import { addBoard, addToxicity, cycleStep, prescribeCycle, setCaseStatus } from "../actions";
+import { CTCAE_TERMS } from "@/lib/onco-safety";
 
 export const metadata = { title: "Dossier de cancérologie" };
-const OK: Record<string, string> = { cree: "Dossier créé.", rcp: "Décision de RCP enregistrée.", prescrit: "Cycle prescrit : en attente de validation par la pharmacie.", reporte: "Cure reportée : prérequis biologiques non atteints.", valider: "Préparation validée par la pharmacie.", administrer: "Administration enregistrée.", statut: "État mis à jour." };
+const OK: Record<string, string> = { toxicite: "Toxicité enregistrée.", cree: "Dossier créé.", rcp: "Décision de RCP enregistrée.", prescrit: "Cycle prescrit : en attente de validation par la pharmacie.", reporte: "Cure reportée : prérequis biologiques non atteints.", valider: "Préparation validée par la pharmacie.", administrer: "Administration enregistrée.", statut: "État mis à jour." };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const staff = await requireRole(["admin", "medecin", "infirmier", "pharmacie", "direction", "qualite"]);
@@ -26,6 +27,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const p = c.patient as { id: string; first_name: string; last_name: string; file_number: string; sex: string | null; allergies: string[] | null };
   await logAccess(p.id, "cancerologie", id);
   const doc = can(staff, ["admin", "medecin"]);
+  const { data: tox } = await supabase.from("chemo_toxicities").select("id, cycle_id, term, grade, action, febrile_neutropenia, recorded_at").eq("case_id", id).order("recorded_at");
   const nextCycle = Math.max(0, ...(cycles ?? []).filter((x) => x.status === "administre").map((x) => x.cycle_no)) + 1;
   type Dose = { dci: string; dose_mg: number; base: string; route: string; day: number; note?: string | null; capped?: boolean };
   return (
@@ -47,6 +49,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                   <table className="mt-2 w-full text-sm" data-doses><tbody>{((cy.doses ?? []) as Dose[]).map((d) => (
                     <tr key={d.dci} className="border-t border-line"><td className="py-1">{d.dci}</td><td className="font-semibold tabular-nums" data-dose={d.dci}>{d.dose_mg} mg</td><td className="text-xs text-muted">{d.base} · {d.route} · J{d.day}{d.note ? ` · ${d.note}` : ""}{d.capped ? " · dose plafonnée" : ""}</td></tr>))}</tbody></table>
                   {cy.note && <p className="mt-1 text-xs">{cy.note}</p>}
+                  {(tox ?? []).filter((t) => t.cycle_id === cy.id).map((t) => <p key={t.id} className="mt-1 text-xs" data-tox={t.grade}><Badge tone={t.grade >= 3 ? "danger" : "warn"}>Grade {t.grade}</Badge> {t.term}{t.febrile_neutropenia ? " · neutropénie fébrile" : ""}{t.action ? ` · ${t.action}` : ""}</p>)}
+                  {cy.status === "administre" && can(staff, ["admin", "medecin", "infirmier"]) && (
+                    <form action={addToxicity.bind(null, id, cy.id)} className="mt-2 flex flex-wrap items-end gap-2" data-tox-form>
+                      <input name="term" list="ctcae" placeholder="Toxicité (CTCAE)" className="rounded border border-line px-2 py-1 text-xs" />
+                      <select name="grade" className="rounded border border-line px-2 py-1 text-xs">{[1, 2, 3, 4, 5].map((g) => <option key={g} value={g}>Grade {g}</option>)}</select>
+                      <input name="action" placeholder="Conduite (obligatoire si grade ≥ 3)" className="w-56 rounded border border-line px-2 py-1 text-xs" />
+                      <label className="flex items-center gap-1 text-xs"><input type="checkbox" name="fn" />Neutropénie fébrile</label>
+                      <Submit variant="ghost" className="px-2 py-1 text-xs">Déclarer</Submit>
+                    </form>
+                  )}
                   <p className="mt-1 text-xs text-muted">Prescrit par {(cy.pres as unknown as { full_name: string } | null)?.full_name}{cy.val ? ` · validé par ${(cy.val as unknown as { full_name: string }).full_name}` : ""}{cy.adm ? ` · administré par ${(cy.adm as unknown as { full_name: string }).full_name}` : ""}</p>
                   <div className="mt-2 flex gap-2">
                     {cy.status === "prescrit" && can(staff, ["admin", "pharmacie"]) && <form action={cycleStep.bind(null, id, cy.id, "valider")}><Submit variant="secondary" data-validate-cycle>Valider la préparation (pharmacie)</Submit></form>}
@@ -65,6 +77,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 <Field label="Plaquettes (G/L)"><Input name="platelets" inputMode="numeric" required /></Field>
                 <Field label="Réduction de dose (%)"><Input name="reduction" type="number" min={0} max={50} defaultValue={0} /></Field>
                 <div className="sm:col-span-3"><Field label="Observation"><Input name="note" /></Field></div>
+                <div className="sm:col-span-4"><Field label="Si toxicité de grade ≥ 3 antérieure et dose pleine maintenue : justification"><Input name="override" /></Field></div>
+                <datalist id="ctcae">{CTCAE_TERMS.map((t) => <option key={t} value={t} />)}</datalist>
                 <div className="sm:col-span-4"><Submit>Prescrire le cycle</Submit> <span className="text-xs text-muted">Doses calculées sur la surface corporelle, à valider par la pharmacie ; administration par un autre soignant.</span></div>
               </form>)}
           </Card>

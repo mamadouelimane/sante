@@ -24,3 +24,26 @@ export async function addBarthel(planId: string, f: FormData) {
   revalidatePath(`/reeducation/${planId}`);
   redirect(`/reeducation/${planId}?${error ? `erreur=${encodeURIComponent(error.message)}` : `ok=barthel&score=${data}`}`);
 }
+
+// ---------------------------------------------------------------- lot 114 : objectifs SMART et échelles
+const back = (id: string, q: string): never => { revalidatePath(`/reeducation/${id}`); redirect(`/reeducation/${id}?${q}`); };
+export async function addGoal(planId: string, f: FormData) {
+  await requireRole(["admin", "medecin", "infirmier"]);
+  const { error } = await (await createClient()).rpc("rehab_goal_add", { p_plan: planId, p_domain: String(f.get("domain") ?? "activite"), p_goal: str(f.get("goal")) ?? "",
+    p_measure: str(f.get("measure")) ?? "", p_baseline: str(f.get("baseline")), p_target: str(f.get("target")) ?? "", p_due: str(f.get("due")) });
+  if (error) back(planId, `erreur=${encodeURIComponent(error.message)}`);
+  back(planId, "ok=objectif");
+}
+export async function reviewGoal(planId: string, goalId: string, f: FormData) {
+  await requireRole(["admin", "medecin", "infirmier"]);
+  const { error } = await (await createClient()).rpc("rehab_goal_review", { p_goal: goalId, p_status: String(f.get("status") ?? ""), p_result: str(f.get("result")) ?? "" });
+  if (error) back(planId, `erreur=${encodeURIComponent(error.message)}`);
+  back(planId, "ok=bilan");
+}
+export async function addMeasure(planId: string, f: FormData) {
+  await requireRole(["admin", "medecin", "infirmier"]);
+  const v = Number(String(f.get("value") ?? "").replace(",", "."));
+  const { error } = await (await createClient()).rpc("rehab_measure", { p_plan: planId, p_scale: String(f.get("scale") ?? ""), p_value: Number.isFinite(v) && String(f.get("value") ?? "").trim() ? v : null });
+  if (error) back(planId, `erreur=${encodeURIComponent(error.message)}`);
+  back(planId, "ok=mesure");
+}
