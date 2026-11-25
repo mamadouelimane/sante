@@ -59,6 +59,7 @@ export const NAV: { href: string; label: string; icon: string; roles: Role[] }[]
   { href: "/restauration", label: "Restauration", icon: "◔", roles: ["admin", "medecin", "infirmier", "technique", "direction"] },
   { href: "/hygiene", label: "Hygiène des locaux", icon: "✧", roles: ["admin", "qualite", "technique", "infirmier", "medecin", "direction"] },
   { href: "/communication", label: "Communication", icon: "✉", roles: ALL_ROLES },
+  { href: "/archives", label: "Archives", icon: "▣", roles: ALL_ROLES },
   { href: "/mon-espace", label: "Mon espace", icon: "☻", roles: ALL_ROLES },
   { href: "/formation", label: "Formation à l'outil", icon: "✎", roles: ALL_ROLES },
   { href: "/formation-continue", label: "Formation continue", icon: "✎", roles: ALL_ROLES },
@@ -78,7 +79,7 @@ export const SPACES: { key: SpaceKey; label: string; en: string; hrefs: string[]
   { key: "finances", label: "Facturation et caisse", en: "Billing", hrefs: ["/factures", "/devis", "/caisse", "/tiers-payant"] },
   { key: "sante_publique", label: "Santé publique", en: "Public health", hrefs: ["/programmes", "/suivi-communautaire", "/surveillance", "/etat-civil", "/essais-cliniques"] },
   { key: "pilotage", label: "Pilotage", en: "Management", hrefs: ["/validations", "/tableaux-de-bord", "/pilotage", "/previsions", "/qualite", "/process", "/rapports", "/editions", "/recherche"] },
-  { key: "logistique", label: "Logistique et RH", en: "Operations and HR", hrefs: ["/logistique", "/achats", "/maintenance", "/restauration", "/hygiene", "/rh", "/comptabilite", "/formation-continue"] },
+  { key: "logistique", label: "Logistique et RH", en: "Operations and HR", hrefs: ["/logistique", "/achats", "/maintenance", "/restauration", "/hygiene", "/rh", "/comptabilite", "/formation-continue", "/archives"] },
   { key: "administration", label: "Administration", en: "Administration", hrefs: ["/parametres", "/securite", "/formation", "/support", "/modules"] },
 ];
 /** Entrées communes en tête du menu. */

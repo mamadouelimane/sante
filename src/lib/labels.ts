@@ -17,6 +17,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   qualite: "Qualité et gestion des risques",
   secretariat: "Secrétariat médical",
   communication: "Communication",
+  archives: "Archives",
 };
 
 export const APPT_STATUS: Record<string, { label: string; tone: "neutral" | "ok" | "warn" | "danger" | "info" | "primary" }> = {

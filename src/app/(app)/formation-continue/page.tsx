@@ -6,22 +6,24 @@ import { createClient } from "@/lib/supabase/server";
 import { dateFr, dateTimeFr } from "@/lib/format";
 import { ROLE_LABEL, STATE, THEME } from "@/lib/cpd";
 import { cancelEnrollment, closeSession, enroll, planSession, saveCourse, seedCourses } from "./actions";
+import { announce, evaluate } from "./cours/actions";
+import { Textarea } from "@/components/ui";
 
 export const metadata = { title: "Formation continue" };
-const OK: Record<string, string> = { formation: "Formation enregistrée.", catalogue: "Catalogue de base chargé.", session: "Session planifiée.", inscrit: "Inscription enregistrée.", annule: "Inscription annulée.", cloture: "Session close : attestations délivrées aux présents qui ont réussi." };
+const OK: Record<string, string> = { annonce: "Annonce envoyée aux agents concernés.", avis: "Merci pour votre avis.", formation: "Formation enregistrée.", catalogue: "Catalogue de base chargé.", session: "Session planifiée.", inscrit: "Inscription enregistrée.", annule: "Inscription annulée.", cloture: "Session close : attestations délivrées aux présents qui ont réussi." };
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const me = await getStaff();
   const sp = await searchParams;
   const mgr = can(me, ["admin", "rh", "qualite"]);
   const viewer = can(me, ["admin", "rh", "qualite", "direction"]);
-  const VUES = [["sessions", "Sessions"], ["mes-formations", "Mes formations"], ["catalogue", "Catalogue"], ...(viewer ? [["conformite", "Conformité de l'équipe"]] : [])] as [string, string][];
+  const VUES = [["sessions", "Sessions"], ["mes-formations", "Mes formations"], ["cours", "Cours en ligne"], ["catalogue", "Catalogue"], ...(viewer ? [["conformite", "Conformité de l'équipe"]] : [])] as [string, string][];
   const vue = VUES.some(([k]) => k === sp.vue) ? sp.vue : "sessions";
   const supabase = await createClient();
   const [{ data: courses }, { data: sessions }, { data: mine }] = await Promise.all([
     supabase.from("training_courses").select("id, title, theme, hours, mandatory_roles, validity_months, provider, active").order("title"),
     supabase.from("training_sessions").select("id, starts_at, place, trainer, capacity, status, course:training_courses(id, title, hours), enr:training_enrollments(id, profile_id, status, passed, person:profiles!training_enrollments_profile_id_fkey(full_name))").neq("status", "annulee").order("starts_at", { ascending: false }).limit(60),
-    supabase.from("training_enrollments").select("id, status, passed, completed_on, certificate_code, session:training_sessions(starts_at, place, course:training_courses(title, hours, validity_months))").eq("profile_id", me.id).order("created_at", { ascending: false }),
+    supabase.from("training_enrollments").select("id, status, passed, completed_on, certificate_code, session:training_sessions(id, starts_at, place, course:training_courses(id, title, hours, validity_months))").eq("profile_id", me.id).order("created_at", { ascending: false }),
   ]);
   type S = { id: string; starts_at: string; place: string | null; trainer: string | null; capacity: number; status: string; course: { id: string; title: string; hours: number } | null; enr: { id: string; profile_id: string; status: string; passed: boolean | null; person: { full_name: string } | null }[] };
   const ss = (sessions ?? []) as unknown as S[];
@@ -32,8 +34,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const { data: staffList } = mgr ? await supabase.from("profiles").select("id, full_name").eq("active", true).order("full_name") : { data: [] };
   // obligations de l'agent connecté
   const myDue = (courses ?? []).filter((c) => c.active && (c.mandatory_roles as string[]).includes(me.role));
-  type M = { id: string; status: string; passed: boolean | null; completed_on: string | null; certificate_code: string | null; session: { starts_at: string; place: string | null; course: { title: string; hours: number; validity_months: number | null } | null } | null };
+  type M = { id: string; status: string; passed: boolean | null; completed_on: string | null; certificate_code: string | null; session: { id: string; starts_at: string; place: string | null; course: { id: string; title: string; hours: number; validity_months: number | null } | null } | null };
   const mineList = (mine ?? []) as unknown as M[];
+  const [{ data: onlinePass }, { data: myEvals }] = await Promise.all([
+    supabase.from("course_attempts").select("id, created_at, course_id").eq("profile_id", me.id).eq("passed", true),
+    supabase.from("training_evaluations").select("session_id").eq("profile_id", me.id),
+  ]);
+  const evaluated = new Set((myEvals ?? []).map((e) => e.session_id));
 
   return (
     <>
@@ -41,7 +48,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       {sp.ok && OK[sp.ok] && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
       <nav className="mb-6 flex flex-wrap gap-1 border-b border-line">
-        {VUES.map(([k, l]) => <Link key={k} href={`/formation-continue?vue=${k}`} className={`-mb-px border-b-2 px-3 py-2 text-sm ${vue === k ? "border-primary font-semibold text-primary" : "border-transparent text-muted"}`}>{l}</Link>)}
+        {VUES.map(([k, l]) => <Link key={k} href={k === "cours" ? "/formation-continue/cours" : `/formation-continue?vue=${k}`} className={`-mb-px border-b-2 px-3 py-2 text-sm ${vue === k ? "border-primary font-semibold text-primary" : "border-transparent text-muted"}`}>{l}</Link>)}
       </nav>
 
       {vue === "sessions" && (
@@ -61,6 +68,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                   <p className="text-sm text-muted">{dateTimeFr(s.starts_at)}{s.place ? ` · ${s.place}` : ""}{s.trainer ? ` · ${s.trainer}` : ""} · {s.course?.hours} h</p>
                   {s.status === "planifiee" && !past && (
                     <div className="mt-2 flex flex-wrap gap-2">
+                      {mgr && <form action={announce.bind(null, null, s.id, "/formation-continue?vue=sessions")}><Submit variant="ghost" data-announce-session>Annoncer</Submit></form>}
                       {mineE ? <Badge tone="ok">Vous êtes inscrit</Badge> : <form action={enroll.bind(null, s.id, null)}><Submit variant="secondary">M&apos;inscrire</Submit></form>}
                       {mgr && (
                         <form action={enroll.bind(null, s.id, null)} className="flex gap-1" data-inscrire-agent>
@@ -113,7 +121,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                   <Td>{e.session?.course?.title}<div className="text-xs text-muted">{e.session?.course?.hours} h</div></Td>
                   <Td className="text-sm">{e.session ? dateFr(e.session.starts_at) : "—"}</Td>
                   <Td>{e.status === "inscrit" ? <Badge tone="info">Inscrit</Badge> : e.status === "annule" ? <Badge>Annulé</Badge> : e.status === "absent" ? <Badge tone="warn">Absent</Badge> : e.passed ? <Badge tone="ok">Réussie</Badge> : <Badge tone="danger">Non validée</Badge>}</Td>
-                  <Td>{e.certificate_code ? <Link className="text-sm text-primary underline" href={`/formation-continue/attestation/${e.id}`}>Attestation</Link>
+                  <Td>{e.status === "present" && e.session && !evaluated.has(e.session.id) && e.session.course && (
+                      <details className="mb-1 text-sm" data-evaluer><summary className="cursor-pointer text-primary">Donner mon avis</summary>
+                        <form action={evaluate.bind(null, e.session.course.id, e.session.id, "/formation-continue?vue=mes-formations")} className="mt-2 flex flex-col gap-1">
+                          <Select name="rating" defaultValue="4" aria-label="Satisfaction">{[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>Satisfaction {n}/5</option>)}</Select>
+                          <Select name="usefulness" defaultValue="4" aria-label="Utilité">{[5, 4, 3, 2, 1].map((n) => <option key={n} value={n}>Utilité {n}/5</option>)}</Select>
+                          <Textarea name="comment" rows={2} placeholder="Commentaire" aria-label="Commentaire" /><Submit variant="secondary">Envoyer</Submit></form></details>)}
+                    {e.certificate_code ? <Link className="text-sm text-primary underline" href={`/formation-continue/attestation/${e.id}`}>Attestation</Link>
                     : e.status === "inscrit" ? <form action={cancelEnrollment.bind(null, e.id)}><button className="text-sm text-danger">Annuler</button></form> : null}</Td>
                 </tr>
               ))}
@@ -123,7 +137,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             {myDue.length === 0 ? <p className="text-sm text-muted">Aucune formation obligatoire pour votre métier.</p> : (
               <ul className="flex flex-col gap-2 text-sm" data-mes-obligations>
                 {myDue.map((c) => {
-                  const done = mineList.filter((e) => e.passed && e.session?.course?.title === c.title).map((e) => e.completed_on!).sort().pop();
+                  const done = [...mineList.filter((e) => e.passed && e.session?.course?.title === c.title).map((e) => e.completed_on!), ...(onlinePass ?? []).filter((a) => a.course_id === c.id).map((a) => String(a.created_at).slice(0, 10))].sort().pop();
                   const due = done && c.validity_months ? new Date(new Date(done).setMonth(new Date(done).getMonth() + c.validity_months)).toISOString().slice(0, 10) : null;
                   const state = !done ? "jamais" : due && due < now.slice(0, 10) ? "expiree" : "a_jour";
                   return <li key={c.id} className="flex items-start justify-between gap-2"><span>{c.title}{due && <span className="block text-xs text-muted">valable jusqu&apos;au {dateFr(due)}</span>}</span><Badge tone={STATE[state].tone}>{STATE[state].label}</Badge></li>;

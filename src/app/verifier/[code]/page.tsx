@@ -26,7 +26,7 @@ export default async function Page({ params }: { params: Promise<{ code: string 
     if (dc) return <Death d={dc as Dc} />;
     const { data: iv } = await supabase.rpc("verify_invoice", { p_code: code });
     if (iv) return <Invoice i={iv as Iv} />;
-    if (/^FC-/i.test(code)) {
+    if (/^F[CL]-/i.test(code)) {
       const { data: fc } = await supabase.rpc("verify_training_certificate", { p_code: code });
       if (fc) return <Training t={fc as Fc} />;
     }

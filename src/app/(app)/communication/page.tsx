@@ -26,6 +26,7 @@ export default async function Page() {
     office ? supabase.from("mail_items").select("id", { count: "exact", head: true }).eq("direction", "entrant").eq("status", "enregistre") : Promise.resolve({ count: null }),
     supabase.from("meeting_actions").select("id, title, due_date, meeting:meetings(id, title)").eq("owner_id", staff.id).eq("status", "a_faire").order("due_date", { nullsFirst: false }).limit(10),
   ]);
+  const { data: trainings } = await supabase.from("training_sessions").select("id, starts_at, place, course:training_courses(title)").eq("status", "planifiee").gte("starts_at", new Date().toISOString()).lte("starts_at", new Date(Date.now() + 30 * 864e5).toISOString()).order("starts_at").limit(5);
   const toRead = new Set(((unreadNotes ?? []) as { note_id: string }[]).map((n) => n.note_id));
   const meets = ((parts ?? []) as unknown as { response: string; meeting: { id: string; title: string; kind: string; starts_at: string; location: string | null } }[]).sort((a, b) => a.meeting.starts_at.localeCompare(b.meeting.starts_at));
   const today = new Date().toISOString().slice(0, 10);
@@ -75,6 +76,13 @@ export default async function Page() {
                   </div>
                 </li>))}
               {meets.length === 0 && <li className="text-sm text-muted">Aucune réunion dans les 14 prochains jours.</li>}
+            </ul>
+          </Card>
+          <Card title="Formations à venir" actions={<Link className="text-sm font-semibold text-primary" href="/formation-continue/cours">Cours en ligne</Link>}>
+            <ul className="space-y-2 text-sm" data-comm-trainings>
+              {((trainings ?? []) as unknown as { id: string; starts_at: string; place: string | null; course: { title: string } | null }[]).map((t) => (
+                <li key={t.id}><Link className="font-semibold hover:text-primary" href="/formation-continue?vue=sessions">{t.course?.title}</Link><div className="text-xs text-muted">{dateTimeFr(t.starts_at)}{t.place ? ` · ${t.place}` : ""}</div></li>))}
+              {(trainings ?? []).length === 0 && <li className="text-muted">Aucune session dans les 30 prochains jours.</li>}
             </ul>
           </Card>
           <Card title="Mes actions décidées en réunion">

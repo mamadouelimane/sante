@@ -74,6 +74,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   ]) : [null, null];
   const toApprove = (await myPendingApprovals(supabase, staff)).length;
   const toRead = ((await supabase.rpc("my_unread_qdocs")).data ?? []).length;
+  const trainingDue = ((await supabase.rpc("my_training_due")).data ?? []) as { online: boolean }[];
   const [{ data: chatUnread }, { data: notesUnread }, { count: mailMine }] = await Promise.all([
     supabase.rpc("chat_unread"), supabase.rpc("my_unread_notes"),
     supabase.from("mail_items").select("id", { count: "exact", head: true }).eq("assignee_id", staff.id).in("status", ["impute", "en_traitement"]),
@@ -84,6 +85,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     ...(toValidate !== null ? [{ n: toValidate, label: "Résultats à valider", hint: "Validation biologique", href: "/labo" }] : []),
     ...(toDispense !== null ? [{ n: toDispense, label: "Ordonnances à délivrer", hint: "Pharmacie", href: "/pharmacie" }] : []),
     ...(toApprove ? [{ n: toApprove, label: "Validations en attente", hint: "Demandes, commandes et documents à valider", href: "/validations" }] : []),
+    ...(trainingDue.length ? [{ n: trainingDue.length, label: "Formations obligatoires à faire", hint: trainingDue.some((t) => t.online) ? "Certaines se suivent en ligne" : "Inscrivez-vous à une session", href: "/formation-continue?vue=mes-formations" }] : []),
     ...((notesUnread ?? []).length ? [{ n: (notesUnread ?? []).length, label: "Notes de service à lire", hint: "Notes et informations qui vous sont adressées", href: "/communication/notes" }] : []),
     ...(Number(chatUnread ?? 0) ? [{ n: Number(chatUnread), label: "Conversations non lues", hint: "Messagerie interne", href: "/communication/messages" }] : []),
     ...(mailMine ? [{ n: mailMine, label: "Courriers à traiter", hint: "Imputés à vous", href: "/communication/courrier?vue=moi" }] : []),

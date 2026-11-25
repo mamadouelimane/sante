@@ -22,6 +22,7 @@ const ROLE_DESC: Record<Role, string> = {
   technique: "Équipements, maintenance, hygiène.", comptable: "Comptabilité, trésorerie, coûts, recouvrement.", rh: "Personnel, paie, planning, formations.",
   achats: "Commandes, fournisseurs, marchés, inventaires.", qualite: "Événements indésirables, audits, satisfaction.",
   secretariat: "Secrétariat d'un ou plusieurs services : agenda, comptes rendus à mettre en forme et à envoyer, courriers, relances.",
+  archives: "Archives de l'établissement : plan de classement, versements, prêts de dossiers, éliminations, archivage électronique.",
   communication: "Communication interne et externe : notes et informations, courrier, réunions, communiqués et publications.",
 };
 const CAT: Record<string, string> = { direction: "Direction", medical: "Corps médical", soins: "Soins", medico_technique: "Médico-technique", administratif: "Administration", financier: "Finances", technique: "Technique", qualite: "Qualité" };

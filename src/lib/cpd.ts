@@ -9,3 +9,11 @@ export const ROLE_LABEL: Record<string, string> = {
 export const STATE: Record<string, { label: string; tone: "ok" | "warn" | "danger" | "neutral" }> = {
   a_jour: { label: "À jour", tone: "ok" }, a_renouveler: { label: "À renouveler", tone: "warn" }, expiree: { label: "Expirée", tone: "danger" }, jamais: { label: "Jamais suivie", tone: "danger" },
 };
+export const COURSE_MODE: Record<string, string> = { presentiel: "En salle", en_ligne: "En ligne", mixte: "En salle et en ligne" };
+export const LESSON_KIND: Record<string, string> = { texte: "Texte", video: "Vidéo", document: "Document (PDF)", enregistrement: "Enregistrement d'une formation", lien: "Lien" };
+/** Lien YouTube → lecteur intégré sans cookies ; sinon null. */
+export function youtubeEmbed(url: string | null): string | null {
+  if (!url) return null;
+  const m = /(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([\w-]{6,})/.exec(url);
+  return m ? `https://www.youtube-nocookie.com/embed/${m[1]}` : null;
+}

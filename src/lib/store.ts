@@ -20,6 +20,7 @@ export const APPROVAL_TYPE: Record<string, { label: string; hint: string }> = {
   courrier_sortant: { label: "Courrier départ", hint: "Signature des courriers avant expédition" },
   note: { label: "Notes de service et informations", hint: "Validation avant publication et diffusion au personnel" },
   communication_externe: { label: "Communication externe", hint: "Communiqués, publications et campagnes avant diffusion" },
+  elimination_archives: { label: "Éliminations d'archives", hint: "Autorisation de détruire des archives dont la durée de conservation est échue" },
 };
 export const APPROVAL_STATUS: Record<string, { label: string; tone: "neutral" | "ok" | "warn" | "danger" }> = {
   en_attente: { label: "En attente", tone: "warn" }, approuve: { label: "Validé", tone: "ok" }, rejete: { label: "Refusé", tone: "danger" }, annule: { label: "Sans objet", tone: "neutral" },
