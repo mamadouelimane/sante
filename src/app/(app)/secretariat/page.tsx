@@ -1,3 +1,4 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { Badge, Card, LinkButton, Notice, PageHeader, Table, Td } from "@/components/ui";
 import { Submit } from "@/components/submit";
@@ -29,24 +30,37 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const date = sp.date ?? todayISO();
   const [{ data: ov }, { data: docs }] = await Promise.all([
     supabase.rpc("secretariat_overview", { p_dept: dept.id }),
-    admin.from("profiles").select("id, full_name").eq("clinic_id", staff.clinic_id).eq("department_id", dept.id).eq("active", true).in("role", ["medecin"]),
+    admin.from("profiles").select("id, full_name").eq("clinic_id", staff.clinic_id).eq("department_id", dept.id).eq("active", true).or("role.eq.medecin,extra_roles.cs.{medecin}").order("full_name"),
   ]);
   const o = (ov ?? {}) as Record<string, number | null>;
+  // plusieurs médecins par service : vue d'ensemble ou filtre sur un médecin
   const doctorIds = (docs ?? []).map((d) => d.id);
-  const ids = doctorIds.length ? doctorIds : ["00000000-0000-0000-0000-000000000000"];
-  const href = (q: Record<string, string>) => `/secretariat?${new URLSearchParams({ service: dept.id, vue, ...q })}`;
+  const doc = doctorIds.includes(sp.medecin) ? sp.medecin : "";
+  const ids = doc ? [doc] : doctorIds.length ? doctorIds : ["00000000-0000-0000-0000-000000000000"];
+  const docName = new Map((docs ?? []).map((d) => [d.id, d.full_name]));
+  const href = (q: Record<string, string>) => `/secretariat?${new URLSearchParams({ service: dept.id, vue, ...(doc ? { medecin: doc } : {}), ...(sp.date ? { date: sp.date } : {}), ...q })}`;
+  const doctorBar = (counts: Map<string, number>, what: string) => doctorIds.length > 1 && (
+    <nav aria-label="Médecins du service" className="mb-4 flex flex-wrap gap-2" data-doctor-bar>
+      {[["", "Tous les médecins", [...counts.values()].reduce((x, y) => x + y, 0)] as [string, string, number], ...(docs ?? []).map((d) => [d.id, d.full_name, counts.get(d.id) ?? 0] as [string, string, number])].map(([id, name, n]) => (
+        <Link key={id || "tous"} href={href({ medecin: id })} aria-current={doc === id ? "true" : undefined} title={`${n} ${what}`}
+          className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm ${doc === id ? "border-primary bg-primary text-white" : "border-line-strong bg-surface text-ink-2 hover:border-primary/50"}`}>
+          {name}<span className={`rounded-full px-1.5 text-xs tabular-nums ${doc === id ? "bg-white/20" : "bg-line"}`}>{n}</span></Link>))}
+    </nav>);
 
   let content: React.ReactNode = null;
   if (vue === "jour") {
     const { data } = await supabase.from("appointments").select("id, start_at, status, reason, doctor_id, patient:patients(id, first_name, last_name, file_number, phone)")
-      .in("doctor_id", ids).gte("start_at", `${date}T00:00:00Z`).lte("start_at", `${date}T23:59:59Z`).order("start_at");
-    const rows = (data ?? []) as unknown as { id: string; start_at: string; status: string; reason: string | null; doctor_id: string; patient: P | null }[];
-    const docName = new Map((docs ?? []).map((d) => [d.id, d.full_name]));
-    content = (
-      <Card title={`Agenda du service · ${dateFr(date)}`} actions={<div className="flex gap-2"><LinkButton variant="secondary" href={href({ date: new Date(new Date(date).getTime() - 864e5).toISOString().slice(0, 10) })}>← Veille</LinkButton><LinkButton variant="secondary" href={href({ date: new Date(new Date(date).getTime() + 864e5).toISOString().slice(0, 10) })}>Lendemain →</LinkButton><LinkButton href={`/rendez-vous?nouveau=1&date=${date}`}>+ Rendez-vous</LinkButton></div>}>
+      .in("doctor_id", doctorIds.length ? doctorIds : ids).gte("start_at", `${date}T00:00:00Z`).lte("start_at", `${date}T23:59:59Z`).neq("status", "annule").order("start_at");
+    const all = (data ?? []) as unknown as { id: string; start_at: string; status: string; reason: string | null; doctor_id: string; patient: P | null }[];
+    const counts = new Map<string, number>(); for (const a of all) counts.set(a.doctor_id, (counts.get(a.doctor_id) ?? 0) + 1);
+    const rows = doc ? all.filter((a) => a.doctor_id === doc) : [...all].sort((x, y) => (docName.get(x.doctor_id) ?? "").localeCompare(docName.get(y.doctor_id) ?? "") || x.start_at.localeCompare(y.start_at));
+    content = (<>{doctorBar(counts, "rendez-vous ce jour")}
+      <Card title={`Agenda ${doc ? `de ${docName.get(doc)}` : "du service"} · ${dateFr(date)}`} actions={<div className="flex gap-2"><LinkButton variant="secondary" href={href({ date: new Date(new Date(date).getTime() - 864e5).toISOString().slice(0, 10) })}>← Veille</LinkButton><LinkButton variant="secondary" href={href({ date: new Date(new Date(date).getTime() + 864e5).toISOString().slice(0, 10) })}>Lendemain →</LinkButton><LinkButton href={`/rendez-vous?nouveau=1&date=${date}${doc ? `&medecin=${doc}` : ""}`}>+ Rendez-vous</LinkButton></div>}>
         <Table head={["Heure", "Patient", "Médecin", "Motif", "État", ""]} empty={doctorIds.length ? "Aucun rendez-vous ce jour." : "Aucun médecin n'est rattaché à ce service (Paramètres → Utilisateurs)."}>
-          {rows.map((a) => (
-            <tr key={a.id} data-agenda={a.status}>
+          {rows.map((a, i) => (<Fragment key={a.id}>
+            {!doc && doctorIds.length > 1 && a.doctor_id !== rows[i - 1]?.doctor_id && (
+              <tr data-doctor-group><td colSpan={6} className="bg-bg px-4 py-2 text-sm font-semibold">{docName.get(a.doctor_id)} · {counts.get(a.doctor_id)} rendez-vous</td></tr>)}
+            <tr data-agenda={a.status}>
               <Td className="tabular-nums">{timeFr(a.start_at)}</Td>
               <Td>{a.patient ? <><Link className="font-semibold text-primary" href={`/patients/${a.patient.id}`}>{fullName(a.patient)}</Link><div className="text-xs text-muted">{a.patient.file_number}{a.patient.phone ? ` · ${a.patient.phone}` : ""}</div></> : "—"}</Td>
               <Td className="text-sm">{docName.get(a.doctor_id) ?? "—"}</Td>
@@ -57,19 +71,22 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                   <form action={markAppointment.bind(null, a.id, "arrive", dept.id, date)}><Submit className="h-9 px-3 py-0">Arrivé</Submit></form>
                   <form action={markAppointment.bind(null, a.id, "absent", dept.id, date)}><Submit variant="secondary" className="h-9 px-3 py-0">Absent</Submit></form>
                 </div>)}</Td>
-            </tr>
+            </tr></Fragment>
           ))}
         </Table>
-      </Card>
+      </Card></>
     );
   } else if (vue === "comptes-rendus") {
-    const { data } = await supabase.from("clinical_reports").select("id, number, title, status, workflow, created_at, signed_at, sent_at, sent_channel, patient:patients(first_name, last_name, file_number), author:profiles!clinical_reports_author_id_fkey(full_name)")
+    const { data } = await supabase.from("clinical_reports").select("id, number, title, status, workflow, created_at, signed_at, sent_at, sent_channel, patient:patients(first_name, last_name, file_number), author_id, author:profiles!clinical_reports_author_id_fkey(full_name)")
       .eq("department_id", dept.id).not("workflow", "is", null).order("created_at", { ascending: false }).limit(200);
     type R = { id: string; number: number; title: string; status: string; workflow: string; created_at: string; signed_at: string | null; sent_at: string | null; sent_channel: string | null; patient: P; author: { full_name: string } | null };
-    const all = (data ?? []) as unknown as R[];
+    const every = (data ?? []) as unknown as (R & { author_id: string })[];
+    const counts = new Map<string, number>(); for (const r of every) if (r.workflow !== "envoye") counts.set(r.author_id, (counts.get(r.author_id) ?? 0) + 1);
+    const all = doc ? every.filter((r) => r.author_id === doc) : every;
     const groups: [string, R[]][] = [["a_mettre_en_forme", all.filter((r) => r.workflow === "a_mettre_en_forme")], ["a_envoyer", all.filter((r) => r.workflow === "a_envoyer")], ["a_signer", all.filter((r) => r.workflow === "a_signer")], ["envoye", all.filter((r) => r.workflow === "envoye").slice(0, 15)]];
     content = (
       <div className="flex flex-col gap-6">
+        {doctorBar(counts, "comptes rendus en cours")}
         {groups.map(([k, list]) => (
           <Card key={k} title={`${WORKFLOW[k].label} (${list.length})`}>
             <Table head={["N°", "Patient", "Compte rendu", "Médecin", k === "envoye" ? "Envoyé" : "Depuis"]} empty="Rien pour l'instant.">
@@ -92,25 +109,28 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     );
   } else if (vue === "relances") {
     const since = new Date(Date.now() - 30 * 864e5).toISOString();
-    const { data } = await supabase.from("appointments").select("id, start_at, reason, doctor_id, patient:patients(id, first_name, last_name, file_number, phone)").in("doctor_id", ids).eq("status", "absent").gte("start_at", since).order("start_at", { ascending: false });
-    const rows = (data ?? []) as unknown as { id: string; start_at: string; reason: string | null; patient: P | null }[];
+    const { data } = await supabase.from("appointments").select("id, start_at, reason, doctor_id, patient:patients(id, first_name, last_name, file_number, phone)").in("doctor_id", doctorIds.length ? doctorIds : ids).eq("status", "absent").gte("start_at", since).order("start_at", { ascending: false });
+    const rows = (data ?? []) as unknown as { id: string; start_at: string; reason: string | null; doctor_id: string; patient: P | null }[];
     const pids = [...new Set(rows.map((r) => r.patient?.id).filter(Boolean))] as string[];
     const { data: future } = pids.length ? await supabase.from("appointments").select("patient_id").in("patient_id", pids).in("status", ["prevu", "arrive"]).gte("start_at", new Date().toISOString()) : { data: [] };
     const rebooked = new Set((future ?? []).map((f) => f.patient_id));
-    const todo = rows.filter((r) => r.patient && !rebooked.has(r.patient.id));
-    content = (
+    const pending = rows.filter((r) => r.patient && !rebooked.has(r.patient.id));
+    const counts = new Map<string, number>(); for (const r of pending) counts.set(r.doctor_id, (counts.get(r.doctor_id) ?? 0) + 1);
+    const todo = doc ? pending.filter((r) => r.doctor_id === doc) : pending;
+    content = (<>{doctorBar(counts, "patients à recontacter")}
       <Card title={`Patients absents à recontacter (${todo.length})`}>
-        <Table head={["Rendez-vous manqué", "Patient", "Téléphone", "Motif", ""]} empty="Aucun patient à recontacter sur les 30 derniers jours.">
+        <Table head={["Rendez-vous manqué", "Patient", "Téléphone", "Médecin", "Motif", ""]} empty="Aucun patient à recontacter sur les 30 derniers jours.">
           {todo.map((r) => (
             <tr key={r.id} data-relance>
               <Td className="text-sm">{dateTimeFr(r.start_at)}</Td>
               <Td><Link className="font-semibold text-primary" href={`/patients/${r.patient!.id}`}>{fullName(r.patient!)}</Link></Td>
               <Td className="whitespace-nowrap tabular-nums">{r.patient!.phone ?? "—"}</Td>
+              <Td className="text-sm">{docName.get(r.doctor_id) ?? "—"}</Td>
               <Td className="text-sm text-muted">{r.reason ?? "—"}</Td>
-              <Td><LinkButton variant="secondary" href={`/rendez-vous?nouveau=1&patient=${r.patient!.id}`}>Reprogrammer</LinkButton></Td>
+              <Td><LinkButton variant="secondary" href={`/rendez-vous?nouveau=1&patient=${r.patient!.id}&medecin=${r.doctor_id}`}>Reprogrammer</LinkButton></Td>
             </tr>))}
         </Table>
-      </Card>
+      </Card></>
     );
   } else if (vue === "programme") {
     const to = new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10);
@@ -196,7 +216,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
   return (
     <>
-      <PageHeader title={`Secrétariat · ${dept.name}`} subtitle={`${doctorIds.length} médecin(s) rattaché(s) au service`}
+      <PageHeader title={`Secrétariat · ${dept.name}`} subtitle={doctorIds.length ? `${doctorIds.length} médecin${doctorIds.length > 1 ? "s" : ""} : ${(docs ?? []).map((d) => d.full_name).join(", ")}` : "Aucun médecin rattaché au service"}
         actions={depts.length > 1 ? (
           <form className="flex items-center gap-2"><input type="hidden" name="vue" value={vue} />
             <select name="service" defaultValue={dept.id} className="h-10 rounded-[10px] border border-line-strong bg-surface px-3 text-sm" aria-label="Service">{depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
@@ -212,7 +232,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           </Link>))}
       </section>
       <nav aria-label="Listes du secrétariat" className="mb-5 flex gap-1 overflow-x-auto border-b border-line">
-        {TABS.map(([k, l]) => <Link key={k} href={`/secretariat?service=${dept.id}&vue=${k}`} aria-current={vue === k ? "page" : undefined}
+        {TABS.map(([k, l]) => <Link key={k} href={`/secretariat?service=${dept.id}&vue=${k}${doc ? `&medecin=${doc}` : ""}`} aria-current={vue === k ? "page" : undefined}
           className={`whitespace-nowrap border-b-2 px-3 py-3 text-sm ${vue === k ? "border-primary font-semibold text-primary" : "border-transparent text-ink-2 hover:text-ink"}`}>{l}</Link>)}
       </nav>
       {content}

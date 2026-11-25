@@ -8,7 +8,7 @@ Module « Secrétariat de service » (`/secretariat`) : le secrétariat d'un ser
 |---|---|
 | Rôles (`staff_role`) + rôles complémentaires (`extra_roles`) | Nouveau rôle `secretariat`. Le profil type « Secrétaire médicale » ajoute `accueil` : rendez-vous, arrivées, salle d'attente, dossiers administratifs sans nouveau droit à créer. |
 | Profils types (`staff_templates`) | `secretaire_medicale`, appliqué à l'invitation comme les autres profils. |
-| Services (`departments`) | Le service de rattachement du profil + `secretariat_scopes` pour une secrétaire qui tient plusieurs services. `my_secretariat_departments()` est la seule source du périmètre. |
+| Services (`departments`) | Tous les médecins rattachés au service (rôle principal ou complémentaire « médecin ») : agenda groupé par médecin, filtre par médecin sur l'agenda, les comptes rendus et les relances. Le service de rattachement du profil + `secretariat_scopes` pour une secrétaire qui tient plusieurs services. `my_secretariat_departments()` est la seule source du périmètre. |
 | RLS (`has_role`, `current_clinic_id`) | Politiques dédiées : la secrétaire ne lit que les comptes rendus et modèles des services de son périmètre. Elle ne peut pas signer. |
 | Comptes rendus (`clinical_reports`), signature, registre d'intégrité, signature électronique | Inchangés. Le circuit ajoute une colonne `workflow` : à mettre en forme → à signer → à envoyer → envoyé. Seul le médecin signe ; une fois signé, le texte est figé et l'envoi est tracé (canal, destinataire, date). |
 | Rendez-vous et consultations | L'arrivée marquée par le secrétariat ouvre la consultation dans le service (comme l'accueil). Les absences alimentent les relances. |
