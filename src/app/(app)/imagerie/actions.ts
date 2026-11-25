@@ -35,7 +35,7 @@ export async function scheduleImaging(id: string, f: FormData) {
   await requireRole(["admin", "imagerie", "accueil", "medecin"]);
   const supabase = await createClient();
   const at = str(f.get("scheduled_at"));
-  const { error } = await supabase.from("imaging_orders").update({ status: "planifiee", scheduled_at: at ? new Date(at).toISOString() : null }).eq("id", id);
+  const { error } = await supabase.from("imaging_orders").update({ status: "planifiee", scheduled_at: at ? new Date(at).toISOString() : null, device_id: str(f.get("device_id")) }).eq("id", id);
   if (error) back(id, `erreur=${msg(error.message)}`);
   revalidatePath(`/imagerie/${id}`);
   back(id, "ok=planifiee");
@@ -46,6 +46,9 @@ export async function performImaging(id: string, f: FormData) {
   const supabase = await createClient();
   const { error } = await supabase.from("imaging_orders").update({
     status: "realisee", technique: str(f.get("technique")), dose: str(f.get("dose")), pacs_url: safeUrl(f.get("pacs_url")),
+    ctdivol: num(f.get("ctdivol")), dlp: num(f.get("dlp")), dap: num(f.get("dap")),
+    contrast_used: f.get("contrast_used") === "1", contrast_product: str(f.get("contrast_product")), contrast_dose: str(f.get("contrast_dose")),
+    contrast_lot: str(f.get("contrast_lot")), contrast_override: str(f.get("contrast_override")),
   }).eq("id", id);
   if (error) back(id, `erreur=${msg(error.message)}`);
   revalidatePath(`/imagerie/${id}`);
@@ -59,6 +62,8 @@ export async function saveReport(id: string, f: FormData) {
   const { error } = await supabase.from("imaging_orders").update({
     findings: str(f.get("findings")), conclusion: str(f.get("conclusion")), critical: f.get("critical") === "1",
     pacs_url: safeUrl(f.get("pacs_url")), ...(validate ? { status: "validee" } : {}),
+    rads_system: str(f.get("rads_system")), rads_category: str(f.get("rads_system")) ? str(f.get("rads_category")) : null,
+    recommendation: str(f.get("recommendation")), followup_months: str(f.get("followup_months")) ? toInt(f.get("followup_months")) : null,
   }).eq("id", id);
   if (error) back(id, `erreur=${msg(error.message)}`);
   revalidatePath(`/imagerie/${id}`);
@@ -99,6 +104,13 @@ export async function saveExam(f: FormData) {
   if (error) redirect(`/imagerie/catalogue?erreur=${msg(error.message)}`);
   revalidatePath("/imagerie/catalogue");
   redirect("/imagerie/catalogue?ok=1");
+}
+
+function num(v: FormDataEntryValue | null) {
+  const s = String(v ?? "").trim().replace(",", ".");
+  if (!s) return null;
+  const n = Number(s);
+  return Number.isFinite(n) && n >= 0 ? n : null;
 }
 
 function safeUrl(v: FormDataEntryValue | null) {

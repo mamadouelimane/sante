@@ -11,12 +11,16 @@ import { RadioAiUpload } from "@/components/radio-ai";
 import { viewerLink } from "@/lib/pacs";
 import { Dictation } from "@/components/dictation";
 import { aiOn, getAi } from "@/lib/ai-settings";
+import { CONTRAST, FOLLOWUP_STATUS, MRI_QUESTIONS, MRI_RESULT, RADPEER, RADS, radsCat } from "@/lib/imaging-safety";
+import { criticalCall, decideMri, peerReview, recordReaction, saveMriScreening, saveProtocol } from "../safety-actions";
 
 export const metadata = { title: "Examen d'imagerie" };
 const OK: Record<string, string> = {
   demandee: "Demande envoyée au service d'imagerie.", planifiee: "Rendez-vous enregistré.", realisee: "Examen réalisé : il attend le compte rendu.",
   brouillon: "Compte rendu enregistré (brouillon).", validee: "Compte rendu validé et signé : il est visible par le prescripteur.",
-  addendum: "Addendum ajouté.", ia_reprise: "Pré-lecture reprise dans le brouillon du compte rendu : corrigez-la avant de valider.", ia_ecartee: "Pré-lecture écartée.", annulee: "Demande annulée.",
+  addendum: "Addendum ajouté.", irm_apte: "Questionnaire IRM signé : patient apte.", irm_avis: "Questionnaire IRM signé : avis du radiologue demandé avant l'examen.",
+  irm_decision: "Décision du radiologue enregistrée.", protocole: "Protocole enregistré.", reaction: "Réaction notée et ajoutée aux allergies du patient.",
+  appel: "Transmission du résultat critique tracée.", relecture: "Relecture enregistrée.", ia_reprise: "Pré-lecture reprise dans le brouillon du compte rendu : corrigez-la avant de valider.", ia_ecartee: "Pré-lecture écartée.", annulee: "Demande annulée.",
 };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
@@ -27,7 +31,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const ai = await getAi(supabase);
   const dictee = aiOn(ai, "dictee");
   const { data: o } = await supabase.from("imaging_orders")
-    .select("*, patient:patients(id, first_name, last_name, file_number, sex, birth_date, allergies), requester:profiles!imaging_orders_requested_by_fkey(full_name), performer:profiles!imaging_orders_performed_by_fkey(full_name), validator:profiles!imaging_orders_validated_by_fkey(full_name), exam:imaging_exams(preparation)")
+    .select("*, patient:patients(id, first_name, last_name, file_number, sex, birth_date, allergies), requester:profiles!imaging_orders_requested_by_fkey(full_name), performer:profiles!imaging_orders_performed_by_fkey(full_name), validator:profiles!imaging_orders_validated_by_fkey(full_name), exam:imaging_exams(preparation, contrast), protocoler:profiles!imaging_orders_protocoled_by_fkey(full_name), device:imaging_devices(name, room)")
     .eq("id", id).maybeSingle();
   if (!o) notFound();
   const p = o.patient as { id: string; first_name: string; last_name: string; file_number: string; sex: string | null; birth_date: string | null; allergies: string[] };
@@ -46,6 +50,22 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { data: reads } = radioAi || o.status === "validee"
     ? await supabase.from("imaging_ai_reads").select("id, provider, model, quality, tb_suspicion, urgent, findings, conclusion, anomalies, limits, decision, decision_note, created_at, decider:profiles!imaging_ai_reads_decided_by_fkey(full_name)").eq("order_id", id).order("created_at", { ascending: false })
     : { data: [] };
+  const contrast = (o.exam as { contrast: string } | null)?.contrast ?? "aucun";
+  const since = new Date(Date.now() - 365 * 86400000).toISOString();
+  const [{ data: scr }, { data: devices }, { data: calls }, { data: peers }, { data: recent }, { data: egfr }, { data: fups }] = await Promise.all([
+    supabase.from("mri_screenings").select("*, screener:profiles!mri_screenings_screened_by_fkey(full_name), decider:profiles!mri_screenings_decided_by_fkey(full_name)").eq("order_id", id).maybeSingle(),
+    supabase.from("imaging_devices").select("id, name, room").eq("modality", o.modality).eq("active", true).order("name"),
+    supabase.from("imaging_critical_calls").select("*, caller:profiles!imaging_critical_calls_called_by_fkey(full_name)").eq("order_id", id).order("detected_at"),
+    supabase.from("imaging_peer_reviews").select("id, score, comment, reviewed_at, reviewer, rev:profiles!imaging_peer_reviews_reviewer_fkey(full_name)").eq("order_id", id),
+    supabase.from("imaging_orders").select("id, number, exam_name, modality, ionizing, created_at, status").eq("patient_id", p.id).neq("id", id).neq("status", "annulee").gte("created_at", since).order("created_at", { ascending: false }),
+    supabase.rpc("egfr_latest", { p_patient: p.id }),
+    supabase.from("imaging_followups").select("id, recommendation, due_on, status").eq("order_id", id),
+  ]);
+  const g = (egfr as { egfr: number | null; measured_on: string | null }[] | null)?.[0];
+  const dup = (recent ?? []).filter((r) => r.exam_name === o.exam_name && Date.now() - new Date(r.created_at).getTime() < 30 * 86400000);
+  const irradiating = (recent ?? []).filter((r) => r.ionizing).length;
+  const needProtocol = ["scanner", "irm"].includes(o.modality);
+  const cat = radsCat(o.rads_system, o.rads_category);
   const TB: Record<string, string> = { faible: "Faible", moderee: "Modérée", forte: "Forte", non_evaluable: "Non évaluable" };
 
   return (
@@ -56,7 +76,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <LinkButton variant="secondary" href={`/patients/${p.id}`}>Dossier patient</LinkButton>
         </>} />
       {sp.ok && OK[sp.ok] && <Notice tone="ok">{OK[sp.ok]}</Notice>}
-      {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
+      {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="flex flex-col gap-6 lg:col-span-2">
           <Card title="Demande">
@@ -76,10 +96,95 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               {!o.study_uid && pacs?.mode === "actif" && <div className="sm:col-span-2"><dt className="text-muted">Images</dt><dd className="text-muted">N° d&apos;accès DICOM <span className="font-mono">{o.number}</span> : en attente des images du PACS.</dd></div>}
               {o.pacs_url && <div className="sm:col-span-2"><dt className="text-muted">Images</dt><dd><a className="text-primary underline" href={o.pacs_url} target="_blank" rel="noreferrer">Ouvrir les images (PACS)</a></dd></div>}
               {o.cancel_reason && <div className="sm:col-span-2"><dt className="text-muted">Motif d&apos;annulation</dt><dd>{o.cancel_reason}</dd></div>}
+              {o.device && <div><dt className="text-muted">Appareil</dt><dd>{(o.device as { name: string }).name}</dd></div>}
+              {contrast !== "aucun" && <div><dt className="text-muted">Injection prévue</dt><dd>{CONTRAST[contrast]}</dd></div>}
+              {(contrast !== "aucun" || o.contrast_used) && <div data-dfg><dt className="text-muted">Fonction rénale (DFG CKD-EPI)</dt><dd>{g?.egfr != null ? <>{g.egfr} ml/min/1,73 m² · {g.measured_on}{g.egfr < 30 && <Badge tone="danger">&lt; 30</Badge>}</> : <span className="text-warn">Pas de créatinine connue</span>}</dd></div>}
+              {o.contrast_used && <div className="sm:col-span-2" data-contraste><dt className="text-muted">Produit injecté</dt><dd>{o.contrast_product} · {o.contrast_dose} · lot {o.contrast_lot}{o.contrast_override ? ` · justification : ${o.contrast_override}` : ""}</dd></div>}
+              {o.contrast_reaction && <div className="sm:col-span-2"><dt className="text-muted">Réaction au produit de contraste</dt><dd className="text-danger">{o.contrast_reaction}</dd></div>}
+              {(o.ctdivol != null || o.dlp != null || o.dap != null) && <div className="sm:col-span-2" data-doses><dt className="text-muted">Indicateurs de dose</dt><dd>{[o.ctdivol != null && `CTDIvol ${o.ctdivol} mGy`, o.dlp != null && `PDL ${o.dlp} mGy·cm`, o.dap != null && `PDS ${o.dap} Gy·cm²`].filter(Boolean).join(" · ")}</dd></div>}
             </dl>
+            {(dup.length > 0 || (o.ionizing && irradiating >= 3)) && open && (
+              <div className="mt-4 rounded-lg bg-warn-soft p-3 text-sm" data-pertinence>
+                {dup.length > 0 && <p><b>Examen identique récent :</b> {dup.map((d) => <Link key={d.id} className="text-primary underline" href={`/imagerie/${d.id}`}>{d.number} du {dateTimeFr(d.created_at)}</Link>)}. Vérifiez la pertinence avant de le refaire.</p>}
+                {o.ionizing && irradiating >= 3 && <p><b>Radioprotection :</b> {irradiating} examens irradiants sur les 12 derniers mois. Une échographie ou une IRM répond-elle à la question ?</p>}
+              </div>
+            )}
             {prep && open && <p className="mt-4 rounded-lg bg-warn-soft p-3 text-sm"><b>Préparation du patient :</b> {prep}</p>}
             {p.allergies?.length > 0 && <p className="mt-2 text-sm text-danger">Allergies : {p.allergies.join(", ")}</p>}
           </Card>
+
+          {needProtocol && (o.protocol || (open && doctor && ["demandee", "planifiee"].includes(o.status))) && (
+            <Card title="Protocole du radiologue">
+              {o.protocol && <p className="whitespace-pre-wrap text-sm" data-protocole>{o.protocol}<span className="block text-xs text-muted">Fixé par {who(o.protocoler)} le {dateTimeFr(o.protocoled_at)}</span></p>}
+              {open && doctor && ["demandee", "planifiee"].includes(o.status) && (
+                <form action={saveProtocol.bind(null, id)} className="mt-3 flex flex-col gap-2">
+                  <Field label={o.protocol ? "Modifier le protocole" : "Protocole (pertinence vérifiée, séquences, injection, préparation)"} hint="Obligatoire avant le rendez-vous en scanner et en IRM.">
+                    <Textarea name="protocol" rows={3} defaultValue={o.protocol ?? ""} placeholder={o.modality === "irm" ? "IRM encéphale : T1, T2, FLAIR, diffusion, T1 gado 3D" : "Scanner thoraco-abdomino-pelvien, temps portal, 1,5 ml/kg"} />
+                  </Field>
+                  <div><Submit variant="secondary">Enregistrer le protocole</Submit></div>
+                </form>
+              )}
+            </Card>
+          )}
+
+          {o.modality === "irm" && (
+            <Card title="Sécurité IRM">
+              {scr && (
+                <div className="mb-3 flex flex-col gap-1 text-sm" data-irm={scr.result}>
+                  <div className="flex flex-wrap items-center gap-2"><Badge tone={MRI_RESULT[scr.result].tone}>{MRI_RESULT[scr.result].label}</Badge><span className="text-xs text-muted">Questionnaire signé par le patient · {who(scr.screener)} · {dateTimeFr(scr.screened_at)}</span></div>
+                  {MRI_QUESTIONS.filter((q) => (scr.items as Record<string, string>)[q.key] !== "non").map((q) => <p key={q.key} className={q.hard ? "text-danger" : ""}>{q.label} : <b>{(scr.items as Record<string, string>)[q.key] === "oui" ? "oui" : "ne sait pas"}</b></p>)}
+                  {scr.implant_details && <p>Précisions : {scr.implant_details}</p>}
+                  {scr.decided_at && <p>Décision : {scr.decision_note} — {who(scr.decider)}, {dateTimeFr(scr.decided_at)}</p>}
+                </div>
+              )}
+              {scr?.result === "a_valider" && doctor && open && (
+                <form action={decideMri.bind(null, id)} className="mb-4 flex flex-col gap-2 rounded-lg border border-warn p-3" data-irm-decision>
+                  <Field label="Décision du radiologue"><select name="result" className="rounded-lg border border-line px-3 py-2 text-sm"><option value="apte_sous_conditions">Apte sous conditions</option><option value="apte">Apte (dispositif compatible)</option><option value="contre_indication">Contre-indication</option></select></Field>
+                  <Field label="Motivation et conditions *"><Textarea name="note" rows={2} placeholder="Pacemaker IRM-compatible (carte patient vue), 1,5 T, mode MRI programmé par le cardiologue" /></Field>
+                  <div><Submit>Enregistrer la décision</Submit></div>
+                </form>
+              )}
+              {open && tech && ["demandee", "planifiee"].includes(o.status) && (
+                <details open={!scr}>
+                  <summary className="cursor-pointer text-sm font-semibold">{scr ? "Refaire le questionnaire" : "Questionnaire de sécurité (obligatoire avant l'examen)"}</summary>
+                  <form action={saveMriScreening.bind(null, id)} className="mt-3 flex flex-col gap-2 text-sm" data-irm-form>
+                    {MRI_QUESTIONS.map((q) => (
+                      <fieldset key={q.key} className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-1">
+                        <legend className="sr-only">{q.label}</legend><span className={q.hard ? "font-medium" : ""}>{q.label}</span>
+                        <span className="flex gap-3">{[["non", "Non"], ["oui", "Oui"], ["ne_sait_pas", "Ne sait pas"]].map(([v, l]) => <label key={v} className="flex items-center gap-1"><input type="radio" name={`q_${q.key}`} value={v} required />{l}</label>)}</span>
+                      </fieldset>
+                    ))}
+                    <Field label="Type, marque et date de pose des implants (si oui ou ne sait pas)"><Textarea name="implant_details" rows={2} /></Field>
+                    <Field label="Poids (kg)"><Input name="weight_kg" inputMode="decimal" className="w-28" /></Field>
+                    <label className="flex items-center gap-2 font-semibold"><input type="checkbox" name="signed" value="1" className="h-4 w-4" />Questionnaire relu avec le patient et signé (ou par son représentant)</label>
+                    <div><Submit>Enregistrer le questionnaire</Submit></div>
+                  </form>
+                </details>
+              )}
+            </Card>
+          )}
+
+          {(calls ?? []).length > 0 && (
+            <Card title="Résultat critique : transmission">
+              <div className="flex flex-col gap-3 text-sm">
+                {(calls ?? []).map((c) => (
+                  <div key={c.id} data-critique={c.status} className="rounded-lg border border-line p-3">
+                    <p><Badge tone={c.status === "appele" ? "ok" : "danger"}>{c.status === "appele" ? "Transmis" : c.status === "injoignable" ? "Prescripteur injoignable" : "À transmettre"}</Badge> <span className="text-xs text-muted">détecté {dateTimeFr(c.detected_at)}{c.escalated_at ? " · relancé" : ""}</span></p>
+                    {c.called_at && <p className="mt-1">{c.status === "appele" ? `Transmis à ${c.recipient}${c.read_back ? " (relecture confirmée)" : ""}` : c.note} · {who(c.caller)} · {dateTimeFr(c.called_at)}</p>}
+                    {c.status === "a_appeler" && tech && (
+                      <form action={criticalCall.bind(null, id, c.id)} className="mt-2 flex flex-wrap items-end gap-2">
+                        <Field label="Personne prévenue"><Input name="recipient" placeholder="Dr Ndiaye (téléphone)" /></Field>
+                        <label className="flex items-center gap-1 text-xs"><input type="checkbox" name="read_back" value="1" />A reformulé le résultat</label>
+                        <Field label="Note"><Input name="note" placeholder="3 appels sans réponse" /></Field>
+                        <select name="status" className="rounded-lg border border-line px-2 py-2 text-sm"><option value="appele">Transmis</option><option value="injoignable">Injoignable</option></select>
+                        <Submit variant="secondary">Tracer l&apos;appel</Submit>
+                      </form>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
 
           {o.status === "realisee" && can(staff, ["admin", "medecin", "imagerie"]) && (partners ?? []).length > 0 && (
             <Card title="Lecture à distance (télé-radiologie)">
@@ -132,6 +237,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 <div className="flex flex-col gap-3 text-sm" data-report>
                   <div><div className="text-muted">Résultats</div><p className="whitespace-pre-wrap">{o.findings ?? "—"}</p></div>
                   <div><div className="text-muted">Conclusion</div><p className="whitespace-pre-wrap font-semibold">{o.conclusion ?? "—"}</p></div>
+                  {o.rads_system && <p data-rads><Badge tone={cat && cat.months === 0 ? "danger" : "neutral"}>{o.rads_system} {o.rads_category}</Badge> {cat?.label}</p>}
+                  {o.recommendation && <div><div className="text-muted">Recommandation</div><p>{o.recommendation}</p></div>}
+                  {(fups ?? []).map((u) => <p key={u.id} className="text-xs" data-suivi>Suivi avant le {u.due_on} : <Badge tone={FOLLOWUP_STATUS[u.status].tone}>{FOLLOWUP_STATUS[u.status].label}</Badge></p>)}
                   {o.validated_at && <p className="text-xs text-muted">Validé et signé par {who(o.validator)} le {dateTimeFr(o.validated_at)}</p>}
                   {o.addendum && <div className="rounded-lg border border-line p-3"><div className="text-muted">Addendum</div><p className="whitespace-pre-wrap">{o.addendum}</p></div>}
                   {o.status === "validee" && doctor && (
@@ -146,6 +254,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                   <Field label="Résultats"><Textarea name="findings" rows={6} defaultValue={o.findings ?? ""} /></Field>
                   {dictee && <Dictation target="findings" label="résultats d'imagerie" />}
                   <Field label="Conclusion *"><Textarea name="conclusion" rows={3} defaultValue={o.conclusion ?? ""} /></Field>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <Field label="Classification structurée"><select name="rads_system" defaultValue={o.rads_system ?? ""} className="rounded-lg border border-line px-3 py-2 text-sm"><option value="">Aucune</option>{Object.entries(RADS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></Field>
+                    <Field label="Catégorie"><select name="rads_category" defaultValue={o.rads_category ?? ""} className="rounded-lg border border-line px-3 py-2 text-sm"><option value="">—</option>{Object.entries(RADS).map(([k, v]) => <optgroup key={k} label={k}>{v.cats.map((c) => <option key={k + c.code} value={c.code}>{k} {c.code} · {c.label} ({c.action})</option>)}</optgroup>)}</select></Field>
+                    <Field label="Suivi à (mois)" hint="0 = sans délai. Laisser vide : aucun suivi."><Input name="followup_months" type="number" min={0} max={60} defaultValue={o.followup_months ?? ""} /></Field>
+                  </div>
+                  <Field label="Recommandation au prescripteur"><Input name="recommendation" defaultValue={o.recommendation ?? ""} placeholder="Contrôle échographique à 6 mois" /></Field>
                   <Field label="Lien vers les images (PACS)"><Input name="pacs_url" type="url" defaultValue={o.pacs_url ?? ""} placeholder="https://…" /></Field>
                   <label className="flex items-center gap-2 text-sm font-semibold text-danger"><input type="checkbox" name="critical" value="1" defaultChecked={o.critical} className="h-4 w-4" />Résultat critique : alerter immédiatement le prescripteur</label>
                   <div className="flex flex-wrap gap-2">
@@ -157,6 +271,21 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               )}
             </Card>
           )}
+
+          {o.status === "validee" && ((peers ?? []).length > 0 || doctor) && (
+            <Card title="Double lecture (RADPEER)">
+              <div className="flex flex-col gap-2 text-sm">
+                {(peers ?? []).map((r) => <p key={r.id} data-relecture={r.score}><Badge tone={RADPEER[r.score].tone}>{RADPEER[r.score].label}</Badge> {r.comment} <span className="text-xs text-muted">· {who(r.rev)} · {dateTimeFr(r.reviewed_at)}</span></p>)}
+                {doctor && o.validated_by !== staff.id && !(peers ?? []).some((r) => r.reviewer === staff.id) && (
+                  <form action={peerReview.bind(null, id)} className="flex flex-wrap items-end gap-2">
+                    <Field label="Score"><select name="score" className="rounded-lg border border-line px-3 py-2 text-sm">{Object.entries(RADPEER).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></Field>
+                    <Field label="Commentaire (obligatoire en cas d'écart)"><Input name="comment" className="w-72" /></Field>
+                    <Submit variant="secondary">Enregistrer la relecture</Submit>
+                  </form>
+                )}
+              </div>
+            </Card>
+          )}
         </div>
 
         <div className="flex flex-col gap-6">
@@ -164,6 +293,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <Card title="Rendez-vous">
               <form action={scheduleImaging.bind(null, id)} className="flex flex-col gap-3">
                 <Field label="Date et heure"><Input type="datetime-local" name="scheduled_at" required /></Field>
+                {(devices ?? []).length > 0 && <Field label="Appareil"><select name="device_id" defaultValue={o.device_id ?? ""} className="rounded-lg border border-line px-3 py-2 text-sm"><option value="">Non attribué</option>{(devices ?? []).map((d) => <option key={d.id} value={d.id}>{d.name}{d.room ? ` · ${d.room}` : ""}</option>)}</select></Field>}
+                {needProtocol && !o.protocol && <p className="text-xs text-warn">Le protocole du radiologue est requis avant le rendez-vous.</p>}
                 <Submit variant="secondary">{o.status === "planifiee" ? "Déplacer le rendez-vous" : "Planifier"}</Submit>
               </form>
             </Card>
@@ -172,10 +303,33 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <Card title="Réalisation">
               <form action={performImaging.bind(null, id)} className="flex flex-col gap-3">
                 <Field label="Technique / incidences"><Input name="technique" placeholder="Ex. : face debout, profil gauche" /></Field>
-                {o.ionizing && <Field label="Dose délivrée *" hint="Radioprotection : PDS (Gy·cm²) ou PDL (mGy·cm)."><Input name="dose" required placeholder="Ex. : PDS 0,12 Gy·cm²" /></Field>}
+                {o.ionizing && (o.modality === "scanner" ? (
+                  <div className="grid grid-cols-2 gap-2" data-dose-form>
+                    <Field label="CTDIvol (mGy)"><Input name="ctdivol" inputMode="decimal" /></Field>
+                    <Field label="PDL (mGy·cm) *"><Input name="dlp" inputMode="decimal" /></Field>
+                  </div>
+                ) : <Field label="PDS (Gy·cm²) *" hint="Radioprotection : produit dose × surface affiché par l'appareil."><Input name="dap" inputMode="decimal" /></Field>)}
+                {(contrast !== "aucun" || ["scanner", "irm"].includes(o.modality)) && (
+                  <fieldset className="flex flex-col gap-2 rounded-lg border border-line p-3" data-contrast-form>
+                    <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="contrast_used" value="1" defaultChecked={contrast === "iode" || contrast === "gadolinium"} className="h-4 w-4" />Produit de contraste injecté</label>
+                    <Field label="Produit"><Input name="contrast_product" placeholder={o.modality === "irm" ? "Gadotérate (Dotarem)" : "Iohexol 350 (Omnipaque)"} /></Field>
+                    <div className="grid grid-cols-2 gap-2"><Field label="Dose"><Input name="contrast_dose" placeholder="80 ml" /></Field><Field label="N° de lot"><Input name="contrast_lot" /></Field></div>
+                    <Field label="Justification si DFG < 30, pas de créatinine récente ou allergie"><Input name="contrast_override" placeholder="Urgence vitale, bénéfice supérieur au risque, hydratation" /></Field>
+                    <p className="text-xs text-muted">DFG : {g?.egfr != null ? `${g.egfr} ml/min/1,73 m² (${g.measured_on})` : "inconnu"}. Metformine : à suspendre 48 h si DFG &lt; 30.</p>
+                  </fieldset>
+                )}
                 <Field label="Lien vers les images (PACS)"><Input name="pacs_url" type="url" placeholder="https://…" /></Field>
                 <Submit>Examen réalisé</Submit>
               </form>
+            </Card>
+          )}
+          {o.contrast_used && !o.contrast_reaction && can(staff, ["admin", "medecin", "imagerie", "infirmier"]) && (
+            <Card title="Réaction au produit de contraste">
+              <form action={recordReaction.bind(null, id)} className="flex flex-col gap-2">
+                <Field label="Signes, grade et traitement"><Textarea name="reaction" rows={2} placeholder="Urticaire diffuse 10 min après injection, grade 1, antihistaminique" /></Field>
+                <Submit variant="ghost">Déclarer la réaction</Submit>
+              </form>
+              <p className="mt-2 text-xs text-muted">La réaction est ajoutée aux allergies du patient.</p>
             </Card>
           )}
           <Card title="Facturation">
