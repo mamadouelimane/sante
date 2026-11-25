@@ -24,6 +24,8 @@ export async function saveAiExtras(f: FormData) {
   const supabase = await createClient();
   const { error } = await supabase.rpc("set_ai_extras", { p_scribe: f.get("scribe") === "1", p_prep: f.get("preparation") === "1", p_reply: f.get("reponse") === "1", p_bot: f.get("rdv") === "1" });
   if (error) redirect(`/parametres/ia?erreur=${encodeURIComponent(error.message)}`);
+  const m = await supabase.rpc("set_ai_meeting", { p_on: f.get("reunion") === "1" });
+  if (m.error) redirect(`/parametres/ia?erreur=${encodeURIComponent(m.error.message)}`);
   revalidatePath("/parametres/ia");
   redirect("/parametres/ia?ok=enregistre");
 }

@@ -64,6 +64,8 @@ export async function createMeeting(f: FormData) {
     p_department: str(f.get("department_id")), p_agenda: str(f.get("agenda")) ?? "", p_external: str(f.get("external")) ?? "", p_participants: f.getAll("participants").map(String), p_secretary: str(f.get("secretary")),
   });
   if (error) go("/communication/reunions?vue=nouvelle", error, "");
+  const mode = String(f.get("mode") ?? "presentiel");
+  if (mode !== "presentiel") await (await createClient()).from("meetings").update({ mode: ["visio", "hybride"].includes(mode) ? mode : "presentiel" }).eq("id", data);
   redirect(`/communication/reunions/${data}?ok=creee`);
 }
 export async function respondMeeting(id: string, response: string) {

@@ -15,11 +15,12 @@ const FEATURES = [
   ["recherche", "allow_search", "Recherche en langage courant", "Questions de la direction traduites en indicateurs déjà calculés par l'application."],
   ["wolof", "allow_wolof", "Assistant en wolof", "Orientation et rappels pour les patients, sans avis médical."],
 ] as const;
-const FEATURE_LABEL: Record<string, string> = { dictee: "Dictée", radio: "Radiographie", recherche: "Recherche", wolof: "Wolof", scribe: "Scribe", codage: "Codage", preparation: "Préparation patient", reponse: "Brouillon de réponse", rdv: "WhatsApp" };
+const FEATURE_LABEL: Record<string, string> = { reunion: "Procès-verbal", dictee: "Dictée", radio: "Radiographie", recherche: "Recherche", wolof: "Wolof", scribe: "Scribe", codage: "Codage", preparation: "Préparation patient", reponse: "Brouillon de réponse", rdv: "WhatsApp" };
 const EXTRAS = [
   ["scribe", "allow_scribe", "Scribe d'ambiance et codage", "Écoute de la consultation (accord du patient), note structurée, codes CIM-10 et actes proposés. Rien n'est conservé ; le médecin valide tout."],
   ["preparation", "allow_prep", "Préparation de la consultation par le patient", "Les réponses du patient (français ou wolof) deviennent la liste des points à aborder pour le médecin."],
   ["reponse", "allow_reply", "Brouillons de réponse aux messages", "Un brouillon est proposé dans la messagerie ; le soignant le relit et l'envoie lui-même."],
+  ["reunion", "allow_meeting", "Procès-verbaux de réunion", "À partir de l'enregistrement d'une réunion (participants informés), propose la synthèse des délibérations et des décisions ; le secrétaire de séance relit tout. Toujours Gemini (audio)."],
   ["rdv", "allow_bot", "Assistant de rendez-vous WhatsApp", "Comprend les demandes écrites librement en français ou en wolof (sans IA : menus numérotés)."],
 ] as const;
 const STATUS: Record<string, { label: string; tone: "ok" | "danger" | "warn" }> = { ok: { label: "Réussi", tone: "ok" }, erreur: { label: "Erreur", tone: "danger" }, refuse: { label: "Refusé", tone: "warn" } };

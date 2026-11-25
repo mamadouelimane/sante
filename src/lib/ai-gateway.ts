@@ -2,7 +2,7 @@
 // Toujours côté serveur. Chaque appel passe par ai_reserve (activation, plafond) puis ai_log_call (journal sans contenu).
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-export type Feature = "dictee" | "radio" | "recherche" | "wolof" | "scribe" | "codage" | "preparation" | "reponse" | "rdv";
+export type Feature = "dictee" | "radio" | "recherche" | "wolof" | "scribe" | "codage" | "preparation" | "reponse" | "rdv" | "reunion";
 export type Media = { mime: string; data: Buffer };
 export type AiResult = { ok: true; text: string; provider: string; model: string } | { ok: false; error: string };
 

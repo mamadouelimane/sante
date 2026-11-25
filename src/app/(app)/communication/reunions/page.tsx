@@ -7,6 +7,7 @@ import { dateTimeFr, todayISO } from "@/lib/format";
 import { COMM_TEAM, MEETING_KIND, MEETING_STATUS, RESPONSE } from "@/lib/communication";
 import { CommNav } from "../nav";
 import { createMeeting } from "../actions";
+import { setRetention } from "./meeting-actions";
 
 export const metadata = { title: "Réunions" };
 
@@ -22,6 +23,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const [{ data }, { data: people }, { data: deps }] = await Promise.all([q.limit(100),
     nouvelle ? supabase.from("profiles").select("id, full_name").eq("active", true).neq("id", staff.id).order("full_name").limit(1000) : Promise.resolve({ data: [] }),
     nouvelle ? supabase.from("departments").select("id, name").eq("active", true).order("name") : Promise.resolve({ data: [] })]);
+  const { data: clinic } = await supabase.from("clinics").select("recording_retention_days").eq("id", staff.clinic_id).maybeSingle();
+  const retention = clinic?.recording_retention_days as number | undefined;
   const rows = (data ?? []) as unknown as { id: string; title: string; kind: string; starts_at: string; location: string | null; status: string; minutes_published_at: string | null; organizer: { full_name: string } | null; participants: { user_id: string; response: string }[] }[];
   const tabs: [string, string][] = [["", "À venir"], ["passees", "Passées"], ["nouvelle", "Convoquer une réunion"]];
   return (
@@ -29,6 +32,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       <PageHeader title="Réunions" subtitle="Convocations, ordre du jour, présences, comptes rendus et suivi des décisions" actions={!nouvelle ? <LinkButton href="?vue=nouvelle">+ Convoquer une réunion</LinkButton> : undefined} />
       <CommNav current="/communication/reunions" team={can(staff, COMM_TEAM)} />
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
+      {sp.ok === "conservation" && <Notice tone="ok">Durée de conservation enregistrée.</Notice>}
       <div className="mb-4 flex gap-4 text-sm">{tabs.map(([k, l]) => <Link key={k} href={k ? `?vue=${k}` : "?"} className={(sp.vue ?? "") === k ? "font-semibold text-primary" : "text-muted"}>{l}</Link>)}</div>
       {nouvelle ? (
         <form action={createMeeting} className="space-y-6" data-meeting-form>
@@ -40,8 +44,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               <Field label="Date"><Input type="date" name="date" required defaultValue={todayISO()} /></Field>
               <Field label="Début"><Input type="time" name="start" required defaultValue="09:00" /></Field>
               <Field label="Fin"><Input type="time" name="end" defaultValue="10:00" /></Field>
+              <Field label="Format"><Select name="mode" defaultValue="presentiel"><option value="presentiel">En salle</option><option value="visio">Visioconférence</option><option value="hybride">Salle et visioconférence</option></Select></Field>
               <Field label="Lieu"><Input name="location" placeholder="Salle du conseil" /></Field>
-              <Field label="Lien de visioconférence" className="sm:col-span-2"><Input name="online_link" type="url" placeholder="https://" /></Field>
+              <Field label="Autre lien de visioconférence" hint="Facultatif : une salle Gravity est créée pour chaque réunion" className="sm:col-span-2"><Input name="online_link" type="url" placeholder="https://" /></Field>
               <Field label="Participants extérieurs" className="sm:col-span-2"><Input name="external" placeholder="Ex. représentant du district sanitaire" /></Field>
               <Field label="Ordre du jour" className="sm:col-span-4"><Textarea name="agenda" rows={5} placeholder={"1. \n2. \n3. Divers"} /></Field>
             </div>
@@ -73,6 +78,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           </Table>
         </Card>
       )}
+      {!nouvelle && can(staff, ["admin"]) && (
+        <Card title="Enregistrements des réunions" className="mt-6">
+          <form action={setRetention} className="flex flex-wrap items-end gap-3" data-retention-form>
+            <Field label="Durée de conservation (jours)" hint="Au-delà, les enregistrements sont effacés chaque nuit ; les procès-verbaux restent."><Input name="days" inputMode="numeric" defaultValue={String(retention ?? 365)} className="w-40" /></Field>
+            <Submit variant="secondary">Enregistrer</Submit>
+          </form>
+        </Card>)}
     </>
   );
 }
