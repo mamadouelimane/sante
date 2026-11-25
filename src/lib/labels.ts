@@ -15,6 +15,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   rh: "Ressources humaines",
   achats: "Achats et logistique",
   qualite: "Qualité et gestion des risques",
+  secretariat: "Secrétariat médical",
 };
 
 export const APPT_STATUS: Record<string, { label: string; tone: "neutral" | "ok" | "warn" | "danger" | "info" | "primary" }> = {

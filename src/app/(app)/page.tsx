@@ -17,6 +17,7 @@ const SHORTCUTS: Record<string, [string, string, string][]> = {
   pharmacie: [["/pharmacie", "Pharmacie", "Stocks, ruptures et péremptions"], ["/achats/commandes", "Commandes", "Réceptions à enregistrer"]],
   imagerie: [["/imagerie", "Imagerie", "Demandes et comptes rendus"]],
   infirmier: [["/soins", "Soins", "Plan de soins des patients hospitalisés"], ["/lits", "Lits", "Occupation des unités"], ["/qualite/declarer", "Déclarer un événement", "Signalement, anonyme si besoin"]],
+  secretariat: [["/secretariat", "Secrétariat du service", "Agenda, comptes rendus, relances"], ["/rendez-vous", "Rendez-vous", "Agenda de l'établissement"], ["/patients", "Patients", "Rechercher un dossier"], ["/salle-attente", "Salle d'attente", "Arrivées du jour"]],
   admin: [["/parametres", "Paramètres", "Établissement, services, catalogues"], ["/parametres/personnel", "Comptes du personnel", "Créer et gérer les accès"], ["/securite", "Sécurité", "Journal d'audit et accès"]],
 };
 const greetingName = (full: string) => full.split(" ").find((w) => !/^(Dr|Pr|Mme|M\.)$/i.test(w)) ?? full;
@@ -65,10 +66,17 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     cnt(can(staff, ["pharmacie"]), () => supabase.from("prescriptions").select("id", { count: "exact", head: true }).in("status", ["a_dispenser", "partielle"])),
     cnt(staff.role === "admin", () => supabase.from("support_tickets").select("id", { count: "exact", head: true }).eq("status", "attente_client")),
   ]);
+  const secDepts = staff.role === "secretariat" ? (((await supabase.rpc("my_secretariat_departments")).data ?? []) as unknown as string[]) : [];
+  const [secForm, secSend] = secDepts.length ? await Promise.all([
+    cnt(true, () => supabase.from("clinical_reports").select("id", { count: "exact", head: true }).in("department_id", secDepts).eq("workflow", "a_mettre_en_forme")),
+    cnt(true, () => supabase.from("clinical_reports").select("id", { count: "exact", head: true }).in("department_id", secDepts).eq("workflow", "a_envoyer")),
+  ]) : [null, null];
   const todo: { n: number; label: string; hint: string; href: string; urgent?: boolean }[] = [
     ...(crit ? [{ n: crit, label: crit > 1 ? "Alertes critiques" : "Alerte critique", hint: "Résultats et événements à prendre en compte", href: "/notifications", urgent: true }] : []),
     ...(toValidate !== null ? [{ n: toValidate, label: "Résultats à valider", hint: "Validation biologique", href: "/labo" }] : []),
     ...(toDispense !== null ? [{ n: toDispense, label: "Ordonnances à délivrer", hint: "Pharmacie", href: "/pharmacie" }] : []),
+    ...(secForm !== null ? [{ n: secForm, label: "Comptes rendus à mettre en forme", hint: "Dictées et brouillons confiés par les médecins", href: "/secretariat?vue=comptes-rendus" }] : []),
+    ...(secSend !== null ? [{ n: secSend, label: "Comptes rendus à envoyer", hint: "Signés par le médecin", href: "/secretariat?vue=comptes-rendus" }] : []),
     ...(drafts !== null ? [{ n: drafts, label: "Comptes rendus à signer", hint: "Vos brouillons", href: "/comptes-rendus" }] : []),
     ...(threads !== null ? [{ n: threads, label: "Messages de patients", hint: "Portail, SMS et WhatsApp", href: "/messagerie?vue=a-traiter" }] : []),
     ...(support ? [{ n: support, label: "Réponses du support", hint: "Demandes qui attendent votre retour", href: "/support" }] : []),

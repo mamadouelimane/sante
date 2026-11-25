@@ -9,10 +9,10 @@ import { NAV } from "@/lib/nav";
 import { ALL_ROLES, type Role } from "@/lib/types";
 import { ACTION_LABEL, since } from "@/lib/platform";
 import { dateFr, dateTimeFr } from "@/lib/format";
-import { applyTemplate, removeMfa, reissueAccess, saveAccess } from "../actions";
+import { applyTemplate, removeMfa, reissueAccess, saveAccess, saveSecretariatScopes } from "../actions";
 
 export const metadata = { title: "Compte" };
-const OK: Record<string, string> = { droits: "Droits enregistrés.", suspendu: "Compte suspendu : la personne ne peut plus se connecter.", profil: "Profil type appliqué.", mfa: "Double authentification retirée : la personne la réactivera à sa prochaine connexion." };
+const OK: Record<string, string> = { droits: "Droits enregistrés.", suspendu: "Compte suspendu : la personne ne peut plus se connecter.", profil: "Profil type appliqué.", mfa: "Double authentification retirée : la personne la réactivera à sa prochaine connexion.", secretariat: "Services du secrétariat enregistrés." };
 const CAT: Record<string, string> = { direction: "Direction", medical: "Corps médical", soins: "Soins", medico_technique: "Médico-technique", administratif: "Administration", financier: "Finances", technique: "Technique", qualite: "Qualité" };
 
 type U = { id: string; full_name: string; email: string | null; phone: string | null; role: Role; extra_roles: Role[]; department: string | null; department_id: string | null; active: boolean;
@@ -31,6 +31,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     supabase.from("clinics").select("mfa_roles, require_mfa, is_demo").eq("id", me.clinic_id).maybeSingle(),
   ]);
   const u = ((users ?? []) as U[]).find((x) => x.id === id);
+  const isSec = !!u && (u.role === "secretariat" || u.extra_roles.includes("secretariat"));
+  const { data: scopes } = isSec ? await supabase.from("secretariat_scopes").select("department_id").eq("profile_id", id) : { data: [] };
+  const scoped = new Set((scopes ?? []).map((x) => x.department_id));
   if (!u) return <Notice tone="danger">Compte introuvable dans votre établissement.</Notice>;
   const all = [u.role, ...u.extra_roles];
   const modules = NAV.filter((n) => n.roles.some((r) => all.includes(r)));
@@ -83,6 +86,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               <Submit variant="secondary">Appliquer</Submit>
             </form>
           </Card>
+          {isSec && (
+            <Card title="Services du secrétariat">
+              <form action={saveSecretariatScopes} className="flex flex-col gap-3" data-scope-form>
+                <input type="hidden" name="id" value={u.id} />
+                <p className="text-xs text-muted">Le service de rattachement est toujours inclus. Cochez les autres services dont cette personne tient le secrétariat.</p>
+                <div className="flex flex-col gap-1 text-sm">{(deps ?? []).map((d) => <label key={d.id} className="flex items-center gap-2"><input type="checkbox" name="dept" value={d.id} defaultChecked={scoped.has(d.id) || d.id === u.department_id} disabled={d.id === u.department_id} />{d.name}</label>)}</div>
+                <Submit variant="secondary">Enregistrer les services</Submit>
+              </form>
+            </Card>)}
           <Card title="Accès au compte">
             {u.id === me.id ? <p className="text-sm text-muted">Pour votre propre compte : <Link className="text-primary" href="/compte/securite">sécurité du compte</Link>.</p> : (
               <div className="flex flex-col gap-3">

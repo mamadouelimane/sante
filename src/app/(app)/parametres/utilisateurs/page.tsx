@@ -21,6 +21,7 @@ const ROLE_DESC: Record<Role, string> = {
   direction: "Pilotage : tableaux de bord, rapports, qualité. Pas d'accès au dossier médical.", imagerie: "Imagerie : examens et comptes rendus.",
   technique: "Équipements, maintenance, hygiène.", comptable: "Comptabilité, trésorerie, coûts, recouvrement.", rh: "Personnel, paie, planning, formations.",
   achats: "Commandes, fournisseurs, marchés, inventaires.", qualite: "Événements indésirables, audits, satisfaction.",
+  secretariat: "Secrétariat d'un ou plusieurs services : agenda, comptes rendus à mettre en forme et à envoyer, courriers, relances.",
 };
 const CAT: Record<string, string> = { direction: "Direction", medical: "Corps médical", soins: "Soins", medico_technique: "Médico-technique", administratif: "Administration", financier: "Finances", technique: "Technique", qualite: "Qualité" };
 const OK: Record<string, string> = { droits: "Droits enregistrés.", suspendu: "Compte suspendu : la personne ne peut plus se connecter.", profil: "Profil type appliqué.", mfa: "Double authentification retirée : la personne la réactivera à sa prochaine connexion.", revu: "Accès marqués comme revus.", politique: "Politique de sécurité enregistrée." };

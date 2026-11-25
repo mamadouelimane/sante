@@ -64,6 +64,7 @@ const S = {
   achat: { key: "achat", label: "Émettre une demande d'achat", href: "/achats", auto: ["insert", "purchase_requests"] },
   ot: { key: "ot", label: "Ouvrir un ordre de travail", href: "/maintenance", auto: ["insert", "work_orders"] },
   aide: { key: "aide", label: "Ouvrir l'aide d'un écran (bouton « Aide »)", href: "/" },
+  secretariat: { key: "secretariat", label: "Ouvrir le secrétariat de son service et traiter un compte rendu", href: "/secretariat" },
 } satisfies Record<string, Step>;
 
 export const PATHS: Record<Role, Step[]> = {
@@ -81,6 +82,7 @@ export const PATHS: Record<Role, Step[]> = {
   achats: [S.aide, S.achat, S.incident],
   technique: [S.aide, S.ot, S.incident],
   qualite: [S.aide, S.incident],
+  secretariat: [S.aide, S.secretariat, S.patient, S.rdv, S.incident],
 };
 
 export function progress(steps: Step[], done: Set<string>) {

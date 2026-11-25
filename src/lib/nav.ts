@@ -17,6 +17,7 @@ export const NAV: { href: string; label: string; icon: string; roles: Role[] }[]
   { href: "/messagerie", label: "Messagerie patients", icon: "✉", roles: ["admin", "medecin", "infirmier", "accueil"] },
   { href: "/rendez-vous", label: "Rendez-vous", icon: "◷", roles: ["admin", "medecin", "infirmier", "accueil"] },
   { href: "/opd", label: "Consultations", icon: "✚", roles: ["admin", "medecin", "infirmier", "accueil"] },
+  { href: "/secretariat", label: "Secrétariat de service", icon: "✎", roles: ["admin", "direction", "medecin", "secretariat"] },
   { href: "/salle-attente", label: "Salle d'attente", icon: "▤", roles: ["admin", "accueil", "caisse", "medecin", "infirmier", "direction"] },
   { href: "/comptes-rendus", label: "Comptes rendus", icon: "✎", roles: ["admin", "medecin", "infirmier", "imagerie"] },
   { href: "/programmes", label: "Programmes de santé", icon: "◎", roles: ["admin", "medecin", "infirmier", "direction"] },
@@ -67,7 +68,7 @@ export const NAV: { href: string; label: string; icon: string; roles: Role[] }[]
 /** Espaces de travail : le menu range les modules par métier ; chaque agent ne voit que les espaces où il a au moins un écran. */
 export type SpaceKey = "accueil" | "soins" | "plateau" | "finances" | "sante_publique" | "pilotage" | "logistique" | "administration";
 export const SPACES: { key: SpaceKey; label: string; en: string; hrefs: string[] }[] = [
-  { key: "accueil", label: "Accueil des patients", en: "Front desk", hrefs: ["/rendez-vous", "/salle-attente", "/messagerie", "/telesante", "/garde"] },
+  { key: "accueil", label: "Accueil des patients", en: "Front desk", hrefs: ["/secretariat", "/rendez-vous", "/salle-attente", "/messagerie", "/telesante", "/garde"] },
   { key: "soins", label: "Soins", en: "Care", hrefs: ["/opd", "/admissions", "/lits", "/urgences", "/samu", "/bloc", "/soins", "/chevet", "/maternite", "/oncologie", "/sante-mentale", "/reeducation", "/dialyse", "/parcours", "/comptes-rendus", "/references", "/deces", "/assistant", "/services"] },
   { key: "plateau", label: "Plateau technique", en: "Clinical services", hrefs: ["/labo", "/imagerie", "/pharmacie", "/banque-de-sang", "/sterilisation"] },
   { key: "finances", label: "Facturation et caisse", en: "Billing", hrefs: ["/factures", "/devis", "/caisse", "/tiers-payant"] },

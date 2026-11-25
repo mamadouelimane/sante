@@ -99,3 +99,17 @@ export async function savePolicy(f: FormData) {
   const { error } = await supabase.rpc("set_security_policy", { p_mfa_roles: roles(f.getAll("mfa_roles")), p_require_all: f.get("require_all") === "1", p_idle: Number(f.get("idle")) || 15 });
   go("securite", error ? { erreur: error.message } : { ok: "politique" });
 }
+
+/** Services dont un(e) secrétaire médical(e) tient le secrétariat (en plus de son service de rattachement). */
+export async function saveSecretariatScopes(f: FormData) {
+  const me = await requireRole(["admin"]);
+  const id = String(f.get("id"));
+  const { admin, p } = await ownUser(id, me.clinic_id);
+  const wanted = f.getAll("dept").map(String).filter(Boolean);
+  const { data: deps } = await admin.from("departments").select("id").eq("clinic_id", me.clinic_id).in("id", wanted.length ? wanted : ["00000000-0000-0000-0000-000000000000"]);
+  const ok = (deps ?? []).map((d) => d.id);
+  await admin.from("secretariat_scopes").delete().eq("profile_id", id);
+  if (ok.length) await admin.from("secretariat_scopes").insert(ok.map((d) => ({ profile_id: id, department_id: d, clinic_id: me.clinic_id })));
+  await admin.from("admin_actions").insert({ actor_id: me.id, actor_email: me.email, clinic_id: me.clinic_id, action: "secretariat_services", target_type: "compte", target_id: id, target_label: p.full_name, details: { services: ok.length } });
+  person(id, { ok: "secretariat" });
+}

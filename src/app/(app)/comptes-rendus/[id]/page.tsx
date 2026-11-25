@@ -1,3 +1,5 @@
+import { WORKFLOW } from "@/lib/secretariat";
+import { sendToSecretariat } from "../../secretariat/actions";
 import Link from "next/link";
 import { EsigButton } from "./esig-button";
 import { notFound } from "next/navigation";
@@ -13,7 +15,7 @@ import { Dictation } from "@/components/dictation";
 import { aiOn, getAi } from "@/lib/ai-settings";
 
 export const metadata = { title: "Compte rendu" };
-const OK: Record<string, string> = { cree: "Brouillon créé.", enregistre: "Brouillon enregistré.", signe: "Compte rendu signé électroniquement : il est désormais figé." };
+const OK: Record<string, string> = { cree: "Brouillon créé.", enregistre: "Brouillon enregistré.", signe: "Compte rendu signé électroniquement : il est désormais figé.", secretariat: "Confié au secrétariat du service : il vous reviendra mis en forme, pour signature." };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const { id } = await params;
@@ -27,6 +29,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     .eq("id", id).maybeSingle();
   if (!r) notFound();
   const { data: addenda } = await supabase.from("clinical_reports").select("id, number, status, created_at").eq("amends_id", id).order("created_at");
+  const { data: secDeps } = r.status === "brouillon" && !r.workflow && !r.department_id ? await supabase.from("departments").select("id, name").eq("active", true).in("kind", ["clinique", "chirurgie", "mere_enfant", "critique", "ambulatoire", "medico_technique"]).order("name") : { data: [] };
   const p = r.patient as { id: string; first_name: string; last_name: string; file_number: string };
   const author = r.author as { id: string; full_name: string } | null;
   const amends = r.amends as { id: string; number: number } | null;
@@ -45,10 +48,19 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <div className="mb-4 flex flex-wrap gap-2">
         {draft ? <Badge tone="warn">Brouillon</Badge> : <span data-signe><Badge tone="ok">Signé électroniquement par {r.signer_name} le {dateTimeFr(r.signed_at)}</Badge></span>}
+        {r.workflow && WORKFLOW[r.workflow] && <span data-workflow={r.workflow}><Badge tone={WORKFLOW[r.workflow].tone}>Secrétariat : {WORKFLOW[r.workflow].label.toLowerCase()}</Badge></span>}
         {r.esig_signature && <span data-esig-ok><Badge tone="ok">Signature électronique avancée apposée le {dateTimeFr(r.esig_at)}</Badge></span>}
         {amends && <Badge tone="info">Addendum au <Link className="underline" href={`/comptes-rendus/${amends.id}`}>compte rendu n° {amends.number}</Link></Badge>}
         {(addenda ?? []).map((a) => <Badge key={a.id} tone="warn"><Link className="underline" href={`/comptes-rendus/${a.id}`}>Addendum n° {a.number}{a.status === "brouillon" ? " (brouillon)" : ""}</Link></Badge>)}
       </div>
+      {draft && mine && r.workflow === "a_signer" && <Notice tone="info">Le secrétariat a mis ce compte rendu en forme : relisez-le, corrigez si besoin, puis signez.</Notice>}
+      {draft && mine && !r.workflow && (
+        <form action={sendToSecretariat.bind(null, id)} className="mb-4 flex flex-wrap items-center gap-3 rounded-[var(--radius-card)] border border-line bg-surface px-4 py-3 text-sm" data-to-secretariat>
+          <span className="flex-1 text-muted">Vous avez dicté ou noté l&apos;essentiel ? Le secrétariat du service le met en forme et vous le renvoie pour signature.</span>
+          {!r.department_id && <select name="department_id" required aria-label="Service" className="h-10 rounded-[10px] border border-line-strong bg-surface px-3 text-sm"><option value="">— Service —</option>{(secDeps ?? []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>}
+          <Submit variant="secondary">Confier au secrétariat</Submit>
+        </form>
+      )}
       {draft && mine ? (
         <Card>
           <form action={saveReport.bind(null, id)} className="flex flex-col gap-3">
