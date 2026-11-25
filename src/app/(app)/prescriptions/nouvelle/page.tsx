@@ -49,7 +49,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <>
       <PageHeader title="Nouvelle ordonnance" subtitle={`${fullName(p)} · ${p.file_number}${a !== null ? ` · ${a} ans` : ""}`}
         actions={<Link className="text-sm text-primary" href={`/patients/${p.id}`}>Dossier patient</Link>} />
-      {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
+      {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
       <div className="mb-4 flex flex-wrap gap-2">
         {(p.allergies ?? []).length ? <Badge tone="danger">Allergies : {p.allergies.join(", ")}</Badge> : <Badge>Aucune allergie déclarée</Badge>}
         {(p.conditions ?? []).map((c: string) => <Badge key={c} tone="warn">{c}</Badge>)}
@@ -58,7 +58,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           : <Badge tone="warn"><span data-poids>Enfant · poids récent non renseigné : doses non vérifiables</span></Badge>)}
         {current.length > 0 && <Badge tone="info">En cours : {[...new Set(current.map((c) => c.dci))].join(", ")}</Badge>}
       </div>
-      <Card><RxForm drugs={opts} allergies={p.allergies ?? []} current={current} action={createPrescription} hidden={hidden} templates={(templates ?? []) as RxTemplate[]} initial={initial}
+      <Card><RxForm forceOverride={(sp.erreur ?? "").includes("Dose maximale")} drugs={opts} allergies={p.allergies ?? []} current={current} action={createPrescription} hidden={hidden} templates={(templates ?? []) as RxTemplate[]} initial={initial}
         child={isChild ? child : undefined} doseRules={(rules ?? []) as DoseRule[]} /></Card>
       <p className="mt-3 text-sm"><Link className="text-primary" href="/prescriptions/types">Gérer les ordonnances types</Link></p>
     </>

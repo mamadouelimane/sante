@@ -46,9 +46,14 @@ export async function createPrescription(f: FormData) {
         return { drugId: l.drugId, dci: d.dci, strength: d.strength, form: d.form, dose: l.dose, frequency: l.frequency, route: l.route || "orale" };
       }), (rules ?? []) as DoseRule[]).alerts
     : [];
-  const alerts = [...checkPrescription(p?.allergies ?? [], lines.map((l) => byId.get(l.drugId)!).filter(Boolean), current), ...peds];
+  // doses maximales de l'adulte : contrôle unique en base (rx_dose_check), aussi appliqué à l'enregistrement
+  const doseAlerts = (await Promise.all(lines.map(async (l) => {
+    const { data } = await supabase.rpc("rx_dose_check", { p_patient: patient_id, p_drug: l.drugId, p_dose: l.dose, p_freq: l.frequency });
+    return data ? { level: "danger" as const, drugId: l.drugId, text: `Dose maximale dépassée : ${data}.` } : null;
+  }))).filter((x): x is NonNullable<typeof x> => !!x);
+  const alerts = [...checkPrescription(p?.allergies ?? [], lines.map((l) => byId.get(l.drugId)!).filter(Boolean), current), ...peds, ...doseAlerts];
   const override = str(f.get("override"));
-  if (alerts.some((a) => a.level === "danger") && !override) back("Alerte bloquante : justifiez la prescription ou modifiez-la.");
+  if (alerts.some((a) => a.level === "danger") && !override) back(`Alerte bloquante : ${alerts.filter((a) => a.level === "danger").map((a) => a.text).join(" ")} Justifiez la prescription ou modifiez-la.`);
 
   const { data: rx, error } = await supabase.from("prescriptions").insert({
     clinic_id: staff.clinic_id, patient_id, prescriber_id: staff.id,

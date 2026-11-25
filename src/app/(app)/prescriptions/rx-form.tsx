@@ -14,8 +14,8 @@ const EMPTY: Line = { drugId: "", dose: "", route: "orale", frequency: "", durat
 const ROUTES = ["orale", "intraveineuse", "intramusculaire", "sous-cutanée", "rectale", "cutanée", "inhalée", "vaginale"];
 const FREQ = ["1 fois par jour", "2 fois par jour", "3 fois par jour", "4 fois par jour", "toutes les 8 h", "toutes les 6 h", "si douleur ou fièvre", "dose unique"];
 
-export function RxForm({ drugs, allergies, current, action, hidden, templates = [], initial, child, doseRules = [] }: {
-  drugs: DrugOpt[]; allergies: string[]; current: DrugRef[]; child?: Child; doseRules?: DoseRule[];
+export function RxForm({ drugs, allergies, current, action, hidden, templates = [], initial, child, doseRules = [], forceOverride = false }: {
+  drugs: DrugOpt[]; allergies: string[]; current: DrugRef[]; child?: Child; doseRules?: DoseRule[]; forceOverride?: boolean;
   action: (f: FormData) => Promise<void>; hidden: Record<string, string>; templates?: RxTemplate[]; initial?: Partial<Line>[];
 }) {
   const [lines, setLines] = useState<Line[]>(initial?.length ? initial.map((l) => ({ ...EMPTY, ...l })) : [{ ...EMPTY }]);
@@ -104,9 +104,9 @@ export function RxForm({ drugs, allergies, current, action, hidden, templates = 
       <div><Button type="button" variant="secondary" onClick={() => setLines((ls) => [...ls, { ...EMPTY }])}>+ Ajouter un médicament</Button></div>
       {alerts.filter((a) => !a.drugId || !lines.some((l) => l.drugId === a.drugId)).map((a, k) => <p key={k} className="text-sm text-danger">⚠ {a.text}</p>)}
       <Field label="Remarques pour le patient ou la pharmacie"><Textarea name="notes" className="min-h-16" /></Field>
-      {blocking && (
-        <Field label="Justification obligatoire pour passer outre l'alerte" hint="Elle sera conservée dans l'ordonnance et le journal">
-          <Textarea name="override" required className="min-h-16" placeholder="Ex. allergie ancienne non confirmée, bénéfice supérieur au risque…" />
+      {(blocking || forceOverride) && (
+        <Field label={blocking ? "Justification obligatoire pour passer outre l'alerte" : "Justification si vous maintenez la dose signalée par le contrôle"} hint="Elle sera conservée dans l'ordonnance et le journal">
+          <Textarea name="override" required={blocking} className="min-h-16" placeholder="Ex. allergie ancienne non confirmée, bénéfice supérieur au risque…" />
         </Field>
       )}
       <details className="rounded-lg border border-dashed border-line p-3 text-sm">
