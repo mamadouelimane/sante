@@ -7,11 +7,12 @@ import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr, timeFr } from "@/lib/format";
 import { AMB_KIND, CALL_STATUS, DECISION, OUTCOME, PRIORITY, minutes, osm } from "@/lib/samu";
-import { arrive, dispatch, regulate, sendPosition, step } from "../../actions";
+import { arrive, dispatch, prealert, regulate, sendPosition, step } from "../../actions";
+import { PATHWAYS } from "@/lib/er-pathways";
 
 export const metadata = { title: "Appel d'urgence" };
 export const dynamic = "force-dynamic";
-const OK: Record<string, string> = {
+const OK: Record<string, string> = { prealerte: "Pré-alerte envoyée aux urgences.",
   pris: "Appel enregistré : régulez-le maintenant.", regule: "Appel régulé.", engage: "Ambulance engagée.", sur_place: "Équipe sur place.",
   transport: "Transport en cours.", clos: "Intervention terminée.", annule: "Appel annulé.", arrive: "Patient arrivé : la venue aux urgences est créée.", position: "Position de l'ambulance mise à jour.",
 };
@@ -55,6 +56,18 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               {c.notes && <div className="sm:col-span-2"><dt className="text-muted">Notes</dt><dd className="whitespace-pre-line">{c.notes}</dd></div>}
             </dl>
           </Card>
+
+          {regulator && !["arrive", "clos", "annule"].includes(c.status) && (
+            <Card title="Pré-alerte des urgences">
+              {c.prealert && <p className="mb-2 text-sm" data-prealert={c.prealert}><Badge tone="danger">Filière {PATHWAYS[c.prealert].label}</Badge>{c.onset_at ? ` · début à ${timeFr(c.onset_at)}` : ""}</p>}
+              <form action={prealert.bind(null, id)} className="flex flex-wrap items-end gap-2" data-prealert-form>
+                <Field label="Filière"><Select name="kind" defaultValue={c.prealert ?? ""}><option value="">Aucune</option>{Object.entries(PATHWAYS).map(([k, d]) => <option key={k} value={k}>{d.label}</option>)}</Select></Field>
+                <Field label="Début des symptômes"><Input type="datetime-local" name="onset_at" /></Field>
+                <Submit variant="secondary">Pré-alerter</Submit>
+              </form>
+              <p className="mt-2 text-xs text-muted">La filière s&apos;ouvre automatiquement à l&apos;arrivée du patient aux urgences, chronomètre déjà lancé.</p>
+            </Card>
+          )}
 
           {act && c.status === "recu" && (
             <Card title="Régulation">

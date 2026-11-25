@@ -1,0 +1,102 @@
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { Badge, Card, Field, Input, LinkButton, Notice, PageHeader, Select } from "@/components/ui";
+import { Submit } from "@/components/submit";
+import { can, requireRole } from "@/lib/session";
+import { createClient } from "@/lib/supabase/server";
+import { age, fullName, minutesSince, timeFr } from "@/lib/format";
+import { ER_STATUS, TRIAGE } from "@/lib/labels";
+import { vitalsLine } from "@/lib/er-scores";
+import { PATHWAYS, REEVAL } from "@/lib/er-pathways";
+import { activatePathway, closePathway, pathwayStep } from "../pathway-actions";
+
+export const metadata = { title: "Passage aux urgences" };
+export const dynamic = "force-dynamic";
+const OK: Record<string, string> = { filiere: "Filière activée : le chronomètre est lancé.", etape: "Étape tracée.", close: "Filière close." };
+
+export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
+  const staff = await requireRole(["admin", "medecin", "infirmier", "accueil", "direction"]);
+  const { id } = await params;
+  const sp = await searchParams;
+  const supabase = await createClient();
+  const { data: v } = await supabase.from("er_visits").select("*, patient:patients(id, first_name, last_name, file_number, birth_date, sex, allergies), doctor:profiles!er_visits_doctor_id_fkey(full_name)").eq("id", id).maybeSingle();
+  if (!v) notFound();
+  const { data: paths } = await supabase.from("er_pathways").select("*").eq("er_visit_id", id).order("activated_at");
+  const p = v.patient as { id: string; first_name: string; last_name: string; file_number: string; birth_date: string | null; sex: string | null; allergies: string[] };
+  const clinical = can(staff, ["admin", "medecin", "infirmier"]);
+  const doctor = can(staff, ["admin", "medecin"]);
+  const open = v.status !== "sorti";
+  const lastEval = v.reevaluated_at ?? v.arrived_at;
+  const reevalLate = open && minutesSince(lastEval) > REEVAL[v.triage];
+  const used = new Set((paths ?? []).map((w) => w.kind));
+  const t0 = (w: { activated_at: string }) => new Date(w.activated_at).getTime();
+  return (
+    <>
+      <PageHeader title={fullName(p)} subtitle={`${p.file_number}${p.birth_date ? ` · ${age(p.birth_date)} ans` : ""} · arrivé à ${timeFr(v.arrived_at)} · ${v.complaint}`}
+        actions={<><LinkButton variant="secondary" href={`/patients/${p.id}`}>Dossier</LinkButton><LinkButton variant="secondary" href="/urgences">Urgences</LinkButton></>} />
+      {sp.ok && OK[sp.ok] && <Notice tone="ok">{OK[sp.ok]}</Notice>}
+      {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
+      <div className="mb-6 flex flex-wrap gap-2 text-sm" data-er-head>
+        <Badge tone={TRIAGE[v.triage].tone}>{TRIAGE[v.triage].label}</Badge>
+        <Badge tone={ER_STATUS[v.status]?.tone}>{ER_STATUS[v.status]?.label}</Badge>
+        {v.revisit_72h && <span data-revisit><Badge tone="warn">Retour en moins de 72 h</Badge></span>}
+        {v.decision_at && open && <Badge tone="warn">En attente d&apos;un lit depuis {minutesSince(v.decision_at)} min</Badge>}
+        {reevalLate && <span data-reeval-late><Badge tone="danger">Réévaluation en retard (cible {REEVAL[v.triage]} min)</Badge></span>}
+        {(p.allergies ?? []).length > 0 && <Badge tone="danger">Allergie : {p.allergies.join(", ")}</Badge>}
+        <span className="text-muted">{vitalsLine(v.vitals)}</span>
+      </div>
+
+      <div className="flex flex-col gap-6">
+        {(paths ?? []).map((w) => {
+          const def = PATHWAYS[w.kind];
+          const steps = w.steps as Record<string, { at: string; value: string | null; note: string | null }>;
+          const elapsed = Math.round((Date.now() - t0(w)) / 60000);
+          return (
+            <Card key={w.id} title={`Filière ${def.label}`} actions={<span className="flex items-center gap-2 text-sm">{w.source === "samu" && <Badge>Pré-alerte SAMU</Badge>}<Badge tone={w.status === "actif" ? "danger" : "neutral"}>{w.status === "actif" ? `${elapsed} min` : "Close"}</Badge></span>}>
+              <div className="flex flex-col gap-2 text-sm" data-pathway={w.kind}>
+                <p className="text-xs text-muted">{def.ref}{w.onset_at ? ` · début des symptômes à ${timeFr(w.onset_at)} (${minutesSince(w.onset_at)} min)` : ""}</p>
+                {def.steps.map((s) => {
+                  const done = steps[s.key];
+                  const mins = done ? Math.round((new Date(done.at).getTime() - t0(w)) / 60000) : null;
+                  const late = s.target !== undefined && (done ? mins! > s.target : elapsed > s.target);
+                  return (
+                    <div key={s.key} className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 ${late ? "border-danger" : "border-line"}`} data-step={s.key} data-done={done ? "1" : "0"}>
+                      <span><b>{s.label}</b>{s.target !== undefined && <span className="text-xs text-muted"> · cible ≤ {s.target} min</span>}</span>
+                      {done ? (
+                        <span className={late ? "text-danger" : "text-ok"}>{timeFr(done.at)} (+{mins} min){done.value ? ` · ${done.value}` : ""}{done.note ? ` · ${done.note}` : ""}</span>
+                      ) : clinical && w.status === "actif" ? (
+                        <form action={pathwayStep.bind(null, id, w.id, s.key)} className="flex flex-wrap items-center gap-1">
+                          {s.value && <Input name="value" placeholder={s.value} className="h-8 w-40 text-xs" />}
+                          {(s.note || s.danger) && <Input name="note" placeholder={s.note ?? "Note"} className="h-8 w-56 text-xs" />}
+                          <Submit variant={s.danger ? "primary" : "secondary"} className="px-3 py-1 text-xs" pendingText="…">Fait</Submit>
+                        </form>
+                      ) : <span className="text-muted">—</span>}
+                    </div>
+                  );
+                })}
+                {w.status === "clos" && <p>Devenir : {w.outcome}</p>}
+                {w.status === "actif" && doctor && (
+                  <form action={closePathway.bind(null, id, w.id)} className="mt-2 flex flex-wrap items-end gap-2">
+                    <Field label="Devenir"><Input name="outcome" placeholder="Hospitalisé en réanimation" className="w-72" /></Field>
+                    <Submit variant="ghost">Clore la filière</Submit>
+                  </form>
+                )}
+              </div>
+            </Card>
+          );
+        })}
+
+        {open && clinical && Object.keys(PATHWAYS).some((k) => !used.has(k)) && (
+          <Card title="Activer une filière temps-dépendante">
+            <form action={activatePathway.bind(null, id)} className="flex flex-wrap items-end gap-3" data-activate>
+              <Field label="Filière"><Select name="kind">{Object.entries(PATHWAYS).filter(([k]) => !used.has(k)).map(([k, d]) => <option key={k} value={k}>{d.label}</option>)}</Select></Field>
+              <Field label="Début des symptômes / accident" hint="Obligatoire pour AVC, coronarien et traumatisme."><Input type="datetime-local" name="onset_at" /></Field>
+              <Submit>Activer et lancer le chronomètre</Submit>
+            </form>
+          </Card>
+        )}
+        <p className="text-sm text-muted">Médecin : {(v.doctor as { full_name: string } | null)?.full_name ?? "—"} · <Link className="text-primary" href="/urgences/indicateurs">Indicateurs des urgences</Link></p>
+      </div>
+    </>
+  );
+}

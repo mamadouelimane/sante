@@ -76,3 +76,13 @@ export async function sendPosition(ambulanceId: string, back: string, f: FormDat
   revalidatePath("/samu");
   redirect(`${back}${back.includes("?") ? "&" : "?"}${error ? "erreur=" + enc(error.message) : "ok=position"}`);
 }
+
+/** Pré-alerte d'une filière temps-dépendante (AVC, coronarien, traumatisé, sepsis, enfant) : elle s'ouvre à l'arrivée. */
+export async function prealert(id: string, f: FormData) {
+  await requireRole([...SAMU]);
+  const supabase = await createClient();
+  const onset = str(f.get("onset_at"));
+  const { error } = await supabase.rpc("samu_prealert", { p_call: id, p_kind: str(f.get("kind")), p_onset: onset ? new Date(`${onset}:00Z`).toISOString() : null });
+  if (error) back(id, `erreur=${enc(error.message)}`);
+  back(id, "ok=prealerte");
+}

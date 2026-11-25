@@ -10,6 +10,7 @@ import { orientPatient, reevaluate, registerArrival, takeCharge, updateEr } from
 import { VitalsFields } from "./vitals-fields";
 import { isChild, vitalsLine } from "@/lib/er-scores";
 import { NEWS_LABEL } from "@/lib/news2";
+import { PATHWAYS, REEVAL, SATURATION } from "@/lib/er-pathways";
 
 export const metadata = { title: "Urgences" };
 const OK: Record<string, string> = { arrivee: "Arrivée enregistrée et triée.", sorti: "Sortie des urgences enregistrée.", maj: "Passage mis à jour.", reevalue: "Réévaluation enregistrée." };
@@ -22,12 +23,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const q = (sp.q ?? "").trim();
   const since = new Date(Date.now() - 24 * 3_600_000).toISOString();
 
-  const [{ data: active }, { data: done }, chosen] = await Promise.all([
-    supabase.from("er_visits").select("id, arrived_at, seen_at, triage, complaint, vitals, box, status, notes, news2, gcs, suggested_triage, reevaluated_at, patient:patients(id, first_name, last_name, file_number, birth_date, allergies), doctor:profiles!er_visits_doctor_id_fkey(full_name)")
+  await supabase.rpc("er_escalate");
+  const [{ data: active }, { data: done }, chosen, { data: sat }, { data: paths }] = await Promise.all([
+    supabase.from("er_visits").select("id, arrived_at, seen_at, triage, complaint, vitals, box, status, notes, news2, gcs, suggested_triage, reevaluated_at, revisit_72h, decision_at, patient:patients(id, first_name, last_name, file_number, birth_date, allergies), doctor:profiles!er_visits_doctor_id_fkey(full_name)")
       .neq("status", "sorti").order("triage").order("arrived_at"),
     supabase.from("er_visits").select("id, arrived_at, seen_at, left_at, triage, orientation").eq("status", "sorti").gte("arrived_at", since),
     sp.patient ? supabase.from("patients").select("id, first_name, last_name, file_number, allergies").eq("id", sp.patient).maybeSingle() : Promise.resolve({ data: null }),
+    supabase.rpc("er_saturation"),
+    supabase.from("er_pathways").select("er_visit_id, kind").eq("status", "actif"),
   ]);
+  const s = (sat ?? {}) as { level?: string; index?: number; boarding?: number; present?: number; beds?: number };
   let matches: { id: string; first_name: string; last_name: string; file_number: string; phone: string | null }[] = [];
   if (q && !chosen.data) {
     const safe = q.replace(/[%,()]/g, " ");
@@ -36,7 +41,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     matches = data ?? [];
   }
   type E = { id: string; arrived_at: string; seen_at: string | null; triage: number; complaint: string; vitals: Record<string, string | number>; box: string | null; status: string; notes: string | null;
-    news2: number | null; gcs: number | null; suggested_triage: number | null; reevaluated_at: string | null;
+    news2: number | null; gcs: number | null; suggested_triage: number | null; reevaluated_at: string | null; revisit_72h: boolean; decision_at: string | null;
     patient: { id: string; first_name: string; last_name: string; file_number: string; birth_date: string | null; allergies: string[] } | null; doctor: { full_name: string } | null };
   const rows = (active ?? []) as unknown as E[];
   const waiting = rows.filter((r) => r.status === "attente");
@@ -53,10 +58,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       <PageHeader title="Urgences" subtitle="Tri à l'arrivée, prise en charge et orientation"
         actions={<><Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/urgences/tableau">Tableau mural</Link>
           <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/urgences/statistiques">Statistiques</Link>
+          <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/urgences/indicateurs">Indicateurs</Link>
           <Link className="rounded-lg border border-red-300 bg-white px-3 py-2 text-sm font-semibold text-red-700" href="/urgences/plan-blanc">Plan blanc</Link></>} />
       {sp.ok && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.soustri && <Notice tone="danger"><span data-soustri={sp.soustri}>Les constantes suggèrent un tri <b>{TRIAGE[Number(sp.soustri)]?.label}</b> ({sp.motifs}) : vérifiez le niveau de tri.</span></Notice>}
-      {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
+      {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
+      {s.level && <div className={`mb-4 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm ${s.level === "saturation" ? "border-danger bg-danger-soft" : s.level === "tension" ? "border-warn bg-warn-soft" : "border-line"}`} data-saturation={s.level}>
+        <Badge tone={SATURATION[s.level].tone}>{SATURATION[s.level].label}</Badge> Indice {s.index} · {s.present} présent(s) pour {s.beds} place(s) · {s.boarding} en attente d&apos;un lit
+        {s.level === "saturation" && <Link className="ml-auto font-semibold text-danger underline" href="/urgences/plan-blanc">Envisager le plan blanc</Link>}
+      </div>}
       <div className="mb-6 grid gap-4 sm:grid-cols-4">
         <Stat label="Présents" value={rows.length} hint={`${waiting.length} en attente`} />
         <Stat label="Délai de tri dépassé" value={late.length} hint="selon le niveau N1 à N5" />
@@ -118,7 +128,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             <tr key={r.id} className={over ? "bg-danger-soft/50" : ""}>
               <Td><Badge tone={TRIAGE[r.triage].tone}>{TRIAGE[r.triage].label}</Badge></Td>
               <Td>
-                {r.patient ? <Link className="font-semibold text-primary" href={`/patients/${r.patient.id}`}>{fullName(r.patient)}</Link> : "—"}
+                {r.patient ? <Link className="font-semibold text-primary" href={`/urgences/${r.id}`} data-er-link>{fullName(r.patient)}</Link> : "—"}
+                <div className="flex flex-wrap gap-1">
+                  {(paths ?? []).filter((w) => w.er_visit_id === r.id).map((w) => <Badge key={w.kind} tone="danger">{PATHWAYS[w.kind].label}</Badge>)}
+                  {r.revisit_72h && <Badge tone="warn">Retour &lt; 72 h</Badge>}
+                  {r.decision_at && <Badge tone="warn">Attend un lit</Badge>}
+                  {r.status !== "attente" && minutesSince(r.reevaluated_at ?? r.arrived_at) > REEVAL[r.triage] && <Badge tone="danger">Réévaluer</Badge>}
+                </div>
                 <div className="text-xs text-muted">{r.patient?.file_number}{r.box ? ` · ${r.box}` : ""}</div>
                 {(r.patient?.allergies ?? []).length > 0 && <div className="text-xs font-semibold text-danger">Allergie : {r.patient!.allergies.join(", ")}</div>}
               </Td>

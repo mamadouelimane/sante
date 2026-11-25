@@ -81,6 +81,7 @@ export async function orientPatient(id: string, f: FormData) {
   if (!orientation) err("Choisissez l'orientation.");
   const { data: v } = await supabase.from("er_visits").select("patient_id, complaint").eq("id", id).single();
   if (orientation === "hospitalisation") {
+    await supabase.from("er_visits").update({ decision_at: new Date().toISOString() }).eq("id", id).is("decision_at", null);
     redirect(`/admissions/nouvelle?patient=${v!.patient_id}&er=${id}&motif=${encodeURIComponent(v!.complaint)}`);
   }
   await supabase.from("er_visits").update({ status: "sorti", orientation, notes: str(f.get("notes")) ?? undefined }).eq("id", id);

@@ -1,0 +1,35 @@
+import { Input, LinkButton, PageHeader, Stat } from "@/components/ui";
+import { requireRole } from "@/lib/session";
+import { createClient } from "@/lib/supabase/server";
+import { dateFr } from "@/lib/format";
+
+export const metadata = { title: "Indicateurs des urgences" };
+export const dynamic = "force-dynamic";
+const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)} %` : "—");
+
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  await requireRole(["admin", "medecin", "infirmier", "direction", "qualite"]);
+  const sp = await searchParams;
+  const to = sp.au ?? new Date().toISOString().slice(0, 10), from = sp.du ?? new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+  const { data } = await (await createClient()).rpc("er_indicators", { p_from: from, p_to: to });
+  const i = (data ?? {}) as Record<string, number | null>;
+  const n = (k: string) => Number(i[k] ?? 0);
+  const m = (k: string, u: string) => (i[k] == null ? "—" : `${String(Math.round(Number(i[k]) * 10) / 10).replace(".", ",")} ${u}`);
+  return (
+    <>
+      <PageHeader title="Indicateurs des urgences" subtitle={`Du ${dateFr(from)} au ${dateFr(to)}`} actions={<><LinkButton variant="secondary" href="/urgences/statistiques">Statistiques</LinkButton><LinkButton variant="secondary" href="/urgences">Urgences</LinkButton></>} />
+      <form className="mb-6 flex flex-wrap items-end gap-2"><Input type="date" name="du" defaultValue={from} aria-label="Du" className="w-auto" /><Input type="date" name="au" defaultValue={to} aria-label="Au" className="w-auto" /><button className="h-10 rounded-[10px] border border-line-strong bg-surface px-3 text-sm font-semibold">Afficher</button></form>
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" data-er-indicators>
+        <Stat label="Passages" value={n("visits")} hint={`${n("admitted")} hospitalisés`} />
+        <Stat label="Sortis en moins de 4 h" value={pct(n("within_4h"), n("left"))} hint={`durée médiane ${m("los_median_h", "h")}`} />
+        <Stat label="Délai médian jusqu'au médecin" value={m("door_to_doctor_median", "min")} />
+        <Stat label="Partis sans soins · retours < 72 h" value={`${pct(n("lwbs"), n("visits"))} · ${pct(n("revisits"), n("visits"))}`} />
+        <Stat label="Attente d'un lit (médiane)" value={m("boarding_median_h", "h")} hint="décision d'hospitaliser → départ" />
+        <Stat label="Sepsis : antibiotique en 1 h" value={pct(n("sepsis_abx_1h"), n("sepsis"))} hint={`${n("sepsis")} sepsis`} />
+        <Stat label="AVC : imagerie (médiane)" value={m("avc_imaging_median", "min")} hint={`${n("avc")} AVC · ${n("avc_thrombolysis")} thrombolyse(s) · délai médian ${m("avc_dtn_median", "min")}`} />
+        <Stat label="Coronarien : ECG en 10 min" value={pct(n("sca_ecg_10"), n("sca"))} hint={`${n("sca")} patient(s)`} />
+        <Stat label="Traumatisés graves" value={n("trauma")} hint={`${n("trauma_txa")} acide tranexamique · ${n("etat")} enfant(s) ETAT · ${n("samu_prealert")} pré-alerte(s) SAMU`} />
+      </div>
+    </>
+  );
+}
