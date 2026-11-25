@@ -11,6 +11,7 @@ import { days, fullName, timeFr } from "@/lib/format";
 import { NEWS_LABEL, news2 } from "@/lib/news2";
 import { CARE_KIND, SLOT_LABEL, type SlotState, dayStart, hhmm, slotAt, slotHours, slotState } from "@/lib/bedside";
 import { checkIdentity, giveDose, logTask, planTask, quickNote, quickVitals, stopTask } from "../actions";
+import { PEWS } from "@/lib/care-safety";
 
 export const metadata = { title: "Chevet — patient" };
 const OK: Record<string, string> = {
@@ -32,14 +33,18 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const since = dayStart().toISOString();
   const [{ data: vit }, { data: items }, { data: admins }, { data: tasks }, { data: logs }] = await Promise.all([
     supabase.from("vitals").select("taken_at, sys, dia, hr, rr, spo2, o2, temp, consciousness, pain").eq("admission_id", id).order("taken_at", { ascending: false }).limit(1),
-    supabase.from("prescription_items").select("id, dose, route, frequency, instructions, drug:drugs(dci, strength, high_risk), prescription:prescriptions!inner(admission_id, status)").eq("prescription.admission_id", id).neq("prescription.status", "annulee"),
+    supabase.from("prescription_items").select("id, dose, route, frequency, instructions, drug:drugs(dci, strength, high_risk, gtin), prescription:prescriptions!inner(admission_id, status)").eq("prescription.admission_id", id).neq("prescription.status", "annulee"),
     supabase.from("med_admins").select("prescription_item_id, slot_at, status, at").eq("admission_id", id).gte("at", since),
     supabase.from("care_tasks").select("id, kind, label, times").eq("admission_id", id).eq("active", true).order("created_at"),
     supabase.from("care_task_logs").select("task_id, slot_at, status, value").eq("admission_id", id).gte("slot_at", since),
   ]);
   const last = vit?.[0];
   const score = last ? news2(last) : null;
-  type It = { id: string; dose: string; route: string; frequency: string; instructions: string | null; drug: { dci: string; strength: string | null; high_risk: boolean } };
+  type It = { id: string; dose: string; route: string; frequency: string; instructions: string | null; drug: { dci: string; strength: string | null; high_risk: boolean; gtin: string | null } };
+  await supabase.rpc("escalate_overdue");
+  const { data: openAlert } = await supabase.from("deterioration_alerts").select("id, source, score, level, due_at, status").eq("admission_id", id).neq("status", "close").order("triggered_at", { ascending: false }).limit(1).maybeSingle();
+  const bd = (a.patient as unknown as { birth_date: string | null }).birth_date;
+  const child = !!bd && (Date.now() - +new Date(bd)) / (365.25 * 864e5) < 16;
   const now = new Date();
   type Row = { it: It; slot: Date | null; state: SlotState; prn: boolean };
   const meds = ((items ?? []) as unknown as It[]).flatMap((it): Row[] => {
@@ -74,6 +79,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {sp.ok && <Notice tone={sp.risque === "eleve" || sp.risque === "moyen" ? "danger" : "ok"}>{OK[sp.ok] ?? "Enregistré."}{sp.news2 ? ` NEWS2 ${sp.news2}${sp.risque === "eleve" || sp.risque === "moyen" ? " : prévenez le médecin." : "."}` : ""}</Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
       {!open && <Notice tone="warn">Séjour terminé : consultation seule.</Notice>}
+      {openAlert && <Notice tone="danger"><span data-alerte-ouverte={openAlert.status}>Alerte {openAlert.source.toUpperCase()} {openAlert.score} {openAlert.status === "ouverte" ? `sans réponse (réponse attendue avant ${timeFr(openAlert.due_at)})` : "prise en charge, examen médical en attente"}. </span><Link className="underline" href="/soins/alertes">Voir les alertes</Link></Notice>}
+      <p className="mb-3 text-sm"><Link className="text-primary" href={`/admissions/${id}/securite`}>Sécurité des soins : évaluations, bilan, dispositifs, appel SBAR</Link></p>
 
       {open && !verified && (
         <form action={checkIdentity.bind(null, id, p.file_number)} className="mb-4 rounded-xl border-2 border-warn bg-warn-soft/40 p-3" data-verifier>
@@ -97,6 +104,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               </div>
               {open && (prn || state === "a_faire" || state === "en_retard") && (
                 <form action={giveDose.bind(null, id, it.id, slot?.toISOString() ?? null)} className="mt-2 flex flex-col gap-2">
+                  <input name="box" className={inp} placeholder={it.drug.gtin ? "Scannez la boîte (code GS1) : obligatoire" : "Scannez la boîte (code GS1)"} aria-label="Code de la boîte" data-box />
                   {!verified && <input name="note" className={inp} placeholder="Justification si bracelet non scanné" />}
                   <div className="grid grid-cols-2 gap-2">
                     <button name="status" value="donne" className="rounded-lg bg-ok px-3 py-3 font-semibold text-white">Donné</button>
@@ -171,6 +179,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <input name="glucose" inputMode="decimal" className={inp} placeholder="Glycémie" aria-label="Glycémie" />
             <select name="consciousness" className={inp} aria-label="Conscience"><option value="A">Alerte</option><option value="C">Confus</option><option value="V">Voix</option><option value="P">Douleur</option><option value="U">Aréactif</option></select>
             <label className="col-span-3 flex items-center gap-2 text-sm"><input type="checkbox" name="o2" value="1" /> Sous oxygène</label>
+            {child && <fieldset className="col-span-3 flex flex-col gap-2 rounded-lg border border-line p-2" data-pews><legend className="px-1 text-sm font-semibold">Score pédiatrique (PEWS)</legend>
+              {PEWS.map((it) => <select key={it.key} name={it.key} className={inp} aria-label={it.label} defaultValue=""><option value="">{it.label} : —</option>{it.options.map((o, k) => <option key={k} value={k}>{it.label} {k} : {o}</option>)}</select>)}
+              <select name="pews_extra" className={inp} aria-label="Majorations" defaultValue="0"><option value="0">Pas de majoration</option><option value="2">Nébulisations ¼ h ou vomissements post-op (+2)</option><option value="4">Les deux (+4)</option></select>
+            </fieldset>}
             <div className="col-span-3"><Submit className="w-full">Enregistrer les constantes</Submit></div>
           </form>
         </section>

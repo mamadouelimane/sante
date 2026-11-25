@@ -36,7 +36,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <SaveOfflinePatients list={offlineList} />
-      <PageHeader title="Soins infirmiers" subtitle="Patients hospitalisés, classés par score de détérioration (NEWS2)" actions={<><LinkButton href="/soins/a-risque">Patients à risque</LinkButton><LinkButton variant="secondary" href="/chevet">Chevet (mobile)</LinkButton><LinkButton variant="secondary" href="/hors-ligne">Saisie hors ligne</LinkButton><LinkButton variant="secondary" href="/secours">Fiche de secours</LinkButton></>} />
+      <PageHeader title="Soins infirmiers" subtitle="Patients hospitalisés, classés par score de détérioration (NEWS2)" actions={<><LinkButton href="/soins/alertes">Alertes</LinkButton><LinkButton variant="secondary" href="/soins/securite">Sécurité des soins</LinkButton><LinkButton variant="secondary" href="/soins/a-risque">Patients à risque</LinkButton><LinkButton variant="secondary" href="/chevet">Chevet (mobile)</LinkButton><LinkButton variant="secondary" href="/hors-ligne">Saisie hors ligne</LinkButton><LinkButton variant="secondary" href="/secours">Fiche de secours</LinkButton></>} />
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <Stat label="Patients hospitalisés" value={rows.length} />
         <Stat label="À risque (NEWS2 ≥ 5 ou un paramètre à 3)" value={atRisk} />

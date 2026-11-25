@@ -7,6 +7,7 @@ import { requireRole } from "@/lib/session";
 import { str } from "@/lib/format";
 import { news2 } from "@/lib/news2";
 import { CARE_KIND, SHIFTS, shiftStart } from "@/lib/bedside";
+import { parseGs1 } from "@/lib/gs1";
 
 const CLIN = ["admin", "medecin", "infirmier"] as const;
 const enc = encodeURIComponent;
@@ -54,13 +55,21 @@ export async function giveDose(adm: string, itemId: string, slot: string | null,
   const note = f.getAll("note").map((x) => String(x).trim()).find(Boolean) ?? null;
   if (status === "donne" && !scanned && !note) back(adm, "erreur=" + enc("Identité non vérifiée : scannez le bracelet avant d'administrer (ou justifiez)."));
   if (status !== "donne" && !note) back(adm, "erreur=" + enc("Indiquez le motif."));
+  // double scan : la boîte GS1 doit correspondre au médicament prescrit (vérifié aussi en base)
+  const box = String(f.get("box") ?? "").trim();
+  let boxFields: Record<string, unknown> = {};
+  if (status === "donne" && box) {
+    const g = parseGs1(box);
+    if (g.errors.length) back(adm, "erreur=" + enc(`Code de la boîte illisible : ${g.errors.join(", ")}.`));
+    boxFields = { box_scanned: true, box_gtin: g.gtin, box_lot: g.lot, box_expiry: g.expiry };
+  }
   const supabase = await createClient();
   if (slot) {
     const { count } = await supabase.from("med_admins").select("id", { count: "exact", head: true }).eq("prescription_item_id", itemId).eq("slot_at", slot);
     if (count) back(adm, "erreur=" + enc("Ce créneau est déjà tracé."));
   }
   const { error } = await supabase.from("med_admins").insert({
-    clinic_id: staff.clinic_id, admission_id: adm, prescription_item_id: itemId, status, dose: str(f.get("dose")), scanned, note, given_by: staff.id, slot_at: slot,
+    clinic_id: staff.clinic_id, admission_id: adm, prescription_item_id: itemId, status, dose: str(f.get("dose")), scanned, note, given_by: staff.id, slot_at: slot, ...boxFields,
   });
   if (error) back(adm, "erreur=" + enc(error.message));
   back(adm, "ok=dose");
@@ -68,8 +77,9 @@ export async function giveDose(adm: string, itemId: string, slot: string | null,
 
 export async function quickVitals(adm: string, patientId: string, f: FormData) {
   const staff = await requireRole([...CLIN]);
-  const v = { sys: n(f.get("sys")), dia: n(f.get("dia")), hr: n(f.get("hr")), rr: n(f.get("rr")), spo2: n(f.get("spo2")), o2: f.get("o2") === "1", temp: n(f.get("temp")), consciousness: str(f.get("consciousness")) ?? "A", pain: n(f.get("pain")), glucose: n(f.get("glucose")) };
-  if ([v.sys, v.hr, v.rr, v.spo2, v.temp].every((x) => x === null)) back(adm, "erreur=" + enc("Saisissez au moins une constante."));
+  const v = { sys: n(f.get("sys")), dia: n(f.get("dia")), hr: n(f.get("hr")), rr: n(f.get("rr")), spo2: n(f.get("spo2")), o2: f.get("o2") === "1", temp: n(f.get("temp")), consciousness: str(f.get("consciousness")) ?? "A", pain: n(f.get("pain")), glucose: n(f.get("glucose")),
+    pews_behaviour: n(f.get("pews_behaviour")), pews_cardio: n(f.get("pews_cardio")), pews_resp: n(f.get("pews_resp")), pews_extra: n(f.get("pews_extra")) };
+  if ([v.sys, v.hr, v.rr, v.spo2, v.temp, v.pews_behaviour].every((x) => x === null)) back(adm, "erreur=" + enc("Saisissez au moins une constante."));
   const s = news2(v);
   const supabase = await createClient();
   const { error } = await supabase.from("vitals").insert({ ...v, news2: s.score, clinic_id: staff.clinic_id, patient_id: patientId, admission_id: adm, taken_by: staff.id });
