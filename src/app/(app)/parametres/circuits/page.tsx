@@ -45,7 +45,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                   <Field label="Étape"><Input name="label" placeholder="Visa de la direction" required /></Field>
                   <Field label="Validée par"><Select name="who" required defaultValue="">
                     <option value="">—</option>
-                    {type !== "document" && <option value="chef">Chef du service concerné</option>}
+                    {!["document", "communication_externe"].includes(type) && <option value="chef">Chef du service concerné</option>}
                     <optgroup label="Rôle">{ALL_ROLES.map((r) => <option key={r} value={`role:${r}`}>{ROLE_LABEL[r]}</option>)}</optgroup>
                     <optgroup label="Personne">{(people ?? []).map((p) => <option key={p.id} value={`user:${p.id}`}>{p.full_name}</option>)}</optgroup>
                   </Select></Field>

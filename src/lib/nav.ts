@@ -58,6 +58,7 @@ export const NAV: { href: string; label: string; icon: string; roles: Role[] }[]
   { href: "/sterilisation", label: "Stérilisation", icon: "◎", roles: ["admin", "medecin", "infirmier", "technique", "qualite", "direction"] },
   { href: "/restauration", label: "Restauration", icon: "◔", roles: ["admin", "medecin", "infirmier", "technique", "direction"] },
   { href: "/hygiene", label: "Hygiène des locaux", icon: "✧", roles: ["admin", "qualite", "technique", "infirmier", "medecin", "direction"] },
+  { href: "/communication", label: "Communication", icon: "✉", roles: ALL_ROLES },
   { href: "/mon-espace", label: "Mon espace", icon: "☻", roles: ALL_ROLES },
   { href: "/formation", label: "Formation à l'outil", icon: "✎", roles: ALL_ROLES },
   { href: "/formation-continue", label: "Formation continue", icon: "✎", roles: ALL_ROLES },
@@ -81,7 +82,7 @@ export const SPACES: { key: SpaceKey; label: string; en: string; hrefs: string[]
   { key: "administration", label: "Administration", en: "Administration", hrefs: ["/parametres", "/securite", "/formation", "/support", "/modules"] },
 ];
 /** Entrées communes en tête du menu. */
-export const TOP_HREFS = ["/", "/patients"];
+export const TOP_HREFS = ["/", "/patients", "/communication"];
 export function spaceOf(path: string) {
   return SPACES.find((s) => s.hrefs.some((h) => path === h || path.startsWith(h + "/")));
 }

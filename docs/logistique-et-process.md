@@ -17,3 +17,10 @@ Circuits génériques, configurés par l'administrateur pour les **demandes inte
 - **Cartographie** : processus de pilotage, de réalisation (du besoin du patient à sa prise en charge) et support, chacun avec un pilote, sa finalité, ses entrées et sorties.
 - **Indicateurs** avec cible et mesures mensuelles, **risques** cotés (probabilité × gravité), **revues de processus**, rattachement des événements indésirables et du plan d'actions qualité.
 - **Documents qualité** (politiques, procédures, modes opératoires, protocoles, instructions, formulaires) : rédaction, circuit de validation, publication, diffusion aux rôles et services concernés, **lecture signée**, taux de lecture, révision à échéance avec historique des versions.
+
+# Communication (lot 101, `/communication`)
+- **Messagerie interne** : conversations directes, groupes de travail, fil de chaque service (membres = agents rattachés au service), non-lus sur Ma journée. Pas de données patient identifiantes : le dossier patient reste le lieu des échanges cliniques.
+- **Réunions** : convocation (notification), réponse présent/excusé, ordre du jour, présences, compte rendu rédigé par le secrétaire de séance puis diffusé, actions avec responsable et échéance, documents joints.
+- **Courrier** : registre arrivé (CA) et départ (CD) ; le bureau du courrier (direction, secrétariat, communication) enregistre avec le scan, impute à un service ou une personne avec une consigne et une échéance ; le destinataire prépare la réponse, signée par le circuit « courrier départ », puis expédiée ; le courrier d'origine passe à « répondu ». Courrier confidentiel réservé à la direction et au destinataire.
+- **Notes et informations** : notes de service, notes administratives, circulaires, décisions, informations ; validation par le circuit « notes », numérotation à la publication (NS-2026-001…), diffusion ciblée (rôles, service), accusé de lecture et taux de lecture, épinglage, archivage.
+- **Communication externe** : plan de communication (communiqués, presse, réseaux sociaux, site, radio, affichage, SMS, événements), validation, publication avec lien et audience.

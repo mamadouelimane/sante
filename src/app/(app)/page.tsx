@@ -74,12 +74,19 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   ]) : [null, null];
   const toApprove = (await myPendingApprovals(supabase, staff)).length;
   const toRead = ((await supabase.rpc("my_unread_qdocs")).data ?? []).length;
+  const [{ data: chatUnread }, { data: notesUnread }, { count: mailMine }] = await Promise.all([
+    supabase.rpc("chat_unread"), supabase.rpc("my_unread_notes"),
+    supabase.from("mail_items").select("id", { count: "exact", head: true }).eq("assignee_id", staff.id).in("status", ["impute", "en_traitement"]),
+  ]);
   const toPrepare = can(staff, ["admin", "achats"]) ? (await supabase.from("requisitions").select("id", { count: "exact", head: true }).eq("status", "validee")).count ?? 0 : null;
   const todo: { n: number; label: string; hint: string; href: string; urgent?: boolean }[] = [
     ...(crit ? [{ n: crit, label: crit > 1 ? "Alertes critiques" : "Alerte critique", hint: "Résultats et événements à prendre en compte", href: "/notifications", urgent: true }] : []),
     ...(toValidate !== null ? [{ n: toValidate, label: "Résultats à valider", hint: "Validation biologique", href: "/labo" }] : []),
     ...(toDispense !== null ? [{ n: toDispense, label: "Ordonnances à délivrer", hint: "Pharmacie", href: "/pharmacie" }] : []),
     ...(toApprove ? [{ n: toApprove, label: "Validations en attente", hint: "Demandes, commandes et documents à valider", href: "/validations" }] : []),
+    ...((notesUnread ?? []).length ? [{ n: (notesUnread ?? []).length, label: "Notes de service à lire", hint: "Notes et informations qui vous sont adressées", href: "/communication/notes" }] : []),
+    ...(Number(chatUnread ?? 0) ? [{ n: Number(chatUnread), label: "Conversations non lues", hint: "Messagerie interne", href: "/communication/messages" }] : []),
+    ...(mailMine ? [{ n: mailMine, label: "Courriers à traiter", hint: "Imputés à vous", href: "/communication/courrier?vue=moi" }] : []),
     ...(toRead ? [{ n: toRead, label: "Procédures à lire", hint: "Nouveaux documents qualité qui vous concernent", href: "/process/documents?vue=a-lire" }] : []),
     ...(toPrepare !== null ? [{ n: toPrepare, label: "Demandes des services à préparer", hint: "Magasin central", href: "/logistique" }] : []),
     ...(secForm !== null ? [{ n: secForm, label: "Comptes rendus à mettre en forme", hint: "Dictées et brouillons confiés par les médecins", href: "/secretariat?vue=comptes-rendus" }] : []),

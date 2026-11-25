@@ -17,6 +17,9 @@ export const APPROVAL_TYPE: Record<string, { label: string; hint: string }> = {
   demande_achat: { label: "Demandes d'achat", hint: "Besoins à acheter auprès d'un fournisseur" },
   bon_commande: { label: "Bons de commande", hint: "Engagement de dépense envoyé au fournisseur" },
   document: { label: "Documents qualité", hint: "Procédures, modes opératoires, protocoles avant diffusion" },
+  courrier_sortant: { label: "Courrier départ", hint: "Signature des courriers avant expédition" },
+  note: { label: "Notes de service et informations", hint: "Validation avant publication et diffusion au personnel" },
+  communication_externe: { label: "Communication externe", hint: "Communiqués, publications et campagnes avant diffusion" },
 };
 export const APPROVAL_STATUS: Record<string, { label: string; tone: "neutral" | "ok" | "warn" | "danger" }> = {
   en_attente: { label: "En attente", tone: "warn" }, approuve: { label: "Validé", tone: "ok" }, rejete: { label: "Refusé", tone: "danger" }, annule: { label: "Sans objet", tone: "neutral" },
