@@ -12,7 +12,7 @@ const KINDS = ["medicament", "consommable", "piece", "equipement", "autre"];
 
 /** Lignes saisies dans un formulaire : catalogue « drug:<id> » ou « part:<id> », ou libellé libre. */
 function readLines(f: FormData, priceField: string, n = 10) {
-  const lines: { kind: string; label: string; quantity: number; price: number; drug_id: string | null; spare_part_id: string | null }[] = [];
+  const lines: { kind: string; label: string; quantity: number; price: number; drug_id: string | null; spare_part_id: string | null; article_id: string | null }[] = [];
   for (let i = 0; i < n; i++) {
     const cat = String(f.get(`cat_${i}`) ?? "");
     const [ck, cid, ...rest] = cat.split("|");
@@ -23,9 +23,10 @@ function readLines(f: FormData, priceField: string, n = 10) {
     let kind = String(f.get(`kind_${i}`) ?? "consommable");
     if (ck === "drug") kind = "medicament";
     if (ck === "part") kind = "piece";
+    if (ck === "art" && !["consommable", "equipement", "autre"].includes(kind)) kind = "consommable";
     if (!label || quantity <= 0) throw new Error(`Ligne ${i + 1} : article et quantité obligatoires.`);
     lines.push({ kind: KINDS.includes(kind) ? kind : "autre", label, quantity, price: Math.max(0, toInt(f.get(`${priceField}_${i}`))),
-      drug_id: ck === "drug" ? cid : null, spare_part_id: ck === "part" ? cid : null });
+      drug_id: ck === "drug" ? cid : null, spare_part_id: ck === "part" ? cid : null, article_id: ck === "art" ? cid : null });
   }
   if (!lines.length) throw new Error("Ajoutez au moins un article.");
   return lines;
@@ -38,7 +39,7 @@ export async function submitRequest(f: FormData) {
   try { lines = readLines(f, "price"); } catch (e) { redirect(`/achats/demandes/nouvelle?erreur=${msg((e as Error).message)}`); }
   const { data, error } = await supabase.rpc("submit_purchase_request", {
     p_department: str(f.get("department_id")), p_justification: str(f.get("justification")) ?? "", p_needed: date(f.get("needed_by")), p_urgent: f.get("urgent") === "1",
-    p_items: lines!.map((l) => ({ kind: l.kind, label: l.label, quantity: l.quantity, estimated_price: l.price, drug_id: l.drug_id ?? "", spare_part_id: l.spare_part_id ?? "" })),
+    p_items: lines!.map((l) => ({ kind: l.kind, label: l.label, quantity: l.quantity, estimated_price: l.price, drug_id: l.drug_id ?? "", spare_part_id: l.spare_part_id ?? "", article_id: l.article_id ?? "" })),
   });
   if (error) redirect(`/achats/demandes/nouvelle?erreur=${msg(error.message)}`);
   redirect(`/achats/demandes/${data}?ok=envoyee`);
@@ -69,11 +70,11 @@ export async function createOrder(f: FormData) {
   if (!supplier) redirect(`/achats/commandes/nouvelle?erreur=${msg("Choisissez le fournisseur.")}`);
   const { data: o, error } = await supabase.from("purchase_orders").insert({
     clinic_id: staff.clinic_id, supplier_id: supplier, department_id: str(f.get("department_id")), expected_date: date(f.get("expected_date")),
-    notes: str(f.get("notes")), created_by: staff.id,
+    notes: str(f.get("notes")), created_by: staff.id, store_id: lines!.some((l) => l.article_id) ? str(f.get("store_id")) : null,
   }).select("id").single();
   if (error) redirect(`/achats/commandes/nouvelle?erreur=${msg(error.message)}`);
   const { error: el } = await supabase.from("purchase_order_items").insert(lines!.map((l) => ({
-    clinic_id: staff.clinic_id, order_id: o!.id, kind: l.kind, label: l.label, quantity: l.quantity, unit_price: l.price, drug_id: l.drug_id, spare_part_id: l.spare_part_id,
+    clinic_id: staff.clinic_id, order_id: o!.id, kind: l.kind, label: l.label, quantity: l.quantity, unit_price: l.price, drug_id: l.drug_id, spare_part_id: l.spare_part_id, article_id: l.article_id,
   })));
   if (el) redirect(`/achats/commandes/${o!.id}?erreur=${msg(el.message)}`);
   redirect(`/achats/commandes/${o!.id}?ok=creee`);

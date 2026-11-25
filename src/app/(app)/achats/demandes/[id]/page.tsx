@@ -7,6 +7,7 @@ import { dateFr, dateTimeFr, fcfa } from "@/lib/format";
 import { PURCHASING, PURCHASING_VIEW } from "@/lib/types";
 import { ITEM_KIND, REQ_STATUS } from "@/lib/purchasing";
 import { PurchasingNav } from "../../nav";
+import { ApprovalTrail } from "@/components/approval-trail";
 import { decideRequest, orderFromRequest } from "../../actions";
 
 export const metadata = { title: "Demande d'achat" };
@@ -28,6 +29,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   ]);
   const dep = r.department as { code: string | null; name: string } | null;
   const who = (x: unknown) => (x as { full_name: string } | null)?.full_name ?? "—";
+  const [{ count: inCircuit }, { count: circuitDone }] = await Promise.all([
+    supabase.from("approvals").select("id", { count: "exact", head: true }).eq("object_type", "demande_achat").eq("object_id", id).eq("status", "en_attente"),
+    supabase.from("approvals").select("id", { count: "exact", head: true }).eq("object_type", "demande_achat").eq("object_id", id).in("status", ["approuve", "rejete"]),
+  ]);
   return (
     <>
       <PageHeader title={`Demande ${r.number}`} subtitle={`${dep?.name ?? "Sans service"} · ${who(r.requester)} · ${dateTimeFr(r.created_at)}`} />
@@ -47,7 +52,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         {items.map((i) => <tr key={i.id}><Td className="text-sm">{ITEM_KIND[i.kind]}</Td><Td>{i.label}</Td><Td>{i.quantity}</Td><Td className="tabular-nums">{fcfa(i.estimated_price)}</Td><Td className="tabular-nums">{fcfa(i.quantity * Number(i.estimated_price))}</Td></tr>)}
       </Table>
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
-        {r.status === "soumise" && can(staff, ["admin", "direction", "achats"]) && (
+        {(inCircuit ?? 0) + (circuitDone ?? 0) > 0 && <Card title="Circuit de validation"><ApprovalTrail type="demande_achat" id={id} /></Card>}
+        {r.status === "soumise" && !inCircuit && can(staff, ["admin", "direction", "achats"]) && (
           <Card title="Décision">
             <div className="flex flex-wrap gap-3">
               <form action={decideRequest.bind(null, id, true)}><Button data-approve-request>Approuver</Button></form>

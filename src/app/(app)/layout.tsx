@@ -26,6 +26,8 @@ const ACTIONS: { label: string; href: string; roles: Role[] }[] = [
   { label: "Ouvrir la caisse", href: "/caisse", roles: ["admin", "caisse", "accueil"] },
   { label: "Voir les lits libres", href: "/lits", roles: ["admin", "medecin", "infirmier", "accueil", "direction"] },
   { label: "Qui est de garde ?", href: "/garde", roles: ["admin", "medecin", "infirmier", "accueil", "labo", "caisse", "pharmacie", "direction", "imagerie", "technique", "comptable", "rh", "achats", "qualite"] },
+  { label: "Commander au magasin central", href: "/logistique/demandes/nouvelle", roles: ["admin", "medecin", "infirmier", "accueil", "labo", "caisse", "pharmacie", "direction", "imagerie", "technique", "comptable", "rh", "achats", "qualite", "secretariat"] },
+  { label: "Mes validations en attente", href: "/validations", roles: ["admin", "medecin", "infirmier", "direction", "achats", "comptable", "qualite"] },
   { label: "Signaler un problème au support", href: "/support/nouvelle", roles: ["admin", "medecin", "infirmier", "accueil", "labo", "caisse", "pharmacie", "direction", "imagerie", "technique", "comptable", "rh", "achats", "qualite"] },
 ];
 

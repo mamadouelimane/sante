@@ -7,6 +7,7 @@ import { dateFr, dateTimeFr, fcfa, todayISO } from "@/lib/format";
 import { PURCHASING, PURCHASING_VIEW } from "@/lib/types";
 import { ITEM_KIND, PO_STATUS, type Matching } from "@/lib/purchasing";
 import { PurchasingNav } from "../../nav";
+import { ApprovalTrail } from "@/components/approval-trail";
 import { approveOrder, cancelOrder, invoiceOrder, receiveOrder, removeOrderLine, sendOrder, submitOrder, updateOrderLine } from "../../actions";
 
 export const metadata = { title: "Bon de commande" };
@@ -41,6 +42,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const editable = can(staff, PURCHASING) && ["brouillon", "a_approuver"].includes(o.status);
   const receivable = can(staff, ["admin", "achats", "pharmacie", "technique"]) && ["envoye", "partiel"].includes(o.status);
   const toInvoice = Number(M.recu) - Number(M.facture);
+  const [{ count: inCircuit }, { count: circuitDone }] = await Promise.all([
+    supabase.from("approvals").select("id", { count: "exact", head: true }).eq("object_type", "bon_commande").eq("object_id", id).eq("status", "en_attente"),
+    supabase.from("approvals").select("id", { count: "exact", head: true }).eq("object_type", "bon_commande").eq("object_id", id).in("status", ["approuve", "rejete"]),
+  ]);
   return (
     <>
       <PageHeader title={`Bon de commande ${o.number}`} subtitle={`${sup.name} · ${dateFr(o.order_date)}${dep ? ` · ${dep.name}` : ""}`}
@@ -56,7 +61,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </div>
       <div className="mb-4 flex flex-wrap gap-3">
         {o.status === "brouillon" && can(staff, PURCHASING) && <form action={submitOrder.bind(null, id)}><Button data-submit-order>Soumettre la commande</Button></form>}
-        {o.status === "a_approuver" && can(staff, ["admin", "direction"]) && <>
+        {o.status === "a_approuver" && !inCircuit && can(staff, ["admin", "direction"]) && <>
           <form action={approveOrder.bind(null, id, true)}><Button data-visa>Viser la commande</Button></form>
           <form action={approveOrder.bind(null, id, false)}><Button variant="secondary">Renvoyer en brouillon</Button></form></>}
         {o.status === "approuve" && can(staff, PURCHASING) && <form action={sendOrder.bind(null, id)}><Button data-send-order>Marquer comme envoyée au fournisseur</Button></form>}
@@ -64,6 +69,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <form action={cancelOrder.bind(null, id)}><Button variant="ghost">Annuler la commande</Button></form>}
         {req && <span className="self-center text-sm text-muted">Issue de la demande <Link className="text-primary" href={`/achats/demandes/${req.id}`}>{req.number}</Link></span>}
       </div>
+      {(inCircuit ?? 0) + (circuitDone ?? 0) > 0 && <Card title="Circuit de validation" className="mb-4"><ApprovalTrail type="bon_commande" id={id} /></Card>}
       <Table head={["Nature", "Article", "Compte", "Quantité", "Prix unitaire", "Montant", "Reçu", ""]}>
         {items.map((i) => (
           <tr key={i.id} data-line={i.label}>

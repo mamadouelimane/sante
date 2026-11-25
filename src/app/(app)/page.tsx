@@ -1,3 +1,4 @@
+import { myPendingApprovals } from "@/lib/approvals";
 import Link from "next/link";
 import { Badge, Card, LinkButton, Notice, PageHeader, Stat, Table, Td } from "@/components/ui";
 import { can, getStaff } from "@/lib/session";
@@ -71,10 +72,16 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     cnt(true, () => supabase.from("clinical_reports").select("id", { count: "exact", head: true }).in("department_id", secDepts).eq("workflow", "a_mettre_en_forme")),
     cnt(true, () => supabase.from("clinical_reports").select("id", { count: "exact", head: true }).in("department_id", secDepts).eq("workflow", "a_envoyer")),
   ]) : [null, null];
+  const toApprove = (await myPendingApprovals(supabase, staff)).length;
+  const toRead = ((await supabase.rpc("my_unread_qdocs")).data ?? []).length;
+  const toPrepare = can(staff, ["admin", "achats"]) ? (await supabase.from("requisitions").select("id", { count: "exact", head: true }).eq("status", "validee")).count ?? 0 : null;
   const todo: { n: number; label: string; hint: string; href: string; urgent?: boolean }[] = [
     ...(crit ? [{ n: crit, label: crit > 1 ? "Alertes critiques" : "Alerte critique", hint: "Résultats et événements à prendre en compte", href: "/notifications", urgent: true }] : []),
     ...(toValidate !== null ? [{ n: toValidate, label: "Résultats à valider", hint: "Validation biologique", href: "/labo" }] : []),
     ...(toDispense !== null ? [{ n: toDispense, label: "Ordonnances à délivrer", hint: "Pharmacie", href: "/pharmacie" }] : []),
+    ...(toApprove ? [{ n: toApprove, label: "Validations en attente", hint: "Demandes, commandes et documents à valider", href: "/validations" }] : []),
+    ...(toRead ? [{ n: toRead, label: "Procédures à lire", hint: "Nouveaux documents qualité qui vous concernent", href: "/process/documents?vue=a-lire" }] : []),
+    ...(toPrepare !== null ? [{ n: toPrepare, label: "Demandes des services à préparer", hint: "Magasin central", href: "/logistique" }] : []),
     ...(secForm !== null ? [{ n: secForm, label: "Comptes rendus à mettre en forme", hint: "Dictées et brouillons confiés par les médecins", href: "/secretariat?vue=comptes-rendus" }] : []),
     ...(secSend !== null ? [{ n: secSend, label: "Comptes rendus à envoyer", hint: "Signés par le médecin", href: "/secretariat?vue=comptes-rendus" }] : []),
     ...(drafts !== null ? [{ n: drafts, label: "Comptes rendus à signer", hint: "Vos brouillons", href: "/comptes-rendus" }] : []),

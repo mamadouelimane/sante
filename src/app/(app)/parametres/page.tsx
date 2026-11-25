@@ -55,7 +55,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             <form action={seedCatalog}><Submit variant="secondary">Charger le catalogue</Submit></form>
           </Card>
         )}
-        <LinkButton variant="secondary" href="/parametres/personnel">Gérer le personnel →</LinkButton>
+        <LinkButton variant="secondary" href="/parametres/personnel">Gérer le personnel →</LinkButton> <LinkButton variant="secondary" href="/parametres/circuits">Circuits de validation →</LinkButton>
       </div>
     </div>
   );
