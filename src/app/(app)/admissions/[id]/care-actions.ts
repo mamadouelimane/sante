@@ -60,3 +60,18 @@ export async function assessNutrition(id: string, patientId: string, f: FormData
   revalidatePath(`/admissions/${id}/nutrition`);
   go(id, "nutrition", "ok=evaluation");
 }
+
+/** Lot 113 : fiche quotidienne de réanimation (SOFA, paquets de prévention, ABCDEF). */
+export async function saveIcuDay(id: string, f: FormData) {
+  await requireRole(["admin", "medecin", "infirmier"]);
+  const p: Record<string, unknown> = {};
+  for (const k of ["pf_ratio", "platelets", "bilirubin", "cardio", "gcs", "creatinine", "urine_ml", "mobility"]) p[k] = num(f.get(k));
+  for (const k of ["ventilated", "hob", "sat", "oral_care", "cuff", "pud", "dvt", "pain_assessed", "family"]) p[k] = f.get(k) === "on";
+  for (const k of ["cvc_needed", "urinary_needed"]) { const v = str(f.get(k)); p[k] = v === "oui" ? true : v === "non" ? false : null; }
+  p.sbt_result = str(f.get("sbt_result")); p.sbt_reason = str(f.get("sbt_reason")); p.cam_icu = str(f.get("cam_icu")); p.goals = str(f.get("goals"));
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("icu_day_save", { p_admission: id, p_day: str(f.get("day")) ?? new Date().toISOString().slice(0, 10), p });
+  if (error) go(id, "reanimation", `erreur=${enc(msg(error.message))}`);
+  revalidatePath(`/admissions/${id}/reanimation`);
+  go(id, "reanimation", "ok=fiche");
+}
