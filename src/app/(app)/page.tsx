@@ -4,7 +4,7 @@ import { can, getStaff } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { fcfa, fullName, timeFr, todayISO } from "@/lib/format";
 import { APPT_STATUS, OPD_STATUS } from "@/lib/labels";
-import { BILLING, FRONT, LAB_ROLES } from "@/lib/types";
+import { BILLING, CLINICAL, FRONT, LAB_ROLES, type Role } from "@/lib/types";
 
 // Raccourcis de la page d'accueil, par rôle : chacun arrive directement sur ses espaces de travail.
 const SHORTCUTS: Record<string, [string, string, string][]> = {
@@ -55,6 +55,25 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const seen = q.filter((v) => v.status === "terminee").length;
   const cash = ((pays.data ?? []) as { amount: number }[]).reduce((s, p) => s + p.amount, 0);
 
+  // « À faire » : ce qui attend l'agent, selon son rôle ; chaque carte mène directement au travail
+  const cnt = async (on: boolean, q: () => PromiseLike<{ count: number | null }>) => (on ? (await q()).count ?? 0 : null);
+  const [crit, drafts, threads, toValidate, toDispense, support] = await Promise.all([
+    cnt(true, () => supabase.from("notifications").select("id", { count: "exact", head: true }).eq("level", "critical").is("acknowledged_at", null)),
+    cnt(can(staff, [...CLINICAL, "imagerie"] as Role[]), () => supabase.from("clinical_reports").select("id", { count: "exact", head: true }).eq("status", "brouillon").eq("author_id", staff.id)),
+    cnt(can(staff, ["admin", "medecin", "infirmier", "accueil"]), () => supabase.from("message_threads").select("id", { count: "exact", head: true }).eq("status", "ouvert").eq("staff_unread", true)),
+    cnt(staff.role === "labo" || !!staff.extra_roles?.includes("labo"), () => supabase.from("lab_orders").select("id", { count: "exact", head: true }).eq("status", "resultats")),
+    cnt(can(staff, ["pharmacie"]), () => supabase.from("prescriptions").select("id", { count: "exact", head: true }).in("status", ["a_dispenser", "partielle"])),
+    cnt(staff.role === "admin", () => supabase.from("support_tickets").select("id", { count: "exact", head: true }).eq("status", "attente_client")),
+  ]);
+  const todo: { n: number; label: string; hint: string; href: string; urgent?: boolean }[] = [
+    ...(crit ? [{ n: crit, label: crit > 1 ? "Alertes critiques" : "Alerte critique", hint: "Résultats et événements à prendre en compte", href: "/notifications", urgent: true }] : []),
+    ...(toValidate !== null ? [{ n: toValidate, label: "Résultats à valider", hint: "Validation biologique", href: "/labo" }] : []),
+    ...(toDispense !== null ? [{ n: toDispense, label: "Ordonnances à délivrer", hint: "Pharmacie", href: "/pharmacie" }] : []),
+    ...(drafts !== null ? [{ n: drafts, label: "Comptes rendus à signer", hint: "Vos brouillons", href: "/comptes-rendus" }] : []),
+    ...(threads !== null ? [{ n: threads, label: "Messages de patients", hint: "Portail, SMS et WhatsApp", href: "/messagerie?vue=a-traiter" }] : []),
+    ...(support ? [{ n: support, label: "Réponses du support", hint: "Demandes qui attendent votre retour", href: "/support" }] : []),
+  ];
+
   const lastBackup = staff.role === "admin"
     ? (await supabase.from("backup_runs").select("created_at").eq("kind", "sauvegarde").eq("ok", true).order("created_at", { ascending: false }).limit(1).maybeSingle()).data
     : undefined;
@@ -64,7 +83,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     <>
       <PageHeader
         title={`Bonjour, ${greetingName(staff.full_name)}`}
-        subtitle={new Intl.DateTimeFormat("fr-FR", { dateStyle: "full", timeZone: "Africa/Dakar" }).format(new Date())}
+        subtitle={`Ma journée · ${new Intl.DateTimeFormat("fr-FR", { dateStyle: "full", timeZone: "Africa/Dakar" }).format(new Date())}`}
         actions={can(staff, FRONT) && (
           <>
             <LinkButton href="/patients/nouveau">+ Nouveau patient</LinkButton>
@@ -74,6 +93,19 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       />
       {sp.erreur === "acces-refuse" && <Notice tone="danger">Votre rôle ne donne pas accès à cette page.</Notice>}
       {backupLate && <Notice tone="warn">{lastBackup ? "Aucune sauvegarde depuis plus de 7 jours." : "Aucune sauvegarde n'a encore été faite."} <Link className="font-semibold text-primary" href="/parametres/sauvegardes">Sauvegarder maintenant</Link></Notice>}
+
+      {todo.length > 0 && (
+        <section aria-label="À faire" className="mb-6 grid gap-3 sm:grid-cols-2 xl:grid-cols-4" data-todo>
+          {todo.map((t) => (
+            <Link key={t.label} href={t.href} data-todo-item={t.label}
+              className={`group flex flex-col gap-1 rounded-[var(--radius-card)] border bg-surface p-4 transition hover:shadow-[0_6px_20px_rgba(10,25,20,.08)] ${t.urgent ? "border-danger/40" : "border-line hover:border-primary/40"}`}>
+              <span className={`font-[family-name:var(--font-display)] text-[28px] font-bold leading-none tabular-nums ${t.urgent ? "text-danger" : t.n ? "text-ink" : "text-muted"}`}>{t.n}</span>
+              <span className="mt-1 font-semibold">{t.label}</span>
+              <span className="text-xs text-muted">{t.hint}</span>
+            </Link>
+          ))}
+        </section>
+      )}
 
       <div className="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {can(staff, FRONT) && <Stat label="RDV aujourd'hui" value={apptList.length} />}

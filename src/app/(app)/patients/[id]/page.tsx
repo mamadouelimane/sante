@@ -1,7 +1,7 @@
 import { BiometricPanel } from "./biometrie/panel";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Badge, Card, LinkButton, Notice, PageHeader, Table, Td } from "@/components/ui";
+import { Badge, Card, LinkButton, Notice, Table, Td } from "@/components/ui";
 import { Submit } from "@/components/submit";
 import { can, getStaff } from "@/lib/session";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
@@ -15,6 +15,7 @@ import { updatePatient } from "../actions";
 import { PatientFields } from "../patient-form";
 import { addToQueue } from "../../opd/actions";
 import { ProblemList } from "@/components/diagnoses-panel";
+import { MoreActions } from "@/components/shell/more-actions";
 
 const OK: Record<string, string> = { cree: "Patient enregistré.", modifie: "Dossier mis à jour.", rdv: "Rendez-vous créé.", urgence: "Accès d'urgence ouvert pour 4 heures : il est enregistré et sera revu par l'administration.", diagnostic_maj: "Liste des problèmes mise à jour.", responsable: "Responsable enregistré.", responsable_retire: "Responsable retiré.", fusionne: "Dossiers fusionnés : toutes les données sont maintenant sur ce dossier." };
 
@@ -61,67 +62,119 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const update = updatePatient.bind(null, id);
   const queue = addToQueue.bind(null, id);
 
+  const { data: vit } = await supabase.from("vitals").select("taken_at, sys, dia, hr, temp, spo2, weight, news2").eq("patient_id", id).order("taken_at", { ascending: false }).limit(1).maybeSingle();
   const bio = await (async () => {
     const { data: c } = await supabase.from("clinics").select("biometric_mode, biometric_agent_url").eq("id", staff.clinic_id).single();
     if (!c || c.biometric_mode === "desactive") return { mode: "desactive", url: "", enrolled: null };
     const { data: e } = await createServiceClient().from("patient_biometrics").select("finger, simulated, enrolled_at").eq("patient_id", id).maybeSingle();
     return { mode: c.biometric_mode as string, url: c.biometric_agent_url as string, enrolled: e };
   })();
+  const rxList = (rxs.data ?? []) as unknown as Rx[];
+  const activeRx = rxList.filter((r) => !["annulee", "terminee"].includes(r.status)).slice(0, 2).flatMap((r) => r.items.map((i) => i.drug.dci));
+  const lastVisit = ((visits.data ?? []) as unknown as Visit[])[0];
+  const tabs: [string, string][] = [["synthese", "Synthèse"], ["sejours", "Séjours et ordonnances"], ["consultations", "Consultations"], ...(can(staff, LAB_ROLES) || can(staff, [...IMG_ROLES]) ? [["examens", "Examens"] as [string, string]] : []), ["rdv-factures", "Rendez-vous et factures"], ["identite", "Identité et famille"]];
+  const more: { title: string; items: { label: string; href: string; prefetch?: boolean }[] }[] = [
+    { title: "Soins", items: [
+      ...(can(staff, WARD_ROLES) ? [{ label: "Urgences", href: `/urgences?patient=${id}` }] : []),
+      ...(can(staff, ["admin", "medecin", "infirmier"]) ? [{ label: "Référer", href: `/references/nouvelle?patient=${id}` }, { label: "Demander un avis", href: `/telesante/expertise/nouvelle?patient=${id}` }] : []),
+      ...(can(staff, ["admin", "medecin", "accueil"]) ? [{ label: "Téléconsultation", href: `/telesante/nouvelle?patient=${id}` }] : []),
+      ...(can(staff, ["admin", "direction", "medecin", "infirmier", "accueil"]) ? [{ label: "Vaccination", href: `/patients/${id}/vaccination` }] : []),
+      ...(can(staff, ["admin", "medecin", "infirmier", "direction"]) && a !== null && a < 5 ? [{ label: "PCIME", href: `/patients/${id}/pcime` }] : []),
+      ...(can(staff, ["admin", "medecin", "infirmier", "direction"]) ? [{ label: "Programmes", href: `/patients/${id}/programmes` }] : []),
+      ...(can(staff, ["admin", "medecin", "infirmier", "direction"]) && a !== null && a >= 12 && a <= 55 ? [{ label: "Planification familiale", href: `/patients/${id}/planification` }] : []),
+      ...(can(staff, ["admin", "medecin"]) ? [{ label: "Demande de sang", href: `/banque-de-sang/nouvelle?patient=${id}` }] : []),
+      ...(can(staff, ["admin", "pharmacie", "medecin", "infirmier"]) ? [{ label: "Effet indésirable", href: `/pharmacie/vigilance/nouvelle?patient=${id}` }] : []),
+      ...(can(staff, ["admin", "medecin", "infirmier", "accueil"]) && !p.deceased_at && !current ? [{ label: "Pré-admission", href: `/admissions/pre-admissions?patient=${id}` }] : []),
+    ] },
+    { title: "Documents", items: [
+      ...(can(staff, ["admin", "medecin", "infirmier", "imagerie"]) ? [{ label: "Comptes rendus", href: `/comptes-rendus?patient=${id}` }] : []),
+      ...(can(staff, ["admin", "medecin", "infirmier", "accueil"]) ? [{ label: "Certificats et courriers", href: `/patients/${id}/documents` }] : []),
+      ...(can(staff, ["admin", "medecin", "infirmier"]) ? [{ label: "Résumé patient (IPS)", href: `/patients/${id}/ips`, prefetch: false }] : []),
+      ...(can(staff, ["admin", "medecin", "infirmier", "accueil", "labo", "imagerie"]) ? [{ label: "Pièces jointes", href: `/patients/${id}/pieces` }] : []),
+      ...(can(staff, ["admin", "direction", "medecin", "infirmier"]) ? [{ label: "Courbes", href: `/patients/${id}/courbes` }] : []),
+      ...(can(staff, ["admin", "accueil", "medecin", "infirmier", "caisse"]) ? [{ label: "Carte patient", href: `/patients/${id}/carte` }, { label: "Portail patient", href: `/patients/${id}/portail` }] : []),
+      ...(can(staff, ["admin", "medecin", "infirmier", "accueil"]) && !p.deceased_at ? [{ label: "Bracelet", href: `/patients/${id}/bracelet` }] : []),
+    ] },
+    { title: "Administratif", items: [
+      ...(can(staff, ["admin", "accueil", "caisse", "medecin", "infirmier", "direction"]) ? [{ label: "Droits et identité nationale", href: `/patients/${id}/droits` }] : []),
+      ...(can(staff, ["admin", "caisse", "accueil", "medecin"]) ? [{ label: "Devis", href: `/devis/nouveau?patient=${id}` }] : []),
+      ...(can(staff, ["admin", "caisse", "accueil", "direction", "comptable"]) ? [{ label: "Cautions et avoirs", href: `/patients/${id}/avances` }] : []),
+      ...(can(staff, ["admin", "medecin", "qualite"]) ? [{ label: "Intégrité du dossier", href: `/patients/${id}/integrite` }] : []),
+    ] },
+  ];
+  const fact = (k: string, v: React.ReactNode) => <div className="flex justify-between gap-3 py-1.5"><dt className="text-muted">{k}</dt><dd className="text-right font-medium">{v}</dd></div>;
   return (
     <>
-      {p.deceased_at && <p className="mb-3 rounded-lg bg-ink px-3 py-2 text-sm text-white" data-decede>Patient décédé le {new Date(p.deceased_at).toLocaleDateString("fr-FR")}{death ? <> · <Link className="underline" href={`/deces/${death.id}`}>certificat n° {death.number}</Link></> : null}</p>}
-      <PageHeader
-        title={fullName(p)}
-        subtitle={`Dossier ${p.file_number} · ${p.sex === "F" ? "Femme" : p.sex === "M" ? "Homme" : "Sexe non renseigné"}${a !== null ? ` · ${a} ans` : ""}${p.phone ? ` · ${p.phone}` : ""}`}
-        actions={
-          <>
+      {p.deceased_at && <p className="mb-3 rounded-[10px] bg-ink px-3 py-2 text-sm text-white" data-decede>Patient décédé le {new Date(p.deceased_at).toLocaleDateString("fr-FR")}{death ? <> · <Link className="underline" href={`/deces/${death.id}`}>certificat n° {death.number}</Link></> : null}</p>}
+      <div className="grid gap-6 xl:grid-cols-[300px_minmax(0,1fr)]">
+        <aside className="flex h-fit flex-col gap-4 xl:sticky xl:top-24" aria-label="Identité et alertes du patient" data-patient-panel>
+          <section className="rounded-[var(--radius-card)] border border-line bg-surface p-5">
+            <div className="flex items-center gap-3">
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary-soft text-base font-bold text-primary">{`${p.first_name?.[0] ?? ""}${p.last_name?.[0] ?? ""}`.toUpperCase()}</span>
+              <div className="min-w-0">
+                <h1 className="text-[22px] font-bold leading-tight">{fullName(p)}</h1>
+                <p className="text-sm text-muted">{p.sex === "F" ? "Femme" : p.sex === "M" ? "Homme" : "Sexe non renseigné"}{a !== null ? ` · ${a} ans` : ""}{p.birth_date ? ` · ${dateFr(p.birth_date)}` : ""}</p>
+              </div>
+            </div>
+            <dl className="mt-4 divide-y divide-line text-sm">
+              {fact("Dossier", <span className="tabular-nums">{p.file_number}</span>)}
+              {p.national_id && fact("NIN", <span className="tabular-nums">{p.national_id}</span>)}
+              {p.phone && fact("Téléphone", <span className="tabular-nums">{p.phone}</span>)}
+              {fact("Couverture", rights === "ouverts" ? `${payer.data?.name ?? ""} · ${p.coverage_rate} %` : rights === "expires" ? <span className="text-danger">Droits expirés</span> : "Sans prise en charge")}
+              {p.blood_group && fact("Groupe", p.blood_group)}
+            </dl>
+          </section>
+          {((p.allergies ?? []).length > 0 || (p.conditions ?? []).length > 0 || current || rights === "expires") && (
+            <section className="flex flex-col gap-2" aria-label="Alertes">
+              {(p.allergies ?? []).length > 0 && <div className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger" data-allergies><b>Allergies :</b> {(p.allergies as string[]).join(", ")}</div>}
+              {(p.conditions ?? []).length > 0 && <div className="rounded-xl bg-warn-soft px-4 py-3 text-sm text-warn"><b>À surveiller :</b> {(p.conditions as string[]).join(", ")}</div>}
+              {rights === "expires" && <div className="rounded-xl bg-warn-soft px-4 py-3 text-sm text-warn">Droits expirés le {dateFr(p.rights_until)} · {payer.data?.name}</div>}
+              {current && <Link href={`/admissions/${current.id}`} className="rounded-xl bg-primary-soft px-4 py-3 text-sm text-primary"><b>Hospitalisé</b> · {current.ward?.name} · lit {current.bed?.number ?? "—"}</Link>}
+            </section>
+          )}
+          {vit && (
+            <section className="rounded-[var(--radius-card)] border border-line bg-surface p-5">
+              <h2 className="mb-3 text-xs font-semibold text-muted">Dernières constantes · {dateTimeFr(vit.taken_at)}</h2>
+              <div className="grid grid-cols-2 gap-2">
+                {[["Tension", vit.sys ? `${vit.sys}/${vit.dia ?? "?"}` : null, (vit.sys ?? 0) >= 140], ["Pouls", vit.hr, (vit.hr ?? 0) > 110], ["Température", vit.temp ? `${String(vit.temp).replace(".", ",")} °C` : null, (vit.temp ?? 0) >= 38], ["SpO₂", vit.spo2 ? `${vit.spo2} %` : null, (vit.spo2 ?? 100) < 94], ["Poids", vit.weight ? `${String(vit.weight).replace(".", ",")} kg` : null, false], ["NEWS2", vit.news2, (vit.news2 ?? 0) >= 5]]
+                  .filter(([, v]) => v !== null && v !== undefined).slice(0, 4).map(([k, v, bad]) => (
+                    <div key={String(k)} className="rounded-[10px] border border-line px-3 py-2"><div className="text-[11px] text-muted">{k}</div><div className={`font-semibold tabular-nums ${bad ? "text-danger" : ""}`}>{String(v)}</div></div>
+                  ))}
+              </div>
+            </section>
+          )}
+          {activeRx.length > 0 && (
+            <section className="rounded-[var(--radius-card)] border border-line bg-surface p-5 text-sm">
+              <h2 className="mb-2 text-xs font-semibold text-muted">Traitements récents</h2>
+              <ul className="flex flex-col gap-1">{[...new Set(activeRx)].slice(0, 6).map((d) => <li key={d}>{d}</li>)}</ul>
+            </section>
+          )}
+        </aside>
+        <div className="min-w-0">
+          <div className="mb-4 flex flex-wrap items-center gap-2">
             {can(staff, FRONT) && <form action={queue}><Submit variant="secondary" pendingText="…">Mettre en salle d&apos;attente</Submit></form>}
             {can(staff, FRONT) && <LinkButton variant="secondary" href={`/rendez-vous?nouveau=1&patient=${id}`}>+ Rendez-vous</LinkButton>}
-            {can(staff, WARD_ROLES) && !current && <LinkButton variant="secondary" href={`/admissions/nouvelle?patient=${id}`}>Hospitaliser</LinkButton>}
-            {can(staff, WARD_ROLES) && <LinkButton variant="secondary" href={`/urgences?patient=${id}`}>Urgences</LinkButton>}
             {can(staff, ["admin", "medecin"]) && <LinkButton variant="secondary" href={`/prescriptions/nouvelle?patient=${id}`}>Prescrire</LinkButton>}
-            {can(staff, ["admin", "medecin", "infirmier"]) && <LinkButton variant="secondary" href={`/references/nouvelle?patient=${id}`}>Référer</LinkButton>}
-            {can(staff, ["admin", "direction", "medecin", "infirmier", "accueil"]) && <LinkButton variant="secondary" href={`/patients/${id}/vaccination`}>Vaccination</LinkButton>}
-            {can(staff, ["admin", "medecin", "infirmier", "direction"]) && a !== null && a < 5 && <LinkButton variant="secondary" href={`/patients/${id}/pcime`}>PCIME</LinkButton>}
-            {can(staff, ["admin", "medecin", "infirmier", "direction"]) && <LinkButton variant="secondary" href={`/patients/${id}/programmes`}>Programmes</LinkButton>}
-            {can(staff, ["admin", "accueil", "caisse", "medecin", "infirmier", "direction"]) && <LinkButton variant="secondary" href={`/patients/${id}/droits`}>Droits et identité nationale</LinkButton>}
-            {can(staff, ["admin", "medecin", "qualite"]) && <LinkButton variant="secondary" href={`/patients/${id}/integrite`}>Intégrité du dossier</LinkButton>}
-            {can(staff, ["admin", "medecin", "infirmier", "accueil"]) && !p.deceased_at && <LinkButton variant="secondary" href={`/patients/${id}/bracelet`}>Bracelet</LinkButton>}
-            {can(staff, ["admin", "medecin", "infirmier", "accueil"]) && !p.deceased_at && !current && <LinkButton variant="secondary" href={`/admissions/pre-admissions?patient=${id}`}>Pré-admission</LinkButton>}
-            {can(staff, ["admin", "caisse", "accueil", "medecin"]) && <LinkButton variant="secondary" href={`/devis/nouveau?patient=${id}`}>Devis</LinkButton>}
-            {can(staff, ["admin", "caisse", "accueil", "direction", "comptable"]) && <LinkButton variant="secondary" href={`/patients/${id}/avances`}>Cautions et avoirs</LinkButton>}
-            {can(staff, ["admin", "medecin", "accueil"]) && <LinkButton variant="secondary" href={`/telesante/nouvelle?patient=${id}`}>Téléconsultation</LinkButton>}
-            {can(staff, ["admin", "accueil", "medecin", "infirmier", "caisse"]) && <LinkButton variant="secondary" href={`/patients/${id}/portail`}>Portail patient</LinkButton>}
-            {can(staff, ["admin", "accueil", "medecin", "infirmier", "caisse"]) && <LinkButton variant="secondary" href={`/patients/${id}/carte`}>Carte patient</LinkButton>}
-            {can(staff, ["admin", "medecin", "infirmier"]) && <LinkButton variant="secondary" href={`/telesante/expertise/nouvelle?patient=${id}`}>Demander un avis</LinkButton>}
-            {can(staff, ["admin", "pharmacie", "medecin", "infirmier"]) && <LinkButton variant="secondary" href={`/pharmacie/vigilance/nouvelle?patient=${id}`}>Effet indésirable</LinkButton>}
-            {can(staff, ["admin", "medecin"]) && <LinkButton variant="secondary" href={`/banque-de-sang/nouvelle?patient=${id}`}>Demande de sang</LinkButton>}
-            {can(staff, ["admin", "medecin", "infirmier", "accueil", "labo", "imagerie"]) && <LinkButton variant="secondary" href={`/patients/${id}/pieces`}>Pièces jointes</LinkButton>}
-            {can(staff, ["admin", "medecin", "infirmier", "direction"]) && a !== null && a >= 12 && a <= 55 && <LinkButton variant="secondary" href={`/patients/${id}/planification`}>Planification familiale</LinkButton>}
-            {can(staff, ["admin", "direction", "medecin", "infirmier"]) && <LinkButton variant="secondary" href={`/patients/${id}/courbes`}>Courbes</LinkButton>}
-            {can(staff, ["admin", "medecin", "infirmier", "accueil"]) && <LinkButton variant="secondary" href={`/patients/${id}/documents`}>Certificats et courriers</LinkButton>}
-            {can(staff, ["admin", "medecin", "infirmier"]) && <LinkButton variant="secondary" prefetch={false} href={`/patients/${id}/ips`}>Résumé patient (IPS)</LinkButton>}
-            {can(staff, ["admin", "medecin", "infirmier", "imagerie"]) && <LinkButton variant="secondary" href={`/comptes-rendus?patient=${id}`}>Comptes rendus</LinkButton>}
+            {can(staff, WARD_ROLES) && !current && <LinkButton variant="secondary" href={`/admissions/nouvelle?patient=${id}`}>Hospitaliser</LinkButton>}
             {can(staff, BILLING) && <LinkButton href={`/factures/nouvelle?patient=${id}`}>+ Facture</LinkButton>}
-          </>
-        }
-      />
-      {sp.ok && <Notice tone="ok">{OK[sp.ok] ?? "Enregistré."}</Notice>}
-      {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
-      {(p.allergies ?? []).length > 0 && <Notice tone="danger"><b>Allergies :</b> {(p.allergies as string[]).join(", ")}</Notice>}
-      <div className="mb-6 flex flex-wrap gap-2 text-sm">
-        {rights === "ouverts" && <Badge tone="ok">Pris en charge {p.coverage_rate} % · {payer.data?.name}{p.rights_until ? ` · jusqu'au ${dateFr(p.rights_until)}` : ""}</Badge>}
-        {rights === "expires" && <Badge tone="danger">Droits expirés le {dateFr(p.rights_until)} · {payer.data?.name}</Badge>}
-        {rights === "aucun" && <Badge>Sans prise en charge</Badge>}
-        {p.national_id && <Badge tone="info">ID national {p.national_id}</Badge>}
-        {p.blood_group && <Badge tone="info">Groupe {p.blood_group}</Badge>}
-        {(p.conditions ?? []).map((c: string) => <Badge key={c} tone="warn">{c}</Badge>)}
-        {current && <Link href={`/admissions/${current.id}`}><Badge tone="primary">Hospitalisé · {current.ward?.name} · lit {current.bed?.number ?? "—"}</Badge></Link>}
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="flex flex-col gap-6 lg:col-span-2">
-          {can(staff, ["admin", "medecin", "infirmier", "direction"]) && <ProblemList patientId={id} back={`/patients/${id}`} editable={can(staff, CLINICAL)} />}
+            <div className="ml-auto"><MoreActions groups={more} /></div>
+          </div>
+          <nav aria-label="Volets du dossier" className="no-print sticky top-16 z-20 -mx-1 mb-5 flex gap-1 overflow-x-auto border-b border-line bg-bg/95 px-1 backdrop-blur">
+            {tabs.map(([k, l]) => <a key={k} href={`#${k}`} className="whitespace-nowrap border-b-2 border-transparent px-3 py-3 text-sm font-medium text-ink-2 hover:border-primary/40 hover:text-ink">{l}</a>)}
+          </nav>
+          {sp.ok && <Notice tone="ok">{OK[sp.ok] ?? "Enregistré."}</Notice>}
+          {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
+          <div className="flex flex-col gap-6">
+            <div id="synthese" className="flex scroll-mt-32 flex-col gap-6">
+              {lastVisit && (
+                <section className="rounded-[var(--radius-card)] border border-line bg-surface p-5 text-sm">
+                  <h2 className="mb-1 text-[17px] font-semibold">Dernier contact</h2>
+                  <p className="text-ink-2">Consultation du {dateFr(lastVisit.visit_date)}{lastVisit.doctor ? ` · ${lastVisit.doctor.full_name}` : ""}{lastVisit.reason ? ` · ${lastVisit.reason}` : ""}{can(staff, CLINICAL) && lastVisit.notes?.diagnosis ? ` · ${lastVisit.notes.diagnosis}` : ""}</p>
+                </section>
+              )}
+              {can(staff, ["admin", "medecin", "infirmier", "direction"]) && <ProblemList patientId={id} back={`/patients/${id}`} editable={can(staff, CLINICAL)} />}
+            </div>
+            <div id="sejours" className="flex scroll-mt-32 flex-col gap-6">
           {(admList.length > 0 || (ers.data ?? []).length > 0) && (
             <Card title="Hospitalisations et urgences">
               <Table head={["Date", "Type", "Détail", "Statut"]}>
@@ -160,6 +213,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               </Table>
             </Card>
           )}
+            </div>
+            <div id="consultations" className="scroll-mt-32">
           <Card title="Consultations">
             <Table head={["Date", "Médecin", "Motif", can(staff, CLINICAL) ? "Diagnostic" : "", "Statut"]} empty="Aucune consultation.">
               {((visits.data ?? []) as unknown as Visit[]).map((v) => (
@@ -173,6 +228,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               ))}
             </Table>
           </Card>
+            </div>
+            <div id="examens" className="flex scroll-mt-32 flex-col gap-6">
           {can(staff, LAB_ROLES) && (
             <Card title="Examens de laboratoire">
               <Table head={["Date", "Examens", "Statut"]} empty="Aucun examen.">
@@ -200,6 +257,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               </Table>
             </Card>
           )}
+            </div>
+            <div id="rdv-factures" className="flex scroll-mt-32 flex-col gap-6">
           <Card title="Rendez-vous">
             <Table head={["Date", "Médecin", "Motif", "Statut"]} empty="Aucun rendez-vous.">
               {((appts.data ?? []) as unknown as Appt[]).map((r) => (
@@ -225,8 +284,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               ))}
             </Table>
           </Card>
-        </div>
-        <div className="flex h-fit flex-col gap-6">
+            </div>
+            <div id="identite" className="grid scroll-mt-32 gap-6 lg:grid-cols-2">
         {bio.mode !== "desactive" && can(staff, ["admin", "accueil", "medecin", "infirmier"]) && (
           <Card title="Empreinte digitale"><BiometricPanel patientId={id} mode={bio.mode as "simulation" | "agent"} agentUrl={bio.url} enrolled={bio.enrolled} /></Card>)}
         <FamilyCard patientId={id} birthDate={p.birth_date} phone={p.phone} edit={can(staff, ["admin", "accueil", "medecin", "infirmier"])} />
@@ -254,6 +313,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             </ul>
           </Card>
         )}
+            </div>
+          </div>
         </div>
       </div>
     </>

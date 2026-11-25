@@ -1,5 +1,9 @@
 import { EnvironmentBanner } from "@/components/environment-banner";
 import type { Metadata } from "next";
+import "@fontsource-variable/inter";
+import "@fontsource/space-grotesk/500.css";
+import "@fontsource/space-grotesk/600.css";
+import "@fontsource/space-grotesk/700.css";
 import "./globals.css";
 
 export const metadata: Metadata = {
