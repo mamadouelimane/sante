@@ -42,7 +42,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <>
       <PageHeader title="Bloc opératoire" subtitle={`Programme du ${new Date(`${day}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })}`}
         actions={<div className="flex gap-2 text-sm"><Link className="text-primary" href={`/bloc?jour=${prev.toISOString().slice(0, 10)}`}>← Veille</Link><Link className="text-primary" href="/bloc">Aujourd&apos;hui</Link><Link className="text-primary" href={`/bloc?jour=${next.toISOString().slice(0, 10)}`}>Lendemain →</Link><Link className="font-semibold text-primary" href="/bloc/attente">Liste d’attente</Link></div>} />
-      {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
+      <div className="mb-4 flex flex-wrap gap-2 text-sm" data-bloc-links>{([["/bloc/vacations", "Vacations"], ["/bloc/preferences", "Fiches de préférences"], ["/bloc/preparation", "Préparation de demain"], ["/bloc/implants", "Implants"], ["/bloc/infections", "Infections du site opératoire"], ["/bloc/rmm", "Morbidité-mortalité"], ["/bloc/indicateurs", "Indicateurs"]] as const).map(([h, l]) => <Link key={h} href={h} className="rounded-full border border-line px-3 py-1 hover:border-primary">{l}</Link>)}</div>
+      {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
       <div className="mb-6 grid gap-4 sm:grid-cols-4">
         <Stat label="Interventions" value={active.length} hint={`dont ${active.filter((r) => r.urgency === "urgente").length} urgente(s)`} />
         <Stat label="Occupation des salles" value={capacity ? `${Math.round((occupied * 100) / capacity)} %` : "—"} hint="sur 10 h par salle" />

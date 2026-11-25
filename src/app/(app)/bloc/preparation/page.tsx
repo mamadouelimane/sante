@@ -1,0 +1,49 @@
+import Link from "next/link";
+import { Card, Input, LinkButton, PageHeader } from "@/components/ui";
+import { PrintButton } from "@/components/print-button";
+import { requireRole } from "@/lib/session";
+import { createClient } from "@/lib/supabase/server";
+import { dateFr, fullName, timeFr } from "@/lib/format";
+
+export const metadata = { title: "Préparation du bloc" };
+export const dynamic = "force-dynamic";
+
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  await requireRole(["admin", "medecin", "infirmier", "direction", "pharmacie", "achats", "technique"]);
+  const sp = await searchParams;
+  const day = /^\d{4}-\d{2}-\d{2}$/.test(sp.jour ?? "") ? sp.jour : new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+  const next = new Date(`${day}T00:00:00Z`); next.setUTCDate(next.getUTCDate() + 1);
+  const supabase = await createClient();
+  const [{ data: list }, { data: cards }, { data: sets }] = await Promise.all([
+    supabase.from("surgeries").select("id, number, procedure, scheduled_at, surgeon_id, theatre:theatres(name), patient:patients(first_name, last_name, file_number, allergies), surgeon:profiles!surgeries_surgeon_id_fkey(full_name)")
+      .gte("scheduled_at", `${day}T00:00:00Z`).lt("scheduled_at", next.toISOString()).neq("status", "annulee").order("scheduled_at"),
+    supabase.from("preference_cards").select("surgeon_id, procedure, positioning, sets, instruments, consumables, implants"),
+    supabase.from("steril_sets").select("id, code, name, status"),
+  ]);
+  const setOf = new Map((sets ?? []).map((s) => [s.id, s]));
+  type S = { id: string; number: number; procedure: string; scheduled_at: string; surgeon_id: string | null; theatre: { name: string } | null; patient: { first_name: string; last_name: string; file_number: string; allergies: string[] } | null; surgeon: { full_name: string } | null };
+  return (
+    <>
+      <PageHeader title={`Préparation du bloc — ${dateFr(day)}`} subtitle="Plateaux, consommables et implants à préparer d'après les fiches de préférences" actions={<><PrintButton /><LinkButton variant="secondary" href="/bloc/preferences">Fiches</LinkButton></>} />
+      <form className="mb-4 flex gap-2 print:hidden"><Input type="date" name="jour" defaultValue={day} className="w-auto" aria-label="Jour" /><button className="h-10 rounded-[10px] border border-line-strong bg-surface px-3 text-sm font-semibold">Afficher</button></form>
+      <div className="flex flex-col gap-3">
+        {((list ?? []) as unknown as S[]).map((s) => {
+          const c = (cards ?? []).find((x) => x.surgeon_id === s.surgeon_id && s.procedure.toLowerCase().includes(x.procedure.toLowerCase().split(" ")[0]));
+          return (
+            <Card key={s.id} title={`${timeFr(s.scheduled_at)} · ${s.theatre?.name ?? ""} · ${s.procedure}`}>
+              <p className="text-sm" data-prep={s.procedure}><Link className="text-primary" href={`/bloc/${s.id}`}>n° {s.number}</Link> · {s.patient ? fullName(s.patient) : ""} · {s.surgeon?.full_name}{(s.patient?.allergies ?? []).length ? <b className="text-danger"> · Allergies : {s.patient!.allergies.join(", ")}</b> : null}</p>
+              {c ? (
+                <ul className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
+                  {c.positioning && <li><span className="text-muted">Installation : </span>{c.positioning}</li>}
+                  {(c.sets as string[]).length > 0 && <li><span className="text-muted">Plateaux : </span>{(c.sets as string[]).map((id) => { const st = setOf.get(id); return st ? `${st.code} ${st.name}${st.status !== "sterile" ? " (NON STÉRILE)" : ""}` : ""; }).join(", ")}</li>}
+                  {c.instruments && <li><span className="text-muted">Instruments : </span>{c.instruments}</li>}
+                  {c.consumables && <li className="whitespace-pre-line"><span className="text-muted">Consommables : </span>{c.consumables}</li>}
+                  {c.implants && <li><span className="text-muted">Implants : </span>{c.implants}</li>}
+                </ul>) : <p className="mt-1 text-xs text-warn">Pas de fiche de préférences pour ce chirurgien et cette intervention.</p>}
+            </Card>);
+        })}
+        {(list ?? []).length === 0 && <p className="text-sm text-muted">Aucune intervention ce jour-là.</p>}
+      </div>
+    </>
+  );
+}
