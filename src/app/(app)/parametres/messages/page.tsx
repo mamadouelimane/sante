@@ -55,6 +55,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               <Field label="Jusqu'à (heure)" hint="Heure de Dakar ; hors plage, les messages attendent"><Input name="send_until" type="number" min={1} max={24} defaultValue={s?.send_until ?? 20} /></Field>
             </div>
           </fieldset>
+          <fieldset className="grid gap-3 rounded-lg border border-line p-3 sm:col-span-4" data-tour>
+            <legend className="px-1 text-sm font-semibold">« Votre tour approche »</legend>
+            <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="turn_notice" value="1" defaultChecked={s?.turn_notice ?? false} /> Prévenir le patient quand il n’a plus que quelques personnes devant lui en consultation (une seule fois par passage)</label>
+            <div className="grid gap-3 sm:grid-cols-4">
+              <Field label="Places restantes"><Input name="turn_rank" type="number" min={1} max={10} defaultValue={s?.turn_rank ?? 2} /></Field>
+              <Field label="Message" hint="Champs : {prenom} {etablissement} {telephone}" className="sm:col-span-3"><Textarea name="template_tour" rows={2} defaultValue={s?.template_tour ?? ""} /></Field>
+            </div>
+          </fieldset>
           <div><Submit>Enregistrer</Submit></div>
         </form>
       </Card>

@@ -94,7 +94,7 @@ export const ER_STATUS: Record<string, { label: string; tone: T }> = {
 export const ER_ORIENT: Record<string, string> = {
   domicile: "Retour à domicile", hospitalisation: "Hospitalisation", transfert: "Transfert", decede: "Décès", parti_sans_soins: "Parti sans soins",
 };
-export const PAYER_KIND: Record<string, string> = { csu: "Mutuelle CSU", ipm: "IPM", assurance: "Assurance", etat: "État" };
+export const PAYER_KIND: Record<string, string> = { csu: "Mutuelle CSU", ipm: "IPM", assurance: "Assurance", etat: "État", entreprise: "Entreprise conventionnée" };
 /** Types de prestations facturées (lignes de facture), pour les conventions de tiers payant. */
 export const ITEM_KIND: Record<string, string> = { consultation: "Consultations", acte: "Actes et soins", examen: "Examens (laboratoire, imagerie)", medicament: "Médicaments et consommables", sejour: "Séjours (hospitalisation)", service: "Autres prestations" };
 export const VOUCHER_STATUS: Record<string, { label: string; tone: "ok" | "info" | "warn" | "danger" | "neutral" }> = { valide: { label: "Valide", tone: "ok" }, utilise: { label: "Utilisé", tone: "info" }, annule: { label: "Annulé", tone: "neutral" } };

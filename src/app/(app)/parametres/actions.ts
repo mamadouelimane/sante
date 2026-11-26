@@ -1,5 +1,6 @@
 "use server";
 import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/session";
@@ -178,7 +179,7 @@ export async function savePayer(f: FormData) {
   const id = str(f.get("id"));
   const kind = str(f.get("kind")) ?? "csu";
   const row = {
-    clinic_id: staff.clinic_id, name: str(f.get("name")) ?? "", kind: ["csu", "ipm", "assurance", "etat"].includes(kind) ? kind : "csu",
+    clinic_id: staff.clinic_id, name: str(f.get("name")) ?? "", kind: ["csu", "ipm", "assurance", "etat", "entreprise"].includes(kind) ? kind : "csu",
     rate: Math.max(0, Math.min(100, toInt(f.get("rate"), 80))), delay_days: Math.max(0, toInt(f.get("delay_days"), 60)), active: f.get("active") !== "0",
     annual_ceiling: toInt(f.get("annual_ceiling"), 0) > 0 ? toInt(f.get("annual_ceiling"), 0) : null, voucher_required: f.get("voucher_required") === "1",
   };
@@ -355,4 +356,39 @@ export async function savePayerRules(payerId: string, f: FormData) {
   const { data: n } = await supabase.rpc("payer_recompute_open", { p_payer: payerId });
   revalidatePath(`/parametres/payeurs/${payerId}`);
   redirect(`/parametres/payeurs/${payerId}?ok=${n ?? 0}`);
+}
+
+// ---- entreprises conventionnées : fiche, bordereau mensuel, espace employeur
+export async function savePayerProfile(payerId: string, f: FormData) {
+  await requireRole(["admin"]);
+  const supabase = await createClient();
+  const { error } = await supabase.from("payers").update({
+    billing_cycle: f.get("billing_cycle") === "mensuel" ? "mensuel" : "fil_eau", contact_name: str(f.get("contact_name")), contact_phone: str(f.get("contact_phone")),
+    contact_email: str(f.get("contact_email")), ninea: str(f.get("ninea")), address: str(f.get("address")),
+  }).eq("id", payerId);
+  redirect(`/parametres/payeurs/${payerId}?${error ? `erreur=${encodeURIComponent(error.message.includes("email") ? "Adresse e-mail invalide" : error.message)}` : "fiche=1"}`);
+}
+
+export async function createPayerLink(payerId: string, f: FormData) {
+  await requireRole(["admin", "comptable"]);
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("payer_portal_create", { p_payer: payerId, p_label: str(f.get("label")) ?? "Responsable RH", p_days: toInt(f.get("days"), 90) });
+  if (error) redirect(`/parametres/payeurs/${payerId}?erreur=${encodeURIComponent(error.message)}`);
+  // le lien n'est affiché qu'une fois : il transite par un cookie de courte durée, jamais par l'adresse
+  (await cookies()).set("payer_link", String(data), { httpOnly: true, sameSite: "strict", secure: true, maxAge: 120, path: `/parametres/payeurs/${payerId}` });
+  redirect(`/parametres/payeurs/${payerId}?lien=1`);
+}
+
+export async function revokePayerLink(payerId: string, linkId: string) {
+  await requireRole(["admin", "comptable"]);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("payer_portal_revoke", { p_link: linkId });
+  redirect(`/parametres/payeurs/${payerId}?${error ? `erreur=${encodeURIComponent(error.message)}` : "revoque=1"}`);
+}
+
+export async function runMonthlyBatches(payerId: string) {
+  const staff = await requireRole(["admin", "comptable"]);
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("monthly_batches", { p_clinic: staff.clinic_id });
+  redirect(`/parametres/payeurs/${payerId}?${error ? `erreur=${encodeURIComponent(error.message)}` : `bordereaux=${data ?? 0}`}`);
 }

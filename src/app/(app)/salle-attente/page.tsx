@@ -30,7 +30,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <>
       <AutoRefresh seconds={10} />
       <PageHeader title="Salle d'attente" subtitle={`${waiting.length} ticket(s) en attente · ${list.filter((t) => t.status === "servi").length} servi(s) aujourd'hui`}
-        actions={<><LinkButton variant="secondary" href="/borne">Ouvrir la borne</LinkButton><LinkButton variant="secondary" href="/ecran-appel">Ouvrir l&apos;écran d&apos;appel</LinkButton></>} />
+        actions={<><LinkButton variant="secondary" href="/borne">Ouvrir la borne</LinkButton><LinkButton variant="secondary" href="/ecran-appel">Ouvrir l&apos;écran d&apos;appel</LinkButton><LinkButton variant="secondary" href="/salle-attente/temps">Temps d&apos;attente</LinkButton></>} />
       {sp.appel && <Notice tone="ok">Ticket <b>{sp.appel}</b> appelé vers {me?.room}.</Notice>}
       {sp.ok && <Notice tone="info">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
