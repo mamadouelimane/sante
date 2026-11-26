@@ -71,3 +71,11 @@ export async function disposeAsset(id: string, f: FormData) {
   revalidatePath(`${BASE}/${id}`);
   redirect(`${BASE}/${id}?${error ? `erreur=${enc(error.message)}` : `ok=${enc("Sortie de l'actif comptabilisée")}`}`);
 }
+
+export async function postStockVariation() {
+  await requireRole(ACCOUNTING);
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("post_stock_variation");
+  const r = (data ?? {}) as { ecriture: string | null };
+  redirect(`/comptabilite/stocks?${error ? `erreur=${enc(error.message)}` : `ok=${enc(r.ecriture ? "Écriture d'inventaire passée : stocks du bilan à jour" : "Stocks du bilan déjà à jour")}`}`);
+}
