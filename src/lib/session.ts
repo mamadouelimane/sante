@@ -20,7 +20,7 @@ export const getStaff = cache(async (): Promise<Staff> => {
   if (sec?.require_mfa && aal?.currentLevel !== "aal2") redirect("/compte/securite?obligatoire=1");
   const { data } = await supabase
     .from("profiles")
-    .select("id, clinic_id, full_name, email, role, extra_roles, active, clinic:clinics(id, name, address, phone, email, logo_url, require_mfa, idle_minutes, is_demo, suspended_at)")
+    .select("id, clinic_id, full_name, email, role, extra_roles, active, workspaces, ui_style, department_id, clinic:clinics(id, name, address, phone, email, logo_url, require_mfa, idle_minutes, is_demo, suspended_at, ui_style, scope_mode, scope_since)")
     .eq("id", user.id)
     .maybeSingle();
   if (!data) {
@@ -55,4 +55,17 @@ export function deviceLabel(ua: string) {
   const os = /Android/i.test(ua) ? "Android" : /iPhone|iPad/i.test(ua) ? "iPhone/iPad" : /Windows/i.test(ua) ? "Windows" : /Mac OS X|Macintosh/i.test(ua) ? "Mac" : /Linux/i.test(ua) ? "Linux" : "Système inconnu";
   const br = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Firefox\//.test(ua) ? "Firefox" : /Chrome\//.test(ua) ? "Chrome" : /Safari\//.test(ua) ? "Safari" : "Navigateur";
   return `${br} sur ${os}`;
+}
+
+/** Espace de travail actif (cookie du poste) parmi ceux de l'agent, et style d'interface retenu. */
+export async function getWorkspaceContext(staff: Staff) {
+  const { workspacesFor } = await import("./workspaces");
+  const list = workspacesFor(staff.role, staff.workspaces);
+  const jar = await cookies();
+  const fromPath = /^\/espace\/([a-z]+)/.exec((await headers()).get("x-gs-path") ?? "")?.[1];
+  const wanted = fromPath ?? jar.get("gs-ws")?.value;
+  const active = list.find((w) => w.key === wanted) ?? list[0] ?? null;
+  const preview = jar.get("gs-ui")?.value;
+  const style = (["gravity", "expanse", "epic"].includes(preview ?? "") ? preview : staff.ui_style ?? staff.clinic.ui_style ?? "gravity") as "gravity" | "expanse" | "epic";
+  return { list, active, style };
 }

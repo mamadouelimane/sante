@@ -18,7 +18,11 @@ export type Staff = {
   email: string | null;
   role: Role;
   extra_roles?: Role[];
-  clinic: { id: string; name: string; address: string | null; phone: string | null; email: string | null; logo_url: string | null; require_mfa?: boolean; idle_minutes?: number; is_demo?: boolean; suspended_at?: string | null };
+  workspaces?: string[];
+  ui_style?: "gravity" | "expanse" | "epic" | null;
+  department_id?: string | null;
+  clinic: { id: string; name: string; address: string | null; phone: string | null; email: string | null; logo_url: string | null; require_mfa?: boolean; idle_minutes?: number; is_demo?: boolean; suspended_at?: string | null;
+    ui_style?: "gravity" | "expanse" | "epic"; scope_mode?: "aucun" | "avertir" | "bloquer"; scope_since?: string };
 };
 
 export type LabParam = { name: string; unit?: string; min?: number | null; max?: number | null; crit_min?: number | null; crit_max?: number | null; loinc?: string | null };

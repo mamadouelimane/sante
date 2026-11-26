@@ -23,7 +23,7 @@ export async function signIn(formData: FormData) {
   if (!jar.get("gs_device")) jar.set("gs_device", crypto.randomUUID() + crypto.randomUUID().replace(/-/g, ""), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", path: "/", maxAge: 60 * 60 * 24 * 730 });
   const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
   if (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2") redirect("/connexion/verification");
-  redirect("/");
+  redirect("/espace");
 }
 
 export async function signUp(formData: FormData) {

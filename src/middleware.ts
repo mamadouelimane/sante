@@ -15,6 +15,8 @@ export async function middleware(request: NextRequest) {
     url.pathname = "/configuration";
     return NextResponse.redirect(url);
   }
+  // chemin demandé, transmis aux mises en page (espace de travail actif)
+  try { request.headers.set("x-gs-path", path); } catch { /* en-têtes en lecture seule */ }
   let response = NextResponse.next({ request });
   try {
     const supabase = createServerClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
