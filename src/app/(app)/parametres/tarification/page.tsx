@@ -4,10 +4,10 @@ import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateFr, fcfa } from "@/lib/format";
 import { LAB_CATEGORY, LEVEL, SURCHARGE, VISIT_TYPE } from "@/lib/tariffs";
-import { addHoliday, deleteConsultationRule, removeHoliday, saveCatalog, saveConsultationRule, saveLetters, saveLevels, saveSettings } from "./actions";
+import { addHoliday, deleteConsultationRule, removeHoliday, saveBedCategories, saveCatalog, saveConsultationRule, saveLetters, saveLevels, saveRoomCategory, saveSettings, saveWardPrices } from "./actions";
 
 export const metadata = { title: "Tarification" };
-const VUES = [["consultations", "Consultations"], ["praticiens", "Praticiens"], ["analyses", "Analyses"], ["imagerie", "Imagerie"], ["actes", "Actes et soins"], ["majorations", "Majorations et options"], ["lettres", "Lettres clés"], ["simulateur", "Simulateur"]] as const;
+const VUES = [["consultations", "Consultations"], ["praticiens", "Praticiens"], ["analyses", "Analyses"], ["imagerie", "Imagerie"], ["actes", "Actes et soins"], ["hospitalisation", "Hospitalisation"], ["lits", "Catégories des lits"], ["majorations", "Majorations et options"], ["lettres", "Lettres clés"], ["simulateur", "Simulateur"]] as const;
 type L = { letter: string; label: string; value: number };
 type Item = { id: string; name: string; price: number; key_letter: string | null; coefficient: number | null; category?: string; modality?: string };
 
@@ -31,6 +31,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       {vue === "analyses" && <Catalog table="lab_tests" vue="analyses" title="Analyses de biologie" letter="B" />}
       {vue === "imagerie" && <Catalog table="imaging_exams" vue="imagerie" title="Examens d’imagerie" letter="Z" />}
       {vue === "actes" && <Catalog table="billable_acts" vue="actes" title="Actes et soins" letter="K" />}
+      {vue === "hospitalisation" && <Hospitalisation />}
+      {vue === "lits" && <Lits />}
       {vue === "majorations" && <Majorations />}
       {vue === "lettres" && <Lettres />}
       {vue === "simulateur" && <Simulateur />}
@@ -138,6 +140,86 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             <Button>Enregistrer</Button>
           </div>
         </form>
+      </Card>
+    );
+  }
+
+
+  async function Hospitalisation() {
+    const [{ data: cats }, { data: wards }, { data: wp }, { data: st }] = await Promise.all([
+      supabase.from("room_categories").select("*").order("rank").order("name"),
+      supabase.from("wards").select("id, name, kind, daily_rate").eq("active", true).order("name"),
+      supabase.from("ward_category_prices").select("ward_id, category_id, daily_price"),
+      supabase.from("tariff_settings").select("stay_count, admission_fee").maybeSingle(),
+    ]);
+    type Cat = { id: string; name: string; rank: number; is_reference: boolean; daily_price: number | null; key_letter: string | null; coefficient: number | null; companion_price: number; description: string | null; active: boolean };
+    const cs = (cats ?? []) as Cat[];
+    const P = new Map((wp ?? []).map((x) => [`${x.ward_id}:${x.category_id}`, x.daily_price]));
+    const catPrice = (c: Cat) => (c.key_letter && c.coefficient ? Math.round(Number(c.coefficient) * (LV.get(c.key_letter) ?? 0)) : c.daily_price ?? 0);
+    const CatForm = ({ c }: { c?: Cat }) => (
+      <form action={saveRoomCategory} className="grid gap-2 sm:grid-cols-8" data-cat-form={c?.name ?? "nouvelle"}>
+        {c && <input type="hidden" name="id" value={c.id} />}
+        <Field label="Catégorie" className="sm:col-span-2"><Input name="name" required defaultValue={c?.name} placeholder="Chambre individuelle" /></Field>
+        <Field label="Rang"><Input name="rank" type="number" min={1} max={5} defaultValue={c?.rank ?? cs.length + 1} /></Field>
+        <Field label="Prix de journée"><Input name="daily_price" type="number" min={0} step={500} defaultValue={c?.daily_price ?? ""} /></Field>
+        <Field label="ou lettre"><LetterSelect name="key_letter" value={c?.key_letter} /></Field>
+        <Field label="× coef."><Input name="coefficient" inputMode="decimal" defaultValue={c?.coefficient ?? ""} /></Field>
+        <Field label="Lit accompagnant / jour"><Input name="companion_price" type="number" min={0} step={500} defaultValue={c?.companion_price ?? 0} /></Field>
+        <div className="flex flex-col justify-end gap-1"><label className="text-xs"><input type="checkbox" name="is_reference" defaultChecked={c?.is_reference} /> Référence</label><Button variant="secondary" className="py-1">{c ? "Modifier" : "Ajouter"}</Button></div>
+      </form>);
+    return (
+      <>
+        <Card title="Catégories de chambres et de lits">
+          <div className="flex flex-col gap-4">
+            {cs.map((c) => <div key={c.id} className="border-b border-line pb-3"><p className="mb-1 text-sm"><b>{c.name}</b> — {fcfa(catPrice(c))} par jour{c.is_reference && <Badge tone="info">référence de prise en charge</Badge>}</p><CatForm c={c} /></div>)}
+            {cs.length < 5 && <CatForm />}
+          </div>
+          <p className="mt-3 text-xs text-muted">Exemple : salle commune (référence), chambre à deux lits, chambre individuelle. Pour un patient pris en charge, l’organisme paie la journée au prix de la catégorie de référence ; l’écart est facturé en « supplément de confort », à la charge du patient sauf si la convention le couvre (Organismes payeurs › Convention).</p>
+        </Card>
+        <Card title="Prix de journée par unité et par catégorie">
+          <form action={saveWardPrices} data-ward-prices>
+            <Table head={["Unité", "Prix de l’unité (sans catégorie)", ...cs.map((c) => c.name)]} empty="Aucune unité active.">
+              {(wards ?? []).map((w) => (
+                <tr key={w.id} data-ward={w.name}><Td className="font-semibold">{w.name}</Td><Td className="tabular-nums">{fcfa(w.daily_rate)}</Td>
+                  {cs.map((c) => { const k = `${w.id}:${c.id}`; return <Td key={c.id}><input type="hidden" name="cell" value={k} /><Input name={`p_${k}`} type="number" min={0} step={500} defaultValue={P.get(k) ?? ""} placeholder={String(catPrice(c))} className="w-28 py-1" /></Td>; })}</tr>))}
+            </Table>
+            <p className="mt-2 text-xs text-muted">Case vide : prix général de la catégorie (affiché en grisé). Utile pour la réanimation, la néonatologie ou la maternité, plus chères à catégorie égale.</p>
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              <Field label="Décompte des journées"><Select name="stay_count" defaultValue={st?.stay_count ?? "h24"}><option value="h24">Par période de 24 h entamée</option><option value="nuitees">Par nuitée (jour de sortie non compté, 1 jour minimum)</option><option value="jours">Par jour calendaire (entrée et sortie comptées)</option></Select></Field>
+              <Field label="Forfait d’admission (par séjour)"><Input name="admission_fee" type="number" min={0} step={500} defaultValue={st?.admission_fee ?? 0} /></Field>
+              <div className="flex items-end"><Button>Enregistrer</Button></div>
+            </div>
+          </form>
+        </Card>
+      </>
+    );
+  }
+
+  async function Lits() {
+    const [{ data: cats }, { data: wards }, { data: beds }] = await Promise.all([
+      supabase.from("room_categories").select("id, name").eq("active", true).order("rank"),
+      supabase.from("wards").select("id, name").eq("active", true).order("name"),
+      supabase.from("beds").select("id, ward_id, number, room, category_id").order("number"),
+    ]);
+    if (!(cats ?? []).length) return <Notice tone="info">Créez d’abord les catégories (onglet Hospitalisation).</Notice>;
+    return (
+      <Card title="Catégorie de chaque lit">
+        <form action={saveBedCategories} data-bed-cats>
+          {(wards ?? []).map((w) => {
+            const bs = (beds ?? []).filter((b) => b.ward_id === w.id);
+            if (!bs.length) return null;
+            return (
+              <div key={w.id} className="mb-4"><h3 className="mb-1 font-semibold">{w.name}</h3>
+                <div className="flex flex-wrap gap-2">{bs.map((b) => (
+                  <label key={b.id} className="flex items-center gap-1 rounded border border-line px-2 py-1 text-sm" data-bed={b.number}>
+                    <input type="hidden" name="bed" value={b.id} />{b.number}{b.room ? ` (${b.room})` : ""}
+                    <select name={`cat_${b.id}`} defaultValue={b.category_id ?? ""} className="rounded border border-line px-1 text-xs"><option value="">—</option>{(cats ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
+                  </label>))}</div>
+              </div>);
+          })}
+          <Button>Enregistrer</Button>
+        </form>
+        <p className="mt-2 text-xs text-muted">Un lit sans catégorie est facturé au prix de journée de son unité. Le changement de catégorie s’applique aussi aux séjours en cours sur ce lit.</p>
       </Card>
     );
   }

@@ -116,3 +116,49 @@ export async function saveCatalog(table: "lab_tests" | "imaging_exams" | "billab
   }
   end(vue);
 }
+
+// ---- hospitalisation : catégories de chambre, prix par unité, lits
+export async function saveRoomCategory(f: FormData) {
+  const staff = await requireRole(["admin"]);
+  const supabase = await createClient();
+  const id = str(f.get("id"));
+  const letter = str(f.get("key_letter")), coef = num(f.get("coefficient"));
+  const row = {
+    clinic_id: staff.clinic_id, name: String(f.get("name") ?? "").trim(), rank: Math.min(5, Math.max(1, toInt(f.get("rank"), 1))),
+    daily_price: letter && coef ? null : Math.max(0, toInt(f.get("daily_price"))), key_letter: letter && coef ? letter : null, coefficient: letter && coef ? coef : null,
+    companion_price: Math.max(0, toInt(f.get("companion_price"))), description: str(f.get("description")), active: f.get("active") !== "0",
+    is_reference: f.get("is_reference") === "on",
+  };
+  if (row.is_reference) await supabase.from("room_categories").update({ is_reference: false }).neq("id", id ?? "00000000-0000-0000-0000-000000000000");
+  if (!id) {
+    const { count } = await supabase.from("room_categories").select("id", { count: "exact", head: true });
+    if ((count ?? 0) >= 5) end("hospitalisation", { message: "Cinq catégories au plus" });
+  }
+  const { error } = id ? await supabase.from("room_categories").update(row).eq("id", id) : await supabase.from("room_categories").insert(row);
+  end("hospitalisation", error ? { message: error.code === "23505" ? "Cette catégorie existe déjà" : error.message } : null);
+}
+
+export async function saveWardPrices(f: FormData) {
+  const staff = await requireRole(["admin"]);
+  const supabase = await createClient();
+  for (const key of f.getAll("cell").map(String)) {
+    const [ward, cat] = key.split(":");
+    const v = String(f.get(`p_${key}`) ?? "").trim();
+    const { error } = v === ""
+      ? await supabase.from("ward_category_prices").delete().eq("ward_id", ward).eq("category_id", cat)
+      : await supabase.from("ward_category_prices").upsert({ clinic_id: staff.clinic_id, ward_id: ward, category_id: cat, daily_price: Math.max(0, toInt(v)) });
+    if (error) end("hospitalisation", error);
+  }
+  const { error } = await supabase.from("tariff_settings").upsert({ clinic_id: staff.clinic_id, stay_count: ["h24", "nuitees", "jours"].includes(String(f.get("stay_count"))) ? String(f.get("stay_count")) : "h24", admission_fee: Math.max(0, toInt(f.get("admission_fee"))), updated_at: new Date().toISOString() });
+  end("hospitalisation", error);
+}
+
+export async function saveBedCategories(f: FormData) {
+  await requireRole(["admin"]);
+  const supabase = await createClient();
+  for (const id of f.getAll("bed").map(String)) {
+    const { error } = await supabase.from("beds").update({ category_id: str(f.get(`cat_${id}`)) }).eq("id", id);
+    if (error) end("lits", error);
+  }
+  end("lits");
+}

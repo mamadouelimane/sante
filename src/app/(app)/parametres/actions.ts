@@ -339,9 +339,12 @@ export async function sendDhis2Now(f: FormData) {
 export async function savePayerRules(payerId: string, f: FormData) {
   const staff = await requireRole(["admin"]);
   const supabase = await createClient();
-  const kinds = ["consultation", "acte", "examen", "medicament", "sejour", "service"];
+  const kinds = ["consultation", "acte", "examen", "medicament", "sejour", "service", "supplement"];
   const rows = kinds.flatMap((k) => {
-    const mode = String(f.get(`mode_${k}`) ?? "general");
+    const mode = String(f.get(`mode_${k}`) ?? (k === "supplement" ? "exclu" : "general"));
+    // suppléments de confort : exclus sans règle ; une règle explicite les fait couvrir
+    if (k === "supplement" && mode === "exclu") return [];
+    if (k === "supplement" && mode === "general") return [{ payer_id: payerId, clinic_id: staff.clinic_id, kind: k, covered: true, rate: null, updated_at: new Date().toISOString() }];
     if (mode === "general") return [];
     const rate = mode === "taux" ? Math.max(0, Math.min(100, toInt(f.get(`rate_${k}`), -1))) : null;
     if (mode === "taux" && (rate === null || rate < 0 || String(f.get(`rate_${k}`) ?? "").trim() === "")) return [];

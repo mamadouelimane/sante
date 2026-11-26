@@ -30,7 +30,7 @@ export async function admitPatient(f: FormData) {
     clinic_id: staff.clinic_id, patient_id, ward_id: ward, bed_id,
     doctor_id: str(f.get("doctor_id")), source: str(f.get("source")) ?? "consultation",
     reason: str(f.get("reason")), diagnosis: str(f.get("diagnosis")),
-    rights_checked: f.get("rights_checked") === "1", created_by: staff.id,
+    rights_checked: f.get("rights_checked") === "1", companion: f.get("companion") === "1", created_by: staff.id,
   }).select("id").single();
   if (error) redirect(`/admissions/nouvelle?patient=${patient_id}&erreur=${msg(friendly(error))}`);
   if (er_id) await supabase.from("er_visits").update({ status: "sorti", orientation: "hospitalisation", admission_id: data.id }).eq("id", er_id);
@@ -54,7 +54,7 @@ export async function updateStay(id: string, f: FormData) {
   const supabase = await createClient();
   const { error } = await supabase.from("admissions").update({
     diagnosis: str(f.get("diagnosis")), doctor_id: str(f.get("doctor_id")), rights_checked: f.get("rights_checked") === "1",
-    expected_discharge: str(f.get("expected_discharge")),
+    expected_discharge: str(f.get("expected_discharge")), companion: f.get("companion") === "1",
   }).eq("id", id);
   if (error) redirect(`/admissions/${id}?erreur=${msg(error.message)}`);
   redirect(`/admissions/${id}?ok=modifie`);

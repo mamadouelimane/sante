@@ -39,9 +39,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const open = a.status === "en_cours";
   const writable = can(staff, WARD_ROLES);
   const n = days(a.admitted_at, a.discharged_at);
-  const cost = n * ward.daily_rate;
+  const { data: sc } = await supabase.rpc("stay_charges", { p_admission: id });
+  const stay = (sc ?? []) as { ref: string; kind: string; label: string; days: number; unit_price: number }[];
+  const cost = stay.length ? stay.reduce((t, x) => t + x.days * x.unit_price, 0) : n * ward.daily_rate;
+  const supp = stay.filter((x) => x.kind === "supplement").reduce((t, x) => t + x.days * x.unit_price, 0);
   const rights = rightsState(p);
-  const share = rights === "ouverts" ? Math.round((cost * p.coverage_rate) / 100) : 0;
+  const share = rights === "ouverts" ? Math.round(((cost - supp) * p.coverage_rate) / 100) : 0;
 
   const [{ data: freeBeds }, { data: doctors }] = await Promise.all([
     open ? supabase.from("beds").select("id, number, ward:wards(name)").eq("status", "libre").order("number") : Promise.resolve({ data: [] }),
@@ -92,6 +95,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 </Field>
                 <Field label="Sortie prévue le"><Input type="date" name="expected_discharge" defaultValue={a.expected_discharge ?? ""} /></Field>
                 <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" name="rights_checked" value="1" defaultChecked={a.rights_checked} className="h-4 w-4" /> Droits vérifiés</label>
+                <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" name="companion" value="1" defaultChecked={a.companion} className="h-4 w-4" /> Lit accompagnant</label>
                 <div className="sm:col-span-3"><Submit variant="secondary">Mettre à jour</Submit></div>
               </form>
             )}
@@ -155,8 +159,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           </Card>
           <Card title="Estimation des frais de séjour">
             <dl className="grid gap-2 text-sm">
-              <div className="flex justify-between"><dt>{n} j × {fcfa(ward.daily_rate)}</dt><dd className="font-semibold tabular-nums">{fcfa(cost)}</dd></div>
-              <div className="flex justify-between"><dt>Part {p.payer?.name ?? "organisme"} ({rights === "ouverts" ? p.coverage_rate : 0} %)</dt><dd className="tabular-nums">− {fcfa(share)}</dd></div>
+              {stay.length ? stay.map((x) => <div key={x.ref} className="flex justify-between gap-2" data-stay={x.kind}><dt>{x.label} — {x.days} × {fcfa(x.unit_price)}</dt><dd className="tabular-nums">{fcfa(x.days * x.unit_price)}</dd></div>)
+                : <div className="flex justify-between"><dt>{n} j × {fcfa(ward.daily_rate)}</dt><dd className="font-semibold tabular-nums">{fcfa(cost)}</dd></div>}
+              <div className="flex justify-between font-semibold"><dt>Total séjour</dt><dd className="tabular-nums" data-stay-total={cost}>{fcfa(cost)}</dd></div>
+              <div className="flex justify-between"><dt>Part {p.payer?.name ?? "organisme"} ({rights === "ouverts" ? p.coverage_rate : 0} %{supp ? ", hors suppléments" : ""})</dt><dd className="tabular-nums">− {fcfa(share)}</dd></div>
               <div className="flex justify-between border-t border-line pt-2 font-bold"><dt>Reste à charge patient</dt><dd className="tabular-nums">{fcfa(cost - share)}</dd></div>
             </dl>
             <p className="mt-3 text-xs text-muted">« Facturer le séjour » ajoute les journées et les médicaments délivrés non encore facturés ; la part de l&apos;organisme est appliquée automatiquement.</p>

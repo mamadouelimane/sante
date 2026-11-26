@@ -70,7 +70,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <Table head={["Prestation", "Prise en charge", "Taux propre (%)"]}>
             {Object.entries(ITEM_KIND).map(([k, label]) => {
               const r = rule.get(k);
-              const mode = !r ? "general" : !r.covered ? "exclu" : r.rate === null ? "general" : "taux";
+              const mode = !r ? (k === "supplement" ? "exclu" : "general") : !r.covered ? "exclu" : r.rate === null ? "general" : "taux";
               return (
                 <tr key={k}>
                   <Td>{label}</Td>

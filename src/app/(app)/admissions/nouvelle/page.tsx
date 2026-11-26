@@ -28,7 +28,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     matches = data ?? [];
   }
   const [{ data: beds }, { data: doctors }, { data: current }] = await Promise.all([
-    supabase.from("beds").select("id, number, room, ward:wards(id, name, daily_rate)").eq("status", "libre").order("number"),
+    supabase.from("beds").select("id, number, room, category:room_categories(name), ward:wards(id, name, daily_rate)").eq("status", "libre").order("number"),
     supabase.from("profiles").select("id, full_name").eq("role", "medecin").eq("active", true).order("full_name"),
     patient ? supabase.from("admissions").select("id").eq("patient_id", patient.id).eq("status", "en_cours").maybeSingle() : Promise.resolve({ data: null }),
   ]);
@@ -89,7 +89,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                   <option value="" disabled>— Choisir un lit —</option>
                   {[...byWard.entries()].map(([id, g]) => (
                     <optgroup key={id} label={`${g.name} · ${g.beds.length} libre(s) · ${new Intl.NumberFormat("fr-FR").format(g.rate)} FCFA/jour`}>
-                      {g.beds.map((b) => <option key={b.id} value={b.id}>{g.name} — lit {b.number}{b.room ? ` (${b.room})` : ""}</option>)}
+                      {g.beds.map((b) => <option key={b.id} value={b.id}>{g.name} — lit {b.number}{b.room ? ` (${b.room})` : ""}{(b as unknown as { category: { name: string } | null }).category ? ` — ${(b as unknown as { category: { name: string } }).category.name}` : ""}</option>)}
                     </optgroup>
                   ))}
                 </Select>
@@ -107,7 +107,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               </Field>
               <Field label="Motif d'hospitalisation"><Input name="reason" defaultValue={sp.motif ?? ""} /></Field>
               <Field label="Diagnostic d'entrée"><Input name="diagnosis" /></Field>
-              <label className="flex items-center gap-2 text-sm sm:col-span-2">
+              <label className="flex items-center gap-2 text-sm">
+                <input type="checkbox" name="companion" value="1" className="h-4 w-4" /> Lit accompagnant
+              </label>
+              <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" name="rights_checked" value="1" className="h-4 w-4" defaultChecked={rights === "ouverts"} />
                 Droits de prise en charge vérifiés (carte, attestation ou base de l&apos;organisme)
               </label>
