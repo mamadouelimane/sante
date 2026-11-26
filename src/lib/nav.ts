@@ -5,6 +5,7 @@ export const NAV: { href: string; label: string; icon: string; roles: Role[] }[]
   { href: "/", label: "Tableau de bord", icon: "▦", roles: ALL_ROLES },
   { href: "/modules", label: "Modules de l'hôpital", icon: "▧", roles: ALL_ROLES },
   { href: "/tableaux-de-bord", label: "Tableaux de bord de l'encadrement", icon: "▥", roles: ["admin", "direction", "comptable", "medecin", "infirmier"] },
+  { href: "/controle-interne", label: "Contrôle interne", icon: "⚑", roles: ["admin", "direction", "comptable"] },
   { href: "/pilotage", label: "Pilotage", icon: "◎", roles: ["admin", "direction"] },
   { href: "/previsions", label: "Prévisions", icon: "↗", roles: ["admin", "direction", "medecin", "infirmier", "pharmacie", "achats", "qualite"] },
   { href: "/recherche", label: "Recherche (langage courant)", icon: "?", roles: ["admin", "direction", "qualite", "comptable"] },
@@ -80,7 +81,7 @@ export const SPACES: { key: SpaceKey; label: string; en: string; hrefs: string[]
   { key: "plateau", label: "Plateau technique", en: "Clinical services", hrefs: ["/labo", "/imagerie", "/pharmacie", "/banque-de-sang", "/sterilisation"] },
   { key: "finances", label: "Facturation et caisse", en: "Billing", hrefs: ["/factures", "/devis", "/caisse", "/tiers-payant"] },
   { key: "sante_publique", label: "Santé publique", en: "Public health", hrefs: ["/programmes", "/suivi-communautaire", "/surveillance", "/etat-civil", "/essais-cliniques"] },
-  { key: "pilotage", label: "Pilotage", en: "Management", hrefs: ["/validations", "/tableaux-de-bord", "/pilotage", "/previsions", "/qualite", "/process", "/rapports", "/editions", "/recherche"] },
+  { key: "pilotage", label: "Pilotage", en: "Management", hrefs: ["/validations", "/tableaux-de-bord", "/controle-interne", "/pilotage", "/previsions", "/qualite", "/process", "/rapports", "/editions", "/recherche"] },
   { key: "logistique", label: "Logistique et RH", en: "Operations and HR", hrefs: ["/logistique", "/achats", "/maintenance", "/restauration", "/hygiene", "/rh", "/comptabilite", "/formation-continue", "/archives"] },
   { key: "administration", label: "Administration", en: "Administration", hrefs: ["/parametres", "/securite", "/formation", "/support", "/modules"] },
 ];
