@@ -10,6 +10,8 @@ jobs:
       NEXT_PUBLIC_SUPABASE_URL: http://localhost:54321
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ci
       SUPABASE_SERVICE_ROLE_KEY: ci
+      # La construction de l'application dépasse la mémoire par défaut de Node (échecs depuis le lot 106).
+      NODE_OPTIONS: --max-old-space-size=6144
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,8 +19,8 @@ jobs:
       - run: npm ci --include=dev --no-audit --no-fund
       - name: Types
         run: npx tsc --noEmit
-      - name: Lint
-        run: npx next lint --quiet || true
+      - name: Lint (erreurs bloquantes, comme sur Vercel)
+        run: npx next lint --quiet
       - name: Construction
         run: npx next build
   migrations:
@@ -39,5 +41,19 @@ jobs:
           for f in supabase/migrations/*.sql; do
             PGPASSWORD=ci psql -h localhost -U postgres -d app -v ON_ERROR_STOP=1 -q -f "$f" || { echo "Échec : $f"; exit 1; }
           done
+      - uses: actions/setup-node@v4
+        with: { node-version: 20, cache: npm }
+      - name: Registre des migrations (script utilisé par le build Vercel)
+        run: |
+          npm ci --no-audit --no-fund --ignore-scripts
+          export MIGRATE_BASELINE=9999  # la base de CI vient de recevoir toutes les migrations ci-dessus
+          MIGRATE_FORCE=1 MIGRATE_DATABASE_URL=postgresql://postgres:ci@localhost:5432/app node scripts/migrate.mjs
+          MIGRATE_FORCE=1 MIGRATE_DATABASE_URL=postgresql://postgres:ci@localhost:5432/app node scripts/migrate.mjs | grep -q "0 nouvelle"
+      - name: Contrôles des moteurs de calcul
+        run: |
+          q() { PGPASSWORD=ci psql -h localhost -U postgres -d app -At -v ON_ERROR_STOP=1 -c "$1"; }
+          test "$(q "select specialty_compute('cardio_hta','{\"pas\":120,\"pad\":80}',50,'M')->>'level'")" = normal
+          test "$(q "select specialty_compute('brule_evaluation','{\"scb_pct\":30,\"poids\":70}',40,'M')->'results'->>'volume_24h_ml'")" = 8400
+          test "$(q "select specialty_compute('tx_meld','{\"bilirubine\":85,\"inr\":2,\"creatinine\":150,\"natremie\":128}',55,'M')->'results'->>'meld_na'")" = 29
       - name: Scripts du kit souverain
         run: bash -n deploy/souverain/*.sh
