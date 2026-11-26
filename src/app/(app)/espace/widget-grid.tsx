@@ -16,7 +16,7 @@ export function WidgetGrid({ ws, widgets }: { ws: string; widgets: { key: string
     <div>
       <div className="mb-3 flex justify-end"><button type="button" onClick={() => setEdit(!edit)} className="rounded-lg border border-line-strong px-3 py-1.5 text-sm font-semibold" data-personnaliser>{edit ? "Terminer" : "Personnaliser"}</button></div>
       {edit && <div className="mb-4 flex flex-wrap gap-2 rounded-xl bg-surface p-3 text-sm">{widgets.map((w) => <label key={w.key} className="flex items-center gap-2 rounded-lg border border-line px-2 py-1"><input type="checkbox" checked={!hidden.includes(w.key)} onChange={() => toggle(w.key)} /> {w.title}</label>)}</div>}
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{widgets.filter((w) => !hidden.includes(w.key)).map((w) => <div key={w.key} data-widget={w.key} className={w.wide ? "md:col-span-2 xl:col-span-3" : ""}>{w.node}</div>)}</div>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">{widgets.filter((w) => !hidden.includes(w.key)).map((w) => <div key={w.key} data-widget={w.key} className={`min-w-0 ${w.wide ? "md:col-span-2 xl:col-span-3" : ""}`}>{w.node}</div>)}</div>
     </div>
   );
 }

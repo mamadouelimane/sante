@@ -1,5 +1,5 @@
 "use client";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 type Detector = { detect: (s: CanvasImageSource) => Promise<{ rawValue: string }[]> };
 declare global { interface Window { BarcodeDetector?: new (o?: { formats: string[] }) => Detector } }
@@ -10,7 +10,9 @@ export function WristbandScanner({ name = "scan", label = "Scanner le bracelet",
   const video = useRef<HTMLVideoElement>(null);
   const [on, setOn] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
-  const camera = typeof window !== "undefined" && !!window.BarcodeDetector && !!navigator.mediaDevices;
+  // détecté après l'affichage : le serveur ne connaît pas l'appareil (sinon le rendu diffère et l'hydratation échoue)
+  const [camera, setCamera] = useState(false);
+  useEffect(() => { setCamera(!!window.BarcodeDetector && !!navigator.mediaDevices); }, []);
 
   async function start() {
     if (!window.BarcodeDetector) return;

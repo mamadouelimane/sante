@@ -20,6 +20,7 @@ import type { Role } from "@/lib/types";
 import { EpicTabs } from "@/components/shell/epic-tabs";
 import { setUiStyle } from "@/components/shell/ui-actions";
 import { UI_STYLES } from "@/lib/workspaces";
+import { ResponsiveTables } from "@/components/shell/responsive-tables";
 
 const ACTIONS: { label: string; href: string; roles: Role[] }[] = [
   { label: "Enregistrer un nouveau patient", href: "/patients/nouveau", roles: ["admin", "accueil", "medecin", "infirmier", "caisse"] },
@@ -100,18 +101,34 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </div>
     </>
   );
-  const demoForm = (
+  const demoFormFor = (mobile: boolean, wide = "md:flex") => (
     <>
           {staff.clinic.is_demo && (
-            <form action={switchDemoRole} className="hidden items-center gap-1.5 rounded-[10px] border border-warn/30 bg-warn-soft py-1 pl-2.5 pr-1 md:flex" data-demo-role>
-              <label className="text-xs font-semibold text-warn" htmlFor="demo-role">Démo · rôle</label>
-              <select id="demo-role" name="role" defaultValue={staff.role} className="rounded-md bg-surface px-1.5 py-1 text-xs text-ink">
+            <form action={switchDemoRole} className={mobile ? "flex w-full min-w-0 items-center gap-1.5 rounded-[10px] border border-warn/30 bg-warn-soft py-1 pl-2.5 pr-1" : `hidden items-center gap-1.5 rounded-[10px] border border-warn/30 bg-warn-soft py-1 pl-2.5 pr-1 ${wide}`} data-demo-role={mobile ? "mobile" : ""}>
+              <label className="whitespace-nowrap text-xs font-semibold text-warn" htmlFor={mobile ? "demo-role-m" : "demo-role"}>Démo · rôle</label>
+              <select id={mobile ? "demo-role-m" : "demo-role"} name="role" defaultValue={staff.role} className={`${mobile ? "min-w-0 flex-1 " : ""}rounded-md bg-surface px-1.5 py-1 text-xs text-ink`}>
                 {Object.entries(ROLE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
               </select>
               <button className="rounded-md bg-surface px-2 py-1 text-xs font-semibold text-ink hover:bg-bg">Voir</button>
             </form>
           )}
     </>
+  );
+  const demoForm = demoFormFor(false);
+  // menu du compte sur téléphone (styles Expanse et Epic) : ce que la barre d'informations montre sur grand écran
+  const mobileMenu = (tone: "light" | "dark") => (
+    <details className="relative md:hidden" data-mobile-menu>
+      <summary className={`flex h-9 w-9 cursor-pointer list-none items-center justify-center rounded-full text-[13px] font-semibold [&::-webkit-details-marker]:hidden ${tone === "dark" ? "bg-white/20 text-white" : "bg-primary-soft text-primary"}`} aria-label="Mon compte et options">{initials}</summary>
+      <div className="absolute right-0 z-50 mt-2 w-[min(18rem,calc(100vw-1.5rem))] rounded-2xl border border-line bg-surface p-3 text-sm text-ink shadow-xl">
+        <Link href="/mon-espace" className="block rounded-lg px-2 py-1.5 hover:bg-bg"><span className="block font-semibold">{staff.full_name}</span><span className="block text-xs text-muted">{ROLE_LABEL[staff.role]} · {staff.clinic.name}</span></Link>
+        {wsList.length > 1 && <div className="mt-2 border-t border-line pt-2"><p className="px-2 pb-1 text-xs font-semibold text-muted">Changer de service</p><div className="flex flex-wrap gap-1 px-1">{wsList.map((w) => <Link key={w.key} href={`/espace/${w.key}`} className={`rounded-full border px-2.5 py-1 text-xs ${w.key === ws?.key ? "border-primary bg-primary-soft font-semibold text-primary" : "border-line"}`}>{w.short}</Link>)}</div></div>}
+        <div className="mt-2 flex flex-col gap-2 border-t border-line px-2 pt-3">
+          {demoFormFor(true)}
+          {styleSwitch}
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs"><Link href="/compte/securite" className="underline">{tr("app.compte")}</Link><LangSwitch lang={lang} back="/" only={["fr", "en"]} className="text-xs" /><form action={signOut}><button className="underline">{tr("app.deconnexion")}</button></form></div>
+        </div>
+      </div>
+    </details>
   );
   const bell = (
     <>
@@ -125,7 +142,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   );
   const content = (
     <>
-          {staff.clinic.is_demo && <div className="no-print -mt-2 mb-5 rounded-[10px] bg-warn-soft px-3 py-1.5 text-xs text-warn">Établissement de démonstration : toutes les données sont fictives. Rôle affiché : <b>{ROLE_LABEL[staff.role]}</b>.</div>}
+          {staff.clinic.is_demo && <div className="no-print -mt-2 mb-5 rounded-[10px] bg-warn-soft px-3 py-1.5 text-xs text-warn max-sm:mb-3"><span className="max-sm:hidden">Établissement de démonstration : toutes les données sont fictives. Rôle affiché : </span><span className="sm:hidden">Démonstration, données fictives · </span><b>{ROLE_LABEL[staff.role]}</b><span className="max-sm:hidden">.</span></div>}
           <OfflineStatus />
           {mci && <Link href="/urgences/plan-blanc" className="no-print mb-4 block rounded-[10px] bg-red-600 px-3 py-2 text-sm font-semibold text-white" data-bandeau-plan-blanc>PLAN BLANC EN COURS — {mci.code} : {mci.title}. Rejoignez votre poste ; consignes et rappel du personnel →</Link>}
           {children}
@@ -133,7 +150,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   );
   const help = <HelpPanel onOpen={markStep.bind(null, "aide")} labels={{ open: tr("app.aide"), close: tr("app.fermer"), path: tr("app.parcours") }} />;
   const scopeBanner = staff.clinic.scope_mode === "avertir" && can(staff, ["admin"])
-    ? <Link href="/parametres/cloisonnement" className="no-print mb-4 block rounded-[10px] bg-info-soft px-3 py-1.5 text-xs text-info" data-scope-banner>Cloisonnement par service en mode « avertir » depuis le {new Date(staff.clinic.scope_since ?? Date.now()).toLocaleDateString("fr-FR")} : les accès hors périmètre sont signalés sans être bloqués. Voir le bilan →</Link> : null;
+    ? <Link href="/parametres/cloisonnement" className="no-print mb-4 block rounded-[10px] bg-info-soft px-3 py-1.5 text-xs text-info" data-scope-banner><span className="max-sm:hidden">Cloisonnement par service en mode « avertir » depuis le {new Date(staff.clinic.scope_since ?? Date.now()).toLocaleDateString("fr-FR", { timeZone: "Africa/Dakar" })} : les accès hors périmètre sont signalés sans être bloqués. Voir le bilan →</span><span className="sm:hidden">Cloisonnement : mode « avertir ». Voir le bilan →</span></Link> : null;
   const palette = <CommandPalette screens={screens.concat(wsList.map((w) => ({ href: `/espace/${w.key}`, label: `Espace ${w.label}`, space: "Espaces" })))} actions={actions} />;
 
   if (style === "expanse") {
@@ -142,13 +159,14 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <IdleLogout minutes={staff.clinic.idle_minutes ?? 15} action={idleSignOut} />
         <header className="no-print sticky top-0 z-30 bg-primary-strong text-white">
           <div className="flex h-14 items-center gap-3 px-4 md:px-6">
-            <Link href="/espace" className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-white font-[family-name:var(--font-display)] font-bold text-primary-strong">G</span><span className="hidden font-[family-name:var(--font-display)] font-bold sm:inline">Gravity Santé</span></Link>
+            <Link href="/espace" className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-white font-[family-name:var(--font-display)] font-bold text-primary-strong">G</span><span className="hidden font-[family-name:var(--font-display)] font-bold lg:inline">Gravity Santé</span></Link>
             <nav className="ml-2 flex min-w-0 flex-1 gap-1 overflow-x-auto" aria-label="Espaces de travail" data-ws-tabs>
               {wsList.map((w) => <Link key={w.key} href={`/espace/${w.key}`} className={`shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold ${w.key === ws?.key ? "bg-white text-primary-strong" : "text-white/85 hover:bg-white/15"}`} data-ws-link={w.key}>{w.short}</Link>)}
             </nav>
             <div className="hidden w-72 md:block [&_button]:text-ink">{palette}</div>
             <div className="[&_a]:border-white/30 [&_a]:text-white">{bell}</div>
-            <Link href="/mon-espace" className="flex h-9 w-9 items-center justify-center rounded-full bg-white/20 text-[13px] font-semibold" title={staff.full_name}>{initials}</Link>
+            <Link href="/mon-espace" className="hidden h-9 w-9 items-center justify-center rounded-full bg-white/20 text-[13px] font-semibold md:flex" title={staff.full_name}>{initials}</Link>
+            {mobileMenu("dark")}
           </div>
           {ws && (
             <nav className="flex gap-1 overflow-x-auto border-t border-white/15 bg-primary px-3 md:px-5" aria-label={`Espace ${ws.label}`} data-ws-nav>
@@ -156,11 +174,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
               {wsNav.map((n) => <Link key={n.href} href={n.href} className="shrink-0 px-3 py-2.5 text-sm text-white/90 hover:bg-white/10">{n.label}</Link>)}
             </nav>)}
         </header>
-        <div className="no-print flex flex-wrap items-center gap-3 border-b border-line bg-surface px-4 py-1.5 text-xs text-muted md:px-6">
+        <div className="no-print hidden flex-wrap items-center gap-3 border-b border-line bg-surface px-4 py-1.5 text-xs text-muted md:flex md:px-6">
           <span>{staff.clinic.name} · {staff.full_name} · {ROLE_LABEL[staff.role]}</span>
           <span className="ml-auto flex items-center gap-3">{demoForm}{styleSwitch}<Link href="/compte/securite" className="underline">{tr("app.compte")}</Link><form action={signOut}><button className="underline">{tr("app.deconnexion")}</button></form></span>
         </div>
-        <main className="mx-auto w-full max-w-[1500px] px-4 py-6 md:px-6">{scopeBanner}{content}</main>
+        <main className="mx-auto w-full max-w-[1500px] px-3 py-4 sm:px-4 md:px-6 md:py-6">{scopeBanner}{content}</main>
+        <ResponsiveTables />
         {help}
       </div>
     );
@@ -170,14 +189,15 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     return (
       <div className="min-h-screen" data-shell="epic">
         <IdleLogout minutes={staff.clinic.idle_minutes ?? 15} action={idleSignOut} />
-        <div className="no-print flex h-8 items-center gap-4 bg-ink px-3 text-xs text-white/90" data-title-bar>
-          <span className="font-semibold text-white">Gravity Santé</span>
-          <span>{staff.clinic.is_demo ? "DÉMONSTRATION" : "PRODUCTION"}</span>
-          <span data-login-department>Service : <b className="text-white">{ws?.label ?? "—"}</b></span>
-          <span className="hidden sm:inline">{staff.full_name} ({ROLE_LABEL[staff.role]})</span>
-          <span className="ml-auto flex items-center gap-3">
+        <div className="no-print flex min-h-8 items-center gap-3 bg-ink px-3 text-xs text-white/90 max-md:py-1 sm:gap-4" data-title-bar>
+          <span className="shrink-0 font-semibold text-white">Gravity Santé</span>
+          <span className="hidden sm:inline">{staff.clinic.is_demo ? "DÉMONSTRATION" : "PRODUCTION"}</span>
+          <span data-login-department className="min-w-0 truncate"><span className="max-sm:hidden">Service : </span><b className="text-white"><span className="max-sm:hidden">{ws?.label ?? "—"}</span><span className="sm:hidden">{ws?.short ?? "—"}</span></b></span>
+          <span className="hidden lg:inline">{staff.full_name} ({ROLE_LABEL[staff.role]})</span>
+          <span className="ml-auto flex shrink-0 items-center gap-3">
             <form action={idleSignOut}><button className="rounded bg-white/15 px-2 py-0.5 font-semibold hover:bg-white/25" data-lock>Verrouiller</button></form>
-            <form action={signOut}><button className="underline">{tr("app.deconnexion")}</button></form>
+            <form action={signOut} className="max-md:hidden"><button className="underline">{tr("app.deconnexion")}</button></form>
+            {mobileMenu("dark")}
           </span>
         </div>
         <div className="no-print flex items-stretch gap-1 overflow-x-auto border-b border-line bg-surface px-2" data-activity-toolbar>
@@ -186,16 +206,17 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           <div className="ml-auto flex items-center gap-2 py-1.5 pl-2">
             {wsList.length > 1 && (
               <details className="relative">
-                <summary className="cursor-pointer list-none rounded border border-line-strong px-2 py-1 text-xs font-semibold [&::-webkit-details-marker]:hidden" data-change-department>Changer de service</summary>
+                <summary className="cursor-pointer list-none whitespace-nowrap rounded border border-line-strong px-2 py-1 text-xs font-semibold [&::-webkit-details-marker]:hidden" data-change-department><span className="max-sm:hidden">Changer de service</span><span className="sm:hidden">Service</span></summary>
                 <div className="absolute right-0 z-40 mt-1 w-56 rounded-lg border border-line bg-surface p-1 shadow-xl">{wsList.map((w) => <Link key={w.key} href={`/espace/${w.key}`} className="block rounded px-2 py-1.5 text-sm hover:bg-bg" data-ws-link={w.key}>{w.label}</Link>)}</div>
               </details>)}
-            <div className="w-64">{palette}</div>
+            <div className="w-10 sm:w-64 max-sm:[&_[data-palette-open]>span]:hidden max-sm:[&_[data-palette-open]]:justify-center">{palette}</div>
             {bell}
           </div>
         </div>
         <EpicTabs home={ws ? `/espace/${ws.key}` : "/"} homeLabel={ws ? `Ma liste — ${ws.short}` : "Accueil"} />
-        <div className="no-print flex items-center justify-end gap-3 px-4 pt-2 text-xs text-muted">{demoForm}{styleSwitch}</div>
-        <main className="w-full px-4 py-4">{scopeBanner}{content}</main>
+        <div className="no-print hidden items-center justify-end gap-3 px-4 pt-2 text-xs text-muted md:flex">{demoForm}{styleSwitch}</div>
+        <main className="w-full px-3 py-3 sm:px-4 sm:py-4">{scopeBanner}{content}</main>
+        <ResponsiveTables />
         {help}
       </div>
     );
@@ -212,18 +233,25 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {sidebar}
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="no-print sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line bg-surface/95 px-4 backdrop-blur md:px-6">
+        <header className="no-print sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-surface/95 px-3 backdrop-blur sm:h-16 sm:gap-3 sm:px-4 md:px-6">
           <details className="relative lg:hidden">
             <summary className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-[10px] border border-line-strong [&::-webkit-details-marker]:hidden" aria-label={tr("app.menu")}><Icon name="menu" /></summary>
-            <div className="absolute left-0 z-40 mt-2 max-h-[80vh] w-72 overflow-y-auto rounded-2xl border border-line bg-surface p-3 shadow-xl">{sidebar}</div>
+            <div className="absolute left-0 z-40 mt-2 max-h-[80vh] w-72 overflow-y-auto rounded-2xl border border-line bg-surface p-3 shadow-xl">{staff.clinic.is_demo && <div className="mb-3">{demoFormFor(true)}</div>}{sidebar}</div>
           </details>
           <div className="flex min-w-0 flex-1 justify-start">{palette}</div>
-          {demoForm}
+          {demoFormFor(false, "lg:flex")}
           {bell}
         </header>
-        <main className="mx-auto w-full max-w-[1320px] flex-1 px-4 py-6 md:px-8 md:py-8">
+        <main className="mx-auto w-full max-w-[1320px] flex-1 px-3 py-4 pb-24 sm:px-4 md:px-8 md:py-8 lg:pb-8">
           {scopeBanner}{content}
         </main>
+        <ResponsiveTables />
+        {ws && (
+          <nav className="no-print fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Raccourcis de l'espace" data-bottom-bar>
+            <Link href={`/espace/${ws.key}`} className="flex flex-1 flex-col items-center gap-0.5 px-1 py-2 text-[11px] font-semibold text-primary"><Icon name="journee" size={20} />Ma file</Link>
+            {wsNav.filter((n) => n.href !== "/patients").slice(0, 3).map((n) => <Link key={n.href} href={n.href} className="flex min-w-0 flex-1 flex-col items-center gap-0.5 px-1 py-2 text-[11px] text-ink-2"><Icon name={ws.icon} size={20} /><span className="w-full truncate text-center">{n.label}</span></Link>)}
+            <Link href="/patients" className="flex flex-1 flex-col items-center gap-0.5 px-1 py-2 text-[11px] text-ink-2"><Icon name="patients" size={20} />Patients</Link>
+          </nav>)}
         {help}
       </div>
     </div>

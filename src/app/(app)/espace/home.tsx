@@ -30,7 +30,7 @@ export async function WorkspaceHome({ wsKey, refused }: { wsKey?: string; refuse
     return s.href ? <Link href={s.href} className="block rounded-2xl border border-line bg-surface p-4 hover:border-primary" data-stat={s.label}>{inner}</Link> : <div className="rounded-2xl border border-line bg-surface p-4" data-stat={s.label}>{inner}</div>;
   };
   const PanelList = ({ p, dense }: { p: Panel; dense?: boolean }) => (
-    <section className="rounded-2xl border border-line bg-surface" data-panel={p.key}>
+    <section className="min-w-0 rounded-2xl border border-line bg-surface" data-panel={p.key}>
       <header className="flex items-center justify-between border-b border-line px-4 py-3"><h2 className="text-[15px] font-semibold">{p.title} <span className="text-sm font-normal text-muted">({p.rows.length})</span></h2>{p.href && <Link href={p.href} className="text-sm text-primary">Tout voir</Link>}</header>
       {p.rows.length === 0 ? <p className="px-4 py-6 text-sm text-muted">{p.empty}</p> : (
         <ul className="divide-y divide-line">{p.rows.map((r, i) => (
@@ -90,7 +90,7 @@ export async function WorkspaceHome({ wsKey, refused }: { wsKey?: string; refuse
         <>
           <Banner title={`Ma file — ${ws.label}`} />
           <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{q.stats.map((s) => <StatCard key={s.label} s={s} />)}</div>
-          <div className={`grid gap-6 ${q.panels.length > 1 ? "lg:grid-cols-2" : ""}`}>{q.panels.map((p) => <PanelList key={p.key} p={p} />)}</div>
+          <div className={`grid grid-cols-1 gap-6 ${q.panels.length > 1 ? "lg:grid-cols-2" : ""}`}>{q.panels.map((p) => <PanelList key={p.key} p={p} />)}</div>
         </>
       )}
     </div>

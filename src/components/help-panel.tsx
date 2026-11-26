@@ -10,7 +10,7 @@ export function HelpPanel({ onOpen, labels = { open: "? Aide", close: "Fermer", 
   const path = usePathname();
   const h = helpFor(path);
   return (
-    <div className="no-print fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2">
+    <div className="no-print fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2" data-help-fab>
       {open && (
         <div role="dialog" aria-label={`Aide : ${h.title}`} data-aide className="w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-line bg-surface p-4 text-sm shadow-xl">
           <div className="mb-1 flex items-start justify-between gap-2">
