@@ -8,6 +8,7 @@ import { MSG_STATUS } from "@/lib/messaging";
 import { sendNow } from "./actions";
 
 export const metadata = { title: "Rappels de rendez-vous" };
+const KIND_LABEL: Record<string, string> = { satisfaction: "Questionnaire de satisfaction", rappel_vaccin: "Rappel de vaccin", rappel_cpn: "Rappel de consultation prénatale", rappel_suivi: "Rappel d'examen de suivi", resultat: "Résultats disponibles" };
 const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)} %` : "—");
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
@@ -39,12 +40,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <Stat label="Absences sans rappel" value={pct(s.absences_sans_rappel ?? 0, s.rdv_sans_rappel ?? 0)} hint={`${s.absences_sans_rappel ?? 0} sur ${s.rdv_sans_rappel ?? 0} rendez-vous`} />
         <Stat label="Patients ayant refusé les rappels" value={s.patients_refus ?? 0} />
       </div>
-      <Table head={["Préparé le", "Patient", "Rendez-vous", "Numéro", "Message", "Statut"]} empty="Aucun rappel.">
+      <Table head={["Préparé le", "Patient", "Objet", "Numéro", "Message", "Statut"]} empty="Aucun rappel.">
         {((msgs ?? []) as unknown as M[]).map((m) => (
           <tr key={m.id} data-message={m.status}>
             <Td>{dateTimeFr(m.created_at)}</Td>
             <Td><Link className="text-primary" href={`/patients/${m.patient_id}`}>{m.patient ? fullName(m.patient) : "—"}</Link></Td>
-            <Td>{m.kind === "satisfaction" ? <span className="text-muted">Questionnaire de satisfaction</span> : m.appt ? dateTimeFr(m.appt.start_at) : "—"}</Td>
+            <Td data-kind={m.kind}>{KIND_LABEL[m.kind] ? <span className="text-muted">{KIND_LABEL[m.kind]}</span> : m.appt ? dateTimeFr(m.appt.start_at) : "—"}</Td>
             <Td className="font-mono text-xs">{m.to_phone}</Td>
             <Td className="max-w-md text-xs text-muted">{m.body}</Td>
             <Td><Badge tone={MSG_STATUS[m.status]?.tone}>{MSG_STATUS[m.status]?.label}</Badge>{m.error ? <span className="block text-xs text-danger">{m.error}{m.attempts ? ` (essai ${m.attempts})` : ""}</span> : null}</Td>

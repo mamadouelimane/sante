@@ -1,5 +1,6 @@
 import { createServiceClient } from "./supabase/server";
 import { oauthToken } from "./connector-auth";
+import { SCHEDULE } from "./vaccines";
 
 // Envoi des rappels : passerelle HTTPS générique (agrégateur SMS sénégalais ou WhatsApp Business)
 // ou simulation. Le jeton de la passerelle est lu dans GRAVITY_SMS_TOKEN (jamais en base).
@@ -72,6 +73,48 @@ export async function sendTestMessage(s: Settings, phone: string, body: string) 
 }
 
 /** Prépare puis envoie les rappels en attente (un établissement, ou tous si clinicId est nul). */
+/** Types de rappels de soins activables par l'établissement. */
+export const CARE_KINDS: Record<string, { label: string; field: string; placeholders: string }> = {
+  vaccin: { label: "Vaccins de l'enfant (calendrier PEV)", field: "template_vaccin", placeholders: "{prenom} {vaccins} {date} {etablissement} {telephone}" },
+  cpn: { label: "Consultations prénatales (veille de la prochaine CPN)", field: "template_cpn", placeholders: "{prenom} {date} {etablissement} {telephone}" },
+  suivi: { label: "Examens spécialisés de suivi (diabète, tension, greffe…)", field: "template_suivi", placeholders: "{prenom} {examen} {date} {etablissement} {telephone}" },
+  resultat: { label: "Résultats d'analyses disponibles (examen non nommé, jamais pour un dossier protégé)", field: "template_resultat", placeholders: "{prenom} {etablissement} {telephone}" },
+};
+
+type Candidate = { clinic_id: string; patient_id: string; first_name: string; birth_date: string; phone: string; channel: string; template: string; clinic_name: string; clinic_phone: string | null; given: string[] };
+
+/** Rappels de vaccins : doses du calendrier PEV non faites, dues dans les 2 jours ou en retard de moins de 4 semaines. */
+export async function queueVaccineReminders(db: Pick<ReturnType<typeof createServiceClient>, "rpc" | "from">, clinicId: string | null, today = new Date()) {
+  const { data, error } = await db.rpc("vaccine_reminder_candidates", { p_clinic: clinicId });
+  if (error) throw new Error(error.message);
+  const day = (d: Date) => d.toISOString().slice(0, 10);
+  const t0 = new Date(`${day(today)}T00:00:00Z`).getTime();
+  const rows: Record<string, unknown>[] = [];
+  for (const c of (data ?? []) as Candidate[]) {
+    const birth = new Date(`${c.birth_date}T00:00:00Z`).getTime();
+    const due = new Map<string, string[]>();
+    for (const d of SCHEDULE) {
+      if (d.vaccine === "HPV" || c.given.includes(`${d.vaccine}:${d.dose}`)) continue;
+      const at = birth + d.age * 86_400_000;
+      if (at < t0 - 28 * 86_400_000 || at > t0 + 2 * 86_400_000) continue;
+      const key = day(new Date(Math.max(at, t0 + 86_400_000)));
+      due.set(key, [...(due.get(key) ?? []), d.label]);
+    }
+    for (const [date, labels] of due) {
+      const body = c.template.replace("{prenom}", c.first_name).replace("{vaccins}", labels.join(", ")).replace("{date}", date.split("-").reverse().join("/"))
+        .replace("{etablissement}", c.clinic_name).replace("{telephone}", c.clinic_phone ?? "").slice(0, 640);
+      rows.push({ clinic_id: c.clinic_id, patient_id: c.patient_id, kind: "rappel_vaccin", channel: c.channel, to_phone: c.phone, body, dedupe_key: `vaccin:${c.patient_id}:${date}` });
+    }
+  }
+  if (!rows.length) return 0;
+  const { data: ins, error: e2 } = await db.from("outbound_messages").upsert(rows, { onConflict: "dedupe_key", ignoreDuplicates: true }).select("id");
+  if (e2) throw new Error(e2.message);
+  return (ins ?? []).length;
+}
+
+/** Heure de Dakar (UTC+0) dans la plage d'envoi de l'établissement. */
+export const inSendWindow = (from: number, until: number, now = new Date()) => now.getUTCHours() >= from && now.getUTCHours() < until;
+
 export async function runReminders(clinicId: string | null, prepare: (db: ReturnType<typeof createServiceClient>) => Promise<number>) {
   const db = createServiceClient();
   const queued = await prepare(db);
@@ -79,12 +122,14 @@ export async function runReminders(clinicId: string | null, prepare: (db: Return
   if (clinicId) q = q.eq("clinic_id", clinicId);
   const { data: pending } = await q;
   const ids = [...new Set((pending ?? []).map((m) => m.clinic_id))];
-  const { data: settings } = ids.length ? await db.from("messaging_settings").select("clinic_id, mode, channel, endpoint, sender").in("clinic_id", ids) : { data: [] };
-  const by = new Map((settings ?? []).map((s) => [s.clinic_id, s as Settings]));
-  const out = { queued, sent: 0, simulated: 0, failed: 0 };
+  const { data: settings } = ids.length ? await db.from("messaging_settings").select("clinic_id, mode, channel, endpoint, sender, send_from, send_until").in("clinic_id", ids) : { data: [] };
+  const by = new Map((settings ?? []).map((s) => [s.clinic_id, s as Settings & { send_from: number; send_until: number }]));
+  const out = { queued, sent: 0, simulated: 0, failed: 0, deferred: 0 };
   for (const m of (pending ?? []) as Msg[]) {
     const s = by.get(m.clinic_id);
     if (!s || s.mode === "desactive") continue;
+    // hors de la plage horaire de l'établissement, le message attend le prochain passage
+    if (!inSendWindow(s.send_from ?? 8, s.send_until ?? 20)) { out.deferred++; continue; }
     const r = await sendOne(s, m);
     await db.rpc("mark_message", { p_id: m.id, p_status: r.status, p_ref: r.ref, p_error: r.error });
     if (r.status === "envoye") out.sent++; else if (r.status === "simule") out.simulated++; else out.failed++;

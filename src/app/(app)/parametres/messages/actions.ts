@@ -17,6 +17,9 @@ export async function saveMessaging(f: FormData) {
     mode: String(f.get("mode") ?? "simulation"), channel: String(f.get("channel") ?? "sms"), endpoint: str(f.get("endpoint")),
     sender: str(f.get("sender")), hours_before: toInt(f.get("hours_before"), 36), template,
     satisfaction_enabled: f.get("satisfaction_enabled") === "1",
+    care_kinds: f.getAll("care_kinds").map(String).filter((k) => ["vaccin", "cpn", "suivi", "resultat"].includes(k)),
+    send_from: toInt(f.get("send_from"), 8), send_until: toInt(f.get("send_until"), 20),
+    ...Object.fromEntries(["template_vaccin", "template_cpn", "template_suivi", "template_resultat"].flatMap((k) => { const v = str(f.get(k)); return v ? [[k, v.replace(/\s+/g, " ")]] : []; })),
     ...(str(f.get("satisfaction_template")) ? { satisfaction_template: str(f.get("satisfaction_template"))!.replace(/\s+/g, " ") } : {}),
   }, { onConflict: "clinic_id" });
   if (error) redirect(`/parametres/messages?erreur=${encodeURIComponent(error.message)}`);

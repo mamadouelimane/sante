@@ -1,9 +1,10 @@
-import { runReminders } from "@/lib/messaging";
+import { queueVaccineReminders, runReminders } from "@/lib/messaging";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-/** Tâche planifiée quotidienne : prépare et envoie les rappels de rendez-vous de tous les établissements. */
+/** Tâche planifiée quotidienne : prépare et envoie les rappels de rendez-vous et de soins (vaccins, CPN, suivis,
+ *  résultats) de tous les établissements, dans leur plage horaire d'envoi. */
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (secret && req.headers.get("authorization") !== `Bearer ${secret}`) return Response.json({ erreur: "non autorisé" }, { status: 401 });
@@ -13,7 +14,10 @@ export async function GET(req: Request) {
     if (error) throw new Error(error.message);
     const { data: s, error: e2 } = await db.rpc("queue_satisfaction", { p_clinic: null, p_base: base });
     if (e2) throw new Error(e2.message);
-    return ((data as number) ?? 0) + ((s as number) ?? 0);
+    const { data: c, error: e3 } = await db.rpc("queue_care_reminders", { p_clinic: null });
+    if (e3) throw new Error(e3.message);
+    const v = await queueVaccineReminders(db, null);
+    return ((data as number) ?? 0) + ((s as number) ?? 0) + ((c as number) ?? 0) + v;
   });
   return Response.json(r, { headers: { "Cache-Control": "no-store" } });
 }

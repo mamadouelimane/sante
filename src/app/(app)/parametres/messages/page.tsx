@@ -3,7 +3,7 @@ import { Badge, Card, Field, Input, Notice, Select, Textarea } from "@/component
 import { Submit } from "@/components/submit";
 import { createClient } from "@/lib/supabase/server";
 import { getStaff } from "@/lib/session";
-import { PLACEHOLDERS, orangeSmsConfigured } from "@/lib/messaging";
+import { CARE_KINDS, PLACEHOLDERS, orangeSmsConfigured } from "@/lib/messaging";
 import { saveMessaging, sendTestSms } from "./actions";
 
 export const metadata = { title: "Rappels SMS et WhatsApp" };
@@ -40,6 +40,20 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             <legend className="px-1 text-sm font-semibold">Satisfaction des patients</legend>
             <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="satisfaction_enabled" value="1" defaultChecked={s?.satisfaction_enabled ?? false} /> Envoyer un questionnaire après chaque consultation terminée (le lendemain, une seule fois ; pas pour les dossiers protégés ni les patients ayant refusé les messages)</label>
             <Field label="Message" hint="Champs : {etablissement} {lien}"><Textarea name="satisfaction_template" rows={2} defaultValue={s?.satisfaction_template ?? "Merci de votre visite à {etablissement}. Votre avis nous aide à mieux vous soigner (1 minute) : {lien}"} /></Field>
+          </fieldset>
+          <fieldset className="grid gap-3 rounded-lg border border-line p-3 sm:col-span-4" data-rappels-soins>
+            <legend className="px-1 text-sm font-semibold">Rappels de soins</legend>
+            <p className="text-xs text-muted">Préparés chaque soir avec les rappels de rendez-vous, une seule fois par échéance. Les enfants sont joints par leur responsable légal ; le refus du patient est respecté.</p>
+            {Object.entries(CARE_KINDS).map(([k, c]) => (
+              <div key={k} className="grid gap-2 border-t border-line pt-3">
+                <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="care_kinds" value={k} defaultChecked={(s?.care_kinds ?? []).includes(k)} /> {c.label}</label>
+                <Field label="Message" hint={`Champs : ${c.placeholders}`}><Textarea name={c.field} rows={2} defaultValue={(s as Record<string, string> | null)?.[c.field] ?? ""} /></Field>
+              </div>
+            ))}
+            <div className="grid grid-cols-2 gap-3 border-t border-line pt-3 sm:max-w-md">
+              <Field label="Envoi à partir de (heure)"><Input name="send_from" type="number" min={0} max={23} defaultValue={s?.send_from ?? 8} /></Field>
+              <Field label="Jusqu'à (heure)" hint="Heure de Dakar ; hors plage, les messages attendent"><Input name="send_until" type="number" min={1} max={24} defaultValue={s?.send_until ?? 20} /></Field>
+            </div>
           </fieldset>
           <div><Submit>Enregistrer</Submit></div>
         </form>
