@@ -33,6 +33,7 @@ export const NAV: { href: string; label: string; icon: string; roles: Role[] }[]
   { href: "/maternite", label: "Mère et enfant", icon: "♀", roles: ["admin", "medecin", "infirmier", "direction"] },
   { href: "/banque-de-sang", label: "Banque de sang", icon: "◉", roles: ["admin", "labo", "medecin", "infirmier", "direction"] },
   { href: "/dialyse", label: "Hémodialyse", icon: "≈", roles: ["admin", "medecin", "infirmier", "direction"] },
+  { href: "/specialites", label: "Spécialités", icon: "✚", roles: ["admin", "medecin", "infirmier", "direction", "qualite"] },
   { href: "/pediatrie/malnutrition", label: "Malnutrition de l'enfant", icon: "◔", roles: ["admin", "medecin", "infirmier", "direction", "qualite"] },
   { href: "/bloc", label: "Bloc opératoire", icon: "✚", roles: ["admin", "medecin", "infirmier", "direction"] },
   { href: "/admissions", label: "Hospitalisations", icon: "▣", roles: ["admin", "medecin", "infirmier", "accueil", "direction"] },
@@ -75,7 +76,7 @@ export const NAV: { href: string; label: string; icon: string; roles: Role[] }[]
 export type SpaceKey = "accueil" | "soins" | "plateau" | "finances" | "sante_publique" | "pilotage" | "logistique" | "administration";
 export const SPACES: { key: SpaceKey; label: string; en: string; hrefs: string[] }[] = [
   { key: "accueil", label: "Accueil des patients", en: "Front desk", hrefs: ["/secretariat", "/rendez-vous", "/salle-attente", "/messagerie", "/telesante", "/garde"] },
-  { key: "soins", label: "Soins", en: "Care", hrefs: ["/opd", "/admissions", "/lits", "/urgences", "/samu", "/bloc", "/soins", "/chevet", "/maternite", "/oncologie", "/sante-mentale", "/reeducation", "/dialyse", "/pediatrie", "/parcours", "/comptes-rendus", "/references", "/deces", "/assistant", "/services"] },
+  { key: "soins", label: "Soins", en: "Care", hrefs: ["/opd", "/admissions", "/lits", "/urgences", "/samu", "/bloc", "/soins", "/chevet", "/maternite", "/oncologie", "/sante-mentale", "/reeducation", "/dialyse", "/pediatrie", "/specialites", "/parcours", "/comptes-rendus", "/references", "/deces", "/assistant", "/services"] },
   { key: "plateau", label: "Plateau technique", en: "Clinical services", hrefs: ["/labo", "/imagerie", "/pharmacie", "/banque-de-sang", "/sterilisation"] },
   { key: "finances", label: "Facturation et caisse", en: "Billing", hrefs: ["/factures", "/devis", "/caisse", "/tiers-payant"] },
   { key: "sante_publique", label: "Santé publique", en: "Public health", hrefs: ["/programmes", "/suivi-communautaire", "/surveillance", "/etat-civil", "/essais-cliniques"] },
