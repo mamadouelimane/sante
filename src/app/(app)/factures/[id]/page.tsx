@@ -10,9 +10,10 @@ import { INVOICE_STATUS, PAYER_STATUS, PAY_METHOD, PAY_METHOD_ALL, DEPOSIT_KIND 
 import { BILLING } from "@/lib/types";
 import { addPayment, applyFreeCare, cancelInvoice, resubmit, toggleCoverage } from "../actions";
 import { MobilePaymentCard } from "./mobile-card";
+import { attachVoucher } from "@/app/(app)/tiers-payant/actions";
 import { AutoRefresh } from "@/components/auto-refresh";
 
-const OK: Record<string, string> = { creee: "Facture créée.", paiement: "Paiement enregistré.", annulee: "Facture annulée.", couverture: "Prise en charge mise à jour.", gratuite: "Gratuité appliquée : la part du patient est nulle.", renvoyee: "Facture remise dans les envois à l'organisme.", lien: "Lien de paiement créé : le patient peut payer.", attente: "Pas encore de confirmation de l'opérateur.", lien_annule: "Demande de paiement annulée." };
+const OK: Record<string, string> = { creee: "Facture créée.", paiement: "Paiement enregistré.", annulee: "Facture annulée.", couverture: "Prise en charge mise à jour.", gratuite: "Gratuité appliquée : la part du patient est nulle.", renvoyee: "Facture remise dans les envois à l'organisme.", lien: "Lien de paiement créé : le patient peut payer.", attente: "Pas encore de confirmation de l'opérateur.", lien_annule: "Demande de paiement annulée.", bon: "Bon de prise en charge mis à jour, part de l'organisme recalculée." };
 const ERR: Record<string, string> = { montant: "Indiquez un montant valide.", motif: "Indiquez le motif de l'annulation." };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
@@ -21,7 +22,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const sp = await searchParams;
   const supabase = await createClient();
   const { data: inv } = await supabase.from("invoices")
-    .select("*, payer:payers(name), tariff:tariff_categories(name, coefficient), scheme:free_care_schemes(name), patient:patients(id, first_name, last_name, file_number, phone), items:invoice_items(id, label, quantity, unit_price, base_price, kind), payments(id, amount, method, reference, paid_at, receiver:profiles(full_name))")
+    .select("*, payer:payers(name, voucher_required, annual_ceiling), voucher:care_vouchers!invoices_voucher_id_fkey(id, number, valid_until, max_amount), tariff:tariff_categories(name, coefficient), scheme:free_care_schemes(name), patient:patients(id, first_name, last_name, file_number, phone), items:invoice_items(id, label, quantity, unit_price, base_price, kind), payments(id, amount, method, reference, paid_at, receiver:profiles(full_name))")
     .eq("id", id).maybeSingle();
   if (!inv) notFound();
   const patient = inv.patient as { id: string; first_name: string; last_name: string; file_number: string; phone: string | null };
@@ -33,7 +34,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const schemes = canFreeCare ? (await supabase.from("free_care_schemes").select("id, name, proof_label").eq("active", true).not("payer_id", "is", null).order("name")).data ?? [] : [];
   const payments = inv.payments as { id: string; amount: number; method: string; reference: string | null; paid_at: string; receiver: { full_name: string } | null }[];
   const remaining = inv.patient_amount - inv.paid;
-  const payer = inv.payer as { name: string } | null;
+  const payer = inv.payer as { name: string; voucher_required: boolean; annual_ceiling: number | null } | null;
+  const voucher = inv.voucher as { id: string; number: string; valid_until: string; max_amount: number | null } | null;
+  const canVoucher = !!inv.payer_id && !scheme && inv.status !== "annulee" && !inv.batch_id && ["admin", "caisse", "accueil", "comptable"].includes(staff.role);
+  const [{ data: vouchers }, { data: conso }] = await Promise.all([
+    canVoucher ? supabase.from("care_vouchers").select("id, number, valid_until, max_amount").eq("patient_id", patient.id).eq("payer_id", inv.payer_id!).eq("status", "valide").order("valid_until") : Promise.resolve({ data: [] as { id: string; number: string; valid_until: string; max_amount: number | null }[] }),
+    inv.payer_id && payer?.annual_ceiling && !scheme ? supabase.rpc("payer_consumption", { p_patient: patient.id, p_payer: inv.payer_id, p_year: new Date(inv.issued_at).getFullYear() }) : Promise.resolve({ data: null }),
+  ]);
+  const ceiling = (conso as { used: number; ceiling: number; remaining: number }[] | null)?.[0];
   const open = inv.status !== "annulee" && remaining > 0;
   const canBill = ["admin", "caisse"].includes(staff.role);
   const [{ data: deps }, { data: credits }] = await Promise.all([
@@ -131,6 +139,25 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 <div className="flex flex-wrap gap-2"><Badge tone={PAYER_STATUS[inv.payer_status]?.tone}>{PAYER_STATUS[inv.payer_status]?.label}</Badge>{scheme && <Badge tone="info">Gratuité : {scheme.name}</Badge>}</div>
                 {scheme && <p className="text-muted" data-proof>Justificatif : {inv.free_care_proof ?? "—"}</p>}
                 {inv.rejection_reason && <p className="text-danger">Motif du rejet : {inv.rejection_reason}</p>}
+                {inv.ceiling_capped > 0 && <p className="text-warn" data-ecretement>Plafond atteint : {fcfa(inv.ceiling_capped)} non pris en charge par l&apos;organisme, reportés sur la part du patient.</p>}
+                {ceiling && <p className="text-muted" data-plafond>Plafond annuel {new Date(inv.issued_at).getFullYear()} : {fcfa(Number(ceiling.used))} consommés sur {fcfa(ceiling.ceiling)} (reste {fcfa(Number(ceiling.remaining))}).</p>}
+                {inv.payer_id && !scheme && (payer?.voucher_required || voucher) && (
+                  <div data-bon-facture>
+                    {voucher ? <p>Bon de prise en charge <b className="font-mono">{voucher.number}</b>{voucher.max_amount ? ` (plafond ${fcfa(voucher.max_amount)})` : ""}, valable jusqu&apos;au {dateFr(voucher.valid_until)}.</p>
+                      : <p className="text-danger">Bon de prise en charge exigé par l&apos;organisme : facture bloquée au contrôle avant envoi.</p>}
+                    {canVoucher && (
+                      <form action={attachVoucher.bind(null, id)} className="mt-2 flex flex-wrap items-end gap-2">
+                        <Select name="voucher_id" defaultValue={voucher?.id ?? ""}>
+                          <option value="">{voucher ? "Détacher le bon" : "Choisir un bon valide"}</option>
+                          {voucher && <option value={voucher.id}>{voucher.number} (actuel)</option>}
+                          {(vouchers ?? []).map((v) => <option key={v.id} value={v.id}>{v.number} · jusqu&apos;au {dateFr(v.valid_until)}{v.max_amount ? ` · ${fcfa(v.max_amount)}` : ""}</option>)}
+                        </Select>
+                        <Submit variant="secondary">{voucher ? "Modifier" : "Rattacher"}</Submit>
+                        <Link className="text-sm text-primary" href={`/tiers-payant/bons?dossier=${patient.file_number}`}>Nouveau bon</Link>
+                      </form>
+                    )}
+                  </div>
+                )}
                 {inv.batch_id && <Link className="text-primary" href={`/tiers-payant/${inv.batch_id}`}>Voir le bordereau</Link>}
                 {["admin", "caisse"].includes(staff.role) && ["na", "a_envoyer"].includes(inv.payer_status) && inv.paid === 0 && (
                   <form action={toggleCoverage.bind(null, id)}><Submit variant="secondary">{inv.payer_id ? "Retirer la prise en charge" : "Appliquer la prise en charge"}</Submit></form>

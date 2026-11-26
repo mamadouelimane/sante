@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Card, Field, Input, Notice, Select, Table, Td } from "@/components/ui";
 import { Submit } from "@/components/submit";
 import { createClient } from "@/lib/supabase/server";
@@ -24,12 +25,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       <div className="lg:col-span-2">
         {sp.ok && <Notice tone="ok">Enregistré.</Notice>}
         {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
-        <Table head={["Organisme", "Type", "Taux", "Délai de paiement", "Patients", ""]} empty="Aucun organisme.">
+        <Table head={["Organisme", "Type", "Taux", "Plafond annuel", "Délai de paiement", "Patients", ""]} empty="Aucun organisme.">
           {(data ?? []).map((p) => (
             <tr key={p.id} className={p.active ? "" : "opacity-50"}>
-              <Td className="font-medium">{p.name}</Td>
+              <Td className="font-medium"><Link className="text-primary" href={`/parametres/payeurs/${p.id}`} data-convention={p.name}>{p.name}</Link>{p.voucher_required && <div className="text-xs text-muted">Bon de prise en charge exigé</div>}</Td>
               <Td>{PAYER_KIND[p.kind]}</Td>
               <Td className="tabular-nums">{p.rate} %</Td>
+              <Td className="tabular-nums">{p.annual_ceiling ? `${p.annual_ceiling.toLocaleString("fr-FR")} F` : "—"}</Td>
               <Td className="tabular-nums">{p.delay_days} j</Td>
               <Td className="tabular-nums">{n.get(p.id) ?? 0}</Td>
               <Td>
@@ -41,6 +43,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                     <KindSelect value={p.kind} />
                     <Input name="rate" type="number" min={0} max={100} defaultValue={p.rate} />
                     <Input name="delay_days" type="number" min={0} defaultValue={p.delay_days} />
+                    <Input name="annual_ceiling" type="number" min={0} defaultValue={p.annual_ceiling ?? ""} placeholder="Plafond annuel (F CFA)" />
+                    <Select name="voucher_required" defaultValue={p.voucher_required ? "1" : "0"}><option value="0">Bon non exigé</option><option value="1">Bon de prise en charge exigé</option></Select>
                     <Select name="active" defaultValue={p.active ? "1" : "0"}><option value="1">Actif</option><option value="0">Inactif</option></Select>
                     <Submit className="py-1">OK</Submit>
                   </form>
@@ -56,6 +60,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           <Field label="Type"><KindSelect /></Field>
           <Field label="Taux de prise en charge (%)"><Input name="rate" type="number" min={0} max={100} defaultValue={80} /></Field>
           <Field label="Délai de paiement contractuel (jours)"><Input name="delay_days" type="number" min={0} defaultValue={60} /></Field>
+          <Field label="Plafond annuel par bénéficiaire (F CFA, facultatif)"><Input name="annual_ceiling" type="number" min={0} /></Field>
+          <Field label="Bon de prise en charge"><Select name="voucher_required" defaultValue="0"><option value="0">Non exigé</option><option value="1">Exigé avant facturation (IPM)</option></Select></Field>
           <Submit>Ajouter</Submit>
         </form>
       </Card>

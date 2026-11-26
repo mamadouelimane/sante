@@ -180,8 +180,10 @@ export async function savePayer(f: FormData) {
   const row = {
     clinic_id: staff.clinic_id, name: str(f.get("name")) ?? "", kind: ["csu", "ipm", "assurance", "etat"].includes(kind) ? kind : "csu",
     rate: Math.max(0, Math.min(100, toInt(f.get("rate"), 80))), delay_days: Math.max(0, toInt(f.get("delay_days"), 60)), active: f.get("active") !== "0",
+    annual_ceiling: toInt(f.get("annual_ceiling"), 0) > 0 ? toInt(f.get("annual_ceiling"), 0) : null, voucher_required: f.get("voucher_required") === "1",
   };
   const { error } = id ? await supabase.from("payers").update(row).eq("id", id) : await supabase.from("payers").insert(row);
+  if (!error && id) await supabase.rpc("payer_recompute_open", { p_payer: id });
   back("/parametres/payeurs", error?.code === "23505" ? "Cet organisme existe déjà." : error?.message);
 }
 
@@ -327,4 +329,27 @@ export async function sendDhis2Now(f: FormData) {
   if (r.skipped) back("/parametres/interoperabilite", r.reason);
   revalidatePath("/parametres/interoperabilite");
   redirect(`/parametres/interoperabilite?envoi=${r.skipped ? "" : r.status}`);
+}
+
+// ---- convention d'un organisme : taux ou exclusion par type de prestation
+export async function savePayerRules(payerId: string, f: FormData) {
+  const staff = await requireRole(["admin"]);
+  const supabase = await createClient();
+  const kinds = ["consultation", "acte", "examen", "medicament", "sejour", "service"];
+  const rows = kinds.flatMap((k) => {
+    const mode = String(f.get(`mode_${k}`) ?? "general");
+    if (mode === "general") return [];
+    const rate = mode === "taux" ? Math.max(0, Math.min(100, toInt(f.get(`rate_${k}`), -1))) : null;
+    if (mode === "taux" && (rate === null || rate < 0 || String(f.get(`rate_${k}`) ?? "").trim() === "")) return [];
+    return [{ payer_id: payerId, clinic_id: staff.clinic_id, kind: k, covered: mode !== "exclu", rate, updated_at: new Date().toISOString() }];
+  });
+  const del = await supabase.from("payer_rules").delete().eq("payer_id", payerId);
+  if (del.error) back(`/parametres/payeurs/${payerId}`, del.error.message);
+  if (rows.length) {
+    const { error } = await supabase.from("payer_rules").insert(rows);
+    if (error) back(`/parametres/payeurs/${payerId}`, error.message);
+  }
+  const { data: n } = await supabase.rpc("payer_recompute_open", { p_payer: payerId });
+  revalidatePath(`/parametres/payeurs/${payerId}`);
+  redirect(`/parametres/payeurs/${payerId}?ok=${n ?? 0}`);
 }
