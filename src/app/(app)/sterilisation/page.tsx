@@ -96,6 +96,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <b>Cycle n° {c.number} · {c.autoclave} · {c.program}</b>
                   {c.status === "en_cours" ? <Badge tone="info">En cours depuis {timeFr(c.started_at)}</Badge> : c.status === "libere" ? <Badge tone="ok">Libéré</Badge> : <Badge tone="danger">Rejeté</Badge>}
+                  {c.status !== "en_cours" && <Link className="text-xs text-primary underline" href={`/sterilisation/rappel/${c.id}`}>Traçabilité et rappel</Link>}
                 </div>
                 <p className="text-sm text-muted">{c.items.length ? `Boîtes : ${c.items.map((i) => i.set.code).join(", ")}` : "Test de l'autoclave"} · {dateTimeFr(c.started_at)}</p>
                 {c.reject_reason && <p className="text-sm text-danger">Rejet : {c.reject_reason}</p>}

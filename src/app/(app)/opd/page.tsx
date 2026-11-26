@@ -36,7 +36,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
   return (
     <>
-      <PageHeader title="Consultations du jour" subtitle={`${visits.filter((v) => v.status === "attente").length} en attente · ${visits.filter((v) => v.status === "terminee").length} terminée(s)`} />
+      <PageHeader title="Consultations du jour" subtitle={`${visits.filter((v) => v.status === "attente").length} en attente · ${visits.filter((v) => v.status === "terminee").length} terminée(s)`} actions={<Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/opd/indicateurs">Indicateurs</Link>} />
       {sp.ok && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
 

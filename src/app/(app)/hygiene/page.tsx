@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Badge, Card, Field, Input, Notice, PageHeader, Select, Stat, Table, Td } from "@/components/ui";
 import { Submit } from "@/components/submit";
 import { can, requireRole } from "@/lib/session";
@@ -32,7 +33,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const ctl = can(me, ["admin", "qualite", "infirmier"]);
   return (
     <>
-      <PageHeader title="Hygiène des locaux" subtitle="Plan de bionettoyage par zone à risque, traçabilité et contrôles" />
+      <PageHeader title="Hygiène des locaux" subtitle="Plan de bionettoyage par zone à risque, traçabilité et contrôles" actions={<Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/hygiene/precautions">Prévention des infections (BMR, IAS)</Link>} />
       {sp.ok && OK[sp.ok] && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
