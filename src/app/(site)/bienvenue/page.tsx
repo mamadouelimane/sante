@@ -22,7 +22,7 @@ const DIRECTION: Record<string, [number, string]> = {
 
 const DOORS = [
   { c: "#C2407D", title: "Je suis patient", text: "Mes rendez-vous, mes résultats, mes ordonnances et mes factures, avec paiement par Wave ou Orange Money.", cta: "Ouvrir mon espace", href: "/portail" },
-  { c: "#12324A", title: "Je suis soignant ou agent", text: "Le dossier du patient, les soins, la pharmacie, la caisse et la gestion, selon votre métier.", cta: "Se connecter", href: "/connexion" },
+  { c: "#12324A", title: "Je suis soignant ou agent", text: "Le dossier du patient, les soins, la pharmacie, la caisse et la gestion, selon votre métier.", cta: "Choisir mon service", href: "/acces" },
   { c: "#0F8A8A", title: "Je suis agent communautaire", text: "Mes visites à domicile, même sans réseau, et les références vers l'hôpital.", cta: "Ouvrir l'application", href: "/asc" },
   { c: "#D69410", title: "Je découvre la plateforme", text: "Les 12 applications métier et les parcours de chaque profession, en un coup d'œil.", cta: "Voir les modules", href: "/modules" },
 ];

@@ -2,7 +2,8 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getStaff, getWorkspaceContext } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
-import type { WorkspaceKey } from "@/lib/workspaces";
+import { DOOR } from "@/lib/service-doors";
+import { WS, type WorkspaceKey } from "@/lib/workspaces";
 import { loadQueue, type Panel, type Stat, type Tone } from "./queues";
 import { RememberWorkspace } from "./remember";
 import { WidgetGrid } from "./widget-grid";
@@ -11,11 +12,14 @@ const TONE: Record<Tone, string> = { danger: "bg-danger-soft text-danger", warn:
 const VAL: Record<Tone, string> = { danger: "text-danger", warn: "text-warn", ok: "text-ok", info: "text-info", neutral: "text-ink" };
 
 /** File d'accueil d'un espace (aussi servie telle quelle par /espace pour l'espace actif). */
-export async function WorkspaceHome({ wsKey }: { wsKey?: string }) {
+export async function WorkspaceHome({ wsKey, refused }: { wsKey?: string; refused?: string }) {
   const staff = await getStaff();
   const { list, style, active } = await getWorkspaceContext(staff);
   const ws = wsKey ? list.find((w) => w.key === wsKey) : active;
-  if (!ws) redirect(active ? `/espace/${active.key}` : "/");
+  // espace non attribué à ce compte : on le conduit vers le sien en disant pourquoi
+  if (!ws) redirect(active ? `/espace/${active.key}${wsKey && WS.has(wsKey as WorkspaceKey) ? `?refuse=${wsKey}` : ""}` : "/");
+  const door = DOOR.get(ws.key as WorkspaceKey);
+  const refusedLabel = refused && refused !== ws.key ? WS.get(refused as WorkspaceKey)?.label : undefined;
   const supabase = await createClient();
   const q = await loadQueue(supabase, staff, ws.key as WorkspaceKey);
   const firstName = staff.full_name.replace(/^(Dr|Pr|Mme|M\.|Mlle)\s+/i, "").split(" ")[0];
@@ -37,14 +41,34 @@ export async function WorkspaceHome({ wsKey }: { wsKey?: string }) {
           </Link></li>))}</ul>)}
     </section>
   );
+  const Picto = ({ size }: { size: number }) => door ? (
+    <span aria-hidden className="grid shrink-0 place-items-center" style={{ background: door.color, width: size, height: size, borderRadius: size * 0.2 }}>
+      <svg viewBox="0 0 24 24" width={size * 0.58} height={size * 0.58} fill="none" stroke="#fff" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round"><path d={door.picto} /></svg>
+    </span>) : null;
+  const Refused = () => refusedLabel ? <p role="status" className="mb-4 rounded-xl border border-line bg-warn-soft px-4 py-3 text-sm text-warn" data-refused>Votre compte n&apos;a pas accès à l&apos;espace {refusedLabel}. Vous êtes dans votre espace : {ws.label}.</p> : null;
+  const Banner = ({ title }: { title: string }) => (
+    <div className="mb-5 overflow-hidden rounded-2xl border border-line" style={{ background: door?.tint }} data-banner>
+      <div className="h-1.5" style={{ background: door?.color }} />
+      <div className="flex flex-wrap items-center gap-4 px-5 py-4">
+        <Picto size={52} />
+        <div className="min-w-0 flex-1">
+          <p className="text-sm text-ink-2">{hello}, {firstName} · {new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Dakar" })}</p>
+          <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold">{title}</h1>
+          {door && <p className="mt-0.5 text-sm text-ink-2">{door.lead}</p>}
+        </div>
+        <Actions />
+      </div>
+    </div>
+  );
   const Actions = () => <div className="flex flex-wrap gap-2">{q.actions.map((a, i) => <Link key={a.href} href={a.href} className={`rounded-xl px-4 py-2.5 text-sm font-semibold ${i === 0 ? "bg-primary text-white hover:bg-primary-strong" : "border border-line-strong bg-surface hover:bg-bg"}`} data-action>{a.label}</Link>)}</div>;
 
   return (
     <div data-workspace={ws.key} data-style={style}>
       <RememberWorkspace k={ws.key} />
+      <Refused />
       {style === "epic" ? (
         <>
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-3"><h1 className="text-lg font-bold">{ws.label} — liste de travail</h1><Actions /></div>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-l-4 pl-3" style={{ borderColor: door?.color }}><div className="flex items-center gap-2"><Picto size={28} /><h1 className="text-lg font-bold">{ws.label} — liste de travail</h1></div><Actions /></div>
           <div className="mb-4 flex flex-wrap gap-x-6 gap-y-1 rounded-lg border border-line bg-surface px-4 py-2 text-sm">{q.stats.map((s) => <span key={s.label} data-stat={s.label}><b className={`tabular-nums ${VAL[s.tone ?? "neutral"]}`}>{s.value}</b> <span className="text-muted">{s.label}</span></span>)}</div>
           <div className="flex flex-col gap-4">{q.panels.map((p) => (
             <section key={p.key} className="overflow-hidden rounded-lg border border-line bg-surface" data-panel={p.key}>
@@ -56,7 +80,7 @@ export async function WorkspaceHome({ wsKey }: { wsKey?: string }) {
         </>
       ) : style === "expanse" ? (
         <>
-          <div className="mb-5 flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm text-muted">{hello}, {firstName}</p><h1 className="font-[family-name:var(--font-display)] text-2xl font-bold">{ws.label}</h1></div><Actions /></div>
+          <Banner title={ws.label} />
           <WidgetGrid ws={ws.key} widgets={[
             { key: "indicateurs", title: "Indicateurs", wide: true, node: <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{q.stats.map((s) => <StatCard key={s.label} s={s} big />)}</div> },
             ...q.panels.map((p) => ({ key: p.key, title: p.title, node: <PanelList p={p} /> })),
@@ -64,7 +88,7 @@ export async function WorkspaceHome({ wsKey }: { wsKey?: string }) {
         </>
       ) : (
         <>
-          <div className="mb-5 flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm text-muted">{hello}, {firstName} · {new Date().toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "Africa/Dakar" })}</p><h1 className="font-[family-name:var(--font-display)] text-2xl font-bold">Ma file — {ws.label}</h1></div><Actions /></div>
+          <Banner title={`Ma file — ${ws.label}`} />
           <div className="mb-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{q.stats.map((s) => <StatCard key={s.label} s={s} />)}</div>
           <div className={`grid gap-6 ${q.panels.length > 1 ? "lg:grid-cols-2" : ""}`}>{q.panels.map((p) => <PanelList key={p.key} p={p} />)}</div>
         </>

@@ -32,7 +32,7 @@ export async function verifyMfa(f: FormData) {
   if (!factor) redirect("/compte/securite");
   const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
   if (error) redirect("/connexion/verification?erreur=1");
-  redirect("/");
+  redirect("/espace");
 }
 
 export async function removeTotp(factorId: string) {

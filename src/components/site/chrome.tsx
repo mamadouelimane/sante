@@ -33,7 +33,7 @@ export function SiteHeader() {
           <Link href="/modules">Modules</Link>
           <Link href="/portail">Espace patient</Link>
         </nav>
-        <Link href="/connexion" className="btn btn-ink">Espace professionnels</Link>
+        <Link href="/acces" className="btn btn-ink">Espace professionnels</Link>
       </div>
     </header>
   );
@@ -58,6 +58,7 @@ export function SiteFooter() {
         <div>
           <h2>Professionnels</h2>
           <ul>
+            <li><Link href="/acces">Accès par service</Link></li>
             <li><Link href="/connexion">Se connecter</Link></li>
             <li><Link href="/modules">Les modules</Link></li>
             <li><Link href="/modules?vue=parcours">Les parcours métier</Link></li>
