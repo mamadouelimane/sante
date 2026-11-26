@@ -9,3 +9,10 @@ export function quoteTotals(items: { quantity: number; unit_price: number }[], d
   const payer = Math.round((total * rate) / 100);
   return { sub, total, payer, patient: total - payer };
 }
+
+/** Estimation calculée par la base (quote_estimate) : convention par type de prestation, plafond, gratuité, bon. */
+export type Estimate = {
+  sub: number; total: number; payer: number; patient: number; payer_name: string | null; rate: number; convention: boolean;
+  scheme: string | null; referral_required: boolean; ceiling: number | null; ceiling_left: number | null; capped: number;
+  voucher_required: boolean; voucher: string | null; lines: { label: string; kind: string; amount: number; rate: number }[];
+};

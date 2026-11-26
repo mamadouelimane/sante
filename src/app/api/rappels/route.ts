@@ -4,7 +4,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /** Tâche planifiée quotidienne : prépare et envoie les rappels de rendez-vous et de soins (vaccins, CPN, suivis,
- *  résultats) de tous les établissements, dans leur plage horaire d'envoi. */
+ *  résultats), les rappels d'échéances de paiement et l'escalade des réclamations hors délai de tous les établissements, dans leur plage horaire d'envoi. */
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (secret && req.headers.get("authorization") !== `Bearer ${secret}`) return Response.json({ erreur: "non autorisé" }, { status: 401 });
@@ -16,8 +16,12 @@ export async function GET(req: Request) {
     if (e2) throw new Error(e2.message);
     const { data: c, error: e3 } = await db.rpc("queue_care_reminders", { p_clinic: null });
     if (e3) throw new Error(e3.message);
+    const { data: e, error: e4 } = await db.rpc("queue_plan_reminders", { p_clinic: null });
+    if (e4) throw new Error(e4.message);
+    const { error: e5 } = await db.rpc("escalate_complaints", { p_clinic: null });
+    if (e5) throw new Error(e5.message);
     const v = await queueVaccineReminders(db, null);
-    return ((data as number) ?? 0) + ((s as number) ?? 0) + ((c as number) ?? 0) + v;
+    return ((data as number) ?? 0) + ((s as number) ?? 0) + ((c as number) ?? 0) + ((e as number) ?? 0) + v;
   });
   return Response.json(r, { headers: { "Cache-Control": "no-store" } });
 }

@@ -4,7 +4,8 @@ import { Submit } from "@/components/submit";
 import { can, getStaff } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateFr, fcfa, fullName } from "@/lib/format";
-import { QUOTE_STATUS, quoteTotals } from "@/lib/quotes";
+import { QUOTE_STATUS, quoteTotals, type Estimate } from "@/lib/quotes";
+import { EstimateBlock } from "../estimate";
 import { addQuoteItem, convertQuote, removeQuoteItem, setQuoteStatus } from "../actions";
 
 export const metadata = { title: "Devis" };
@@ -25,6 +26,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const p = q.patient as { id: string; first_name: string; last_name: string; file_number: string };
   const items = (q.items ?? []) as { id: string; kind: string; label: string; quantity: number; unit_price: number }[];
   const t = quoteTotals(items, q.discount, q.coverage_rate);
+  const { data: est } = await supabase.rpc("quote_estimate", { p_quote: id });
+  const e = (est as Estimate | null) ?? { ...t, payer_name: (q.payer as { name: string } | null)?.name ?? null, rate: q.coverage_rate, convention: false, scheme: null, referral_required: false, ceiling: null, ceiling_left: null, capped: 0, voucher_required: false, voucher: null, lines: [] };
   const open = ["brouillon", "remis", "accepte"].includes(q.status);
   const editable = ["brouillon", "remis"].includes(q.status) && can(staff, ["admin", "caisse", "accueil", "medecin"]);
   return (
@@ -43,13 +46,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           {items.map((i) => <tr key={i.id} data-ligne-devis={i.label}><Td>{i.label}</Td><Td>{i.quantity}</Td><Td className="tabular-nums">{fcfa(i.unit_price)}</Td><Td className="tabular-nums">{fcfa(i.quantity * i.unit_price)}</Td>
             <Td>{editable && <form action={removeQuoteItem.bind(null, id, i.id)}><Submit variant="ghost" className="px-2 py-0.5 text-xs">Retirer</Submit></form>}</Td></tr>)}
         </Table>
-        <div className="ml-auto mt-4 w-72 space-y-1 text-sm" data-totaux>
-          <div className="flex justify-between"><span>Sous-total</span><span className="tabular-nums">{fcfa(t.sub)}</span></div>
-          {q.discount > 0 && <div className="flex justify-between"><span>Remise</span><span className="tabular-nums">− {fcfa(q.discount)}</span></div>}
-          <div className="flex justify-between font-bold"><span>Total estimé</span><span className="tabular-nums" data-total={t.total}>{fcfa(t.total)}</span></div>
-          {t.payer > 0 && <div className="flex justify-between text-muted"><span>{(q.payer as { name: string } | null)?.name ?? "Organisme"} ({q.coverage_rate} %)</span><span className="tabular-nums">− {fcfa(t.payer)}</span></div>}
-          <div className="flex justify-between font-bold"><span>Reste à charge estimé</span><span className="tabular-nums" data-reste={t.patient}>{fcfa(t.patient)}</span></div>
-        </div>
+        <EstimateBlock e={e} discount={q.discount} />
       </Card>
       {editable && (
         <Card title="Ajouter un acte" className="mb-4">

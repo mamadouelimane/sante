@@ -5,15 +5,16 @@ import { Submit } from "@/components/submit";
 import { applyDeposit, createCreditNote } from "@/app/(app)/patients/[id]/avances/actions";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
-import { dateFr, dateTimeFr, fcfa, fullName } from "@/lib/format";
+import { dateFr, dateTimeFr, fcfa, fullName, todayISO } from "@/lib/format";
 import { INVOICE_STATUS, PAYER_STATUS, PAY_METHOD, PAY_METHOD_ALL, DEPOSIT_KIND } from "@/lib/labels";
 import { BILLING } from "@/lib/types";
-import { addPayment, applyFreeCare, cancelInvoice, resubmit, toggleCoverage } from "../actions";
+import { addPayment, applyFreeCare, cancelInvoice, cancelPaymentPlan, createPaymentPlan, resubmit, toggleCoverage } from "../actions";
+import { PLAN_STATE, type PlanRow } from "@/lib/complaints";
 import { MobilePaymentCard } from "./mobile-card";
 import { attachVoucher } from "@/app/(app)/tiers-payant/actions";
 import { AutoRefresh } from "@/components/auto-refresh";
 
-const OK: Record<string, string> = { creee: "Facture créée.", paiement: "Paiement enregistré.", annulee: "Facture annulée.", couverture: "Prise en charge mise à jour.", gratuite: "Gratuité appliquée : la part du patient est nulle.", renvoyee: "Facture remise dans les envois à l'organisme.", lien: "Lien de paiement créé : le patient peut payer.", attente: "Pas encore de confirmation de l'opérateur.", lien_annule: "Demande de paiement annulée.", bon: "Bon de prise en charge mis à jour, part de l'organisme recalculée." };
+const OK: Record<string, string> = { creee: "Facture créée.", paiement: "Paiement enregistré.", annulee: "Facture annulée.", couverture: "Prise en charge mise à jour.", gratuite: "Gratuité appliquée : la part du patient est nulle.", renvoyee: "Facture remise dans les envois à l'organisme.", lien: "Lien de paiement créé : le patient peut payer.", attente: "Pas encore de confirmation de l'opérateur.", lien_annule: "Demande de paiement annulée.", bon: "Bon de prise en charge mis à jour, part de l'organisme recalculée.", echeancier: "Échéancier créé : le patient sera prévenu avant chaque échéance.", echeancier_annule: "Échéancier annulé." };
 const ERR: Record<string, string> = { montant: "Indiquez un montant valide.", motif: "Indiquez le motif de l'annulation." };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
@@ -48,6 +49,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     open && canBill ? supabase.from("patient_deposits").select("id, number, kind, amount, applied, refunded").eq("patient_id", patient.id).eq("status", "disponible") : Promise.resolve({ data: [] }),
     supabase.from("credit_notes").select("id, number, amount, reason, settled, credited, created_at").eq("invoice_id", id).order("created_at"),
   ]);
+  const { data: plan } = await supabase.from("payment_plans").select("id, amount, status, note, created_at").eq("invoice_id", id).in("status", ["actif", "solde"]).order("created_at", { ascending: false }).limit(1).maybeSingle();
+  const { data: sched } = plan ? await supabase.rpc("payment_plan_schedule", { p_plan: plan.id }) : { data: [] };
+  const schedule = (sched ?? []) as PlanRow[];
+  const canPlan = ["admin", "caisse", "comptable"].includes(staff.role);
   const creditTotal = (credits ?? []).reduce((s, c) => s + c.amount, 0);
 
   return (
@@ -101,6 +106,32 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               </form>
             </Card>
           )}
+          {(plan || (open && canPlan && remaining >= 200)) && (
+            <Card title="Échéancier de paiement">
+              {plan ? (
+                <>
+                  <ul className="flex flex-col gap-1 text-sm" data-plan={plan.status}>
+                    {schedule.map((r) => (
+                      <li key={r.id} className="flex items-center justify-between gap-2" data-echeance={r.state}>
+                        <span>{r.seq}. {dateFr(r.due_date)}</span><span className="tabular-nums">{fcfa(r.amount)}</span>
+                        <Badge tone={PLAN_STATE[r.state]?.tone}>{PLAN_STATE[r.state]?.label}{r.state !== "payee" && r.covered > 0 ? ` (${fcfa(r.covered)} reçus)` : ""}</Badge>
+                      </li>))}
+                  </ul>
+                  {plan.note && <p className="mt-2 text-xs text-muted">{plan.note}</p>}
+                  {plan.status === "actif" && canPlan && <form action={cancelPaymentPlan.bind(null, id, plan.id)} className="mt-3"><Submit variant="ghost" className="px-2 py-1 text-xs">Annuler l’échéancier</Submit></form>}
+                </>
+              ) : (
+                <form action={createPaymentPlan.bind(null, id)} className="flex flex-col gap-3" data-new-plan>
+                  <p className="text-sm text-muted">Répartir les {fcfa(remaining)} restants ; un rappel part 2 jours avant chaque échéance et 3 jours après en cas de retard.</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Field label="Échéances"><Input name="count" type="number" min={2} max={24} defaultValue={3} required /></Field>
+                    <Field label="Tous les (jours)"><Input name="every" type="number" min={7} max={92} defaultValue={30} required /></Field>
+                  </div>
+                  <Field label="Première échéance"><Input name="first" type="date" min={todayISO()} defaultValue={todayISO()} required /></Field>
+                  <Field label="Note"><Input name="note" placeholder="Accord pris avec le fils du patient" /></Field>
+                  <Submit variant="secondary">Créer l’échéancier</Submit>
+                </form>)}
+            </Card>)}
           {open && canBill && (deps ?? []).length > 0 && (
             <Card title="Imputer une avance du patient">
               <div className="flex flex-col gap-2" data-imputation>

@@ -201,3 +201,24 @@ export async function saveAct(f: FormData) {
     p_price: Math.round(Number(String(f.get("price") ?? "").replace(/\s/g, ""))) || 0, p_active: f.get("active") !== "0" });
   redirect(`/factures/a-facturer?vue=catalogue&${error ? `erreur=${enc(error.message.includes("check") ? "Code : 2 à 12 lettres majuscules, chiffres ou tirets." : error.message)}` : "ok=acte"}`);
 }
+
+/** Échéancier : le reste à payer est réparti en échéances, rappelées au patient avant et après chaque date. */
+export async function createPaymentPlan(invoiceId: string, f: FormData) {
+  await requireRole(["admin", "caisse", "comptable"]);
+  const supabase = await createClient();
+  const { error } = await supabase.rpc("create_payment_plan", {
+    p_invoice: invoiceId, p_count: toInt(f.get("count")), p_first: String(f.get("first") ?? ""), p_every_days: toInt(f.get("every"), 30), p_note: str(f.get("note")) ?? "",
+  });
+  if (error) redirect(`/factures/${invoiceId}?erreur=${encodeURIComponent(error.message)}`);
+  revalidatePath(`/factures/${invoiceId}`);
+  redirect(`/factures/${invoiceId}?ok=echeancier`);
+}
+
+export async function cancelPaymentPlan(invoiceId: string, planId: string) {
+  await requireRole(["admin", "caisse", "comptable"]);
+  const supabase = await createClient();
+  const { error } = await supabase.from("payment_plans").update({ status: "annule" }).eq("id", planId).eq("status", "actif");
+  if (error) redirect(`/factures/${invoiceId}?erreur=${encodeURIComponent(error.message)}`);
+  revalidatePath(`/factures/${invoiceId}`);
+  redirect(`/factures/${invoiceId}?ok=echeancier_annule`);
+}

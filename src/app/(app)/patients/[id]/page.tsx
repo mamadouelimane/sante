@@ -99,7 +99,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     { title: "Administratif", items: [
       ...(can(staff, ["admin", "accueil", "caisse", "medecin", "infirmier", "direction"]) ? [{ label: "Droits et identité nationale", href: `/patients/${id}/droits` }] : []),
       ...(can(staff, ["admin", "caisse", "accueil", "medecin"]) ? [{ label: "Devis", href: `/devis/nouveau?patient=${id}` }] : []),
-      ...(can(staff, ["admin", "caisse", "accueil", "direction", "comptable"]) ? [{ label: "Cautions et avoirs", href: `/patients/${id}/avances` }] : []),
+      ...(can(staff, ["admin", "caisse", "accueil", "direction", "comptable"]) ? [{ label: "Cautions et avoirs", href: `/patients/${id}/avances` }, { label: "Relevé de compte", href: `/patients/${id}/releve` }] : []),
+      ...(can(staff, ["admin", "qualite", "accueil", "direction", "communication", "secretariat"]) ? [{ label: "Enregistrer une réclamation", href: `/qualite/reclamations?patient=${id}` }] : []),
       ...(can(staff, ["admin", "medecin", "qualite"]) ? [{ label: "Intégrité du dossier", href: `/patients/${id}/integrite` }] : []),
     ] },
   ];

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PLAN_STATE, type PlanRow } from "@/lib/complaints";
 import { redirect } from "next/navigation";
 import { createServiceClient } from "@/lib/supabase/server";
 import { dateFr, dateTimeFr, fcfa } from "@/lib/format";
@@ -43,6 +44,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const labList = ((labs ?? []) as unknown as L[]).map((l) => ({ ...l, result: Array.isArray(l.result) ? l.result[0] : l.result }));
   const invList = (inv ?? []).map((i) => ({ ...i, rest: Math.max(0, i.total - i.payer_amount - i.paid) }));
   const due = invList.reduce((t, i) => t + i.rest, 0);
+  const { data: plans } = vue === "factures" ? await db.from("payment_plans").select("id, invoice:invoices(number)").eq("patient_id", pid).eq("status", "actif") : { data: [] };
+  const schedules = await Promise.all((plans ?? []).map(async (pl) => ({ number: (pl.invoice as unknown as { number: number } | null)?.number, rows: ((await db.rpc("payment_plan_schedule", { p_plan: pl.id })).data ?? []) as PlanRow[] })));
   const providers = (pay ?? []).map((x) => x.provider as "wave" | "orange_money");
   const tab = (k: string, l: string) => <Link key={k} href={`/portail/espace?vue=${k}`} className={`whitespace-nowrap rounded-full px-3 py-1 text-sm font-semibold ${vue === k ? "bg-primary text-white" : "border border-line bg-surface text-muted"}`}>{l}</Link>;
   type R = { id: string; number: number; created_at: string; status: string; verification_code: string | null; prescriber: { full_name: string } | null; items: { id: string; dose: string; route: string; frequency: string; duration_days: number; quantity: number; instructions: string | null; drug: { dci: string; strength: string | null; form: string | null } }[] };
@@ -127,6 +130,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       {vue === "factures" && (
         <div className="flex flex-col gap-3">
           <p className="text-sm">Reste à payer : <b>{fcfa(due)}</b></p>
+          {schedules.map((sc, k) => (
+            <section key={k} className="rounded-xl border border-line bg-surface p-4" data-portail-echeancier>
+              <h2 className="mb-2 font-semibold">Échéancier — facture n° {sc.number}</h2>
+              <ul className="flex flex-col gap-1 text-sm">{sc.rows.map((r) => (
+                <li key={r.id} className="flex justify-between gap-2"><span>{dateFr(r.due_date)}</span><span className="tabular-nums">{fcfa(r.amount)}</span>
+                  <span className={r.state === "en_retard" ? "font-semibold text-danger" : r.state === "payee" ? "text-ok" : "text-muted"}>{PLAN_STATE[r.state]?.label}</span></li>))}</ul>
+            </section>))}
           {invList.length === 0 && <p className="text-sm text-muted">{tr("portail.aucun")}</p>}
           {invList.map((i) => (
             <section key={i.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-surface p-4" data-facture={i.number}>

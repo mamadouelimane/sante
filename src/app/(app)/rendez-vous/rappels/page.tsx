@@ -8,7 +8,7 @@ import { MSG_STATUS } from "@/lib/messaging";
 import { sendNow } from "./actions";
 
 export const metadata = { title: "Rappels de rendez-vous" };
-const KIND_LABEL: Record<string, string> = { satisfaction: "Questionnaire de satisfaction", rappel_vaccin: "Rappel de vaccin", rappel_cpn: "Rappel de consultation prénatale", rappel_suivi: "Rappel d'examen de suivi", resultat: "Résultats disponibles" };
+const KIND_LABEL: Record<string, string> = { satisfaction: "Questionnaire de satisfaction", rappel_vaccin: "Rappel de vaccin", rappel_cpn: "Rappel de consultation prénatale", rappel_suivi: "Rappel d'examen de suivi", resultat: "Résultats disponibles", reclamation: "Réclamation", echeance: "Échéance de paiement", releve: "Relevé de compte" };
 const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)} %` : "—");
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
@@ -21,7 +21,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     supabase.from("messaging_settings").select("mode, channel, hours_before").maybeSingle(),
   ]);
   const s = (st ?? {}) as Record<string, number>;
-  type M = { id: string; kind: string; channel: string; to_phone: string; body: string; status: string; attempts: number; error: string | null; created_at: string; sent_at: string | null; patient_id: string; patient: { first_name: string; last_name: string; file_number: string } | null; appt: { start_at: string } | null };
+  type M = { id: string; kind: string; channel: string; to_phone: string; body: string; status: string; attempts: number; error: string | null; created_at: string; sent_at: string | null; patient_id: string | null; patient: { first_name: string; last_name: string; file_number: string } | null; appt: { start_at: string } | null };
   const mode = settings?.mode ?? "desactive";
   return (
     <>
@@ -44,7 +44,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         {((msgs ?? []) as unknown as M[]).map((m) => (
           <tr key={m.id} data-message={m.status}>
             <Td>{dateTimeFr(m.created_at)}</Td>
-            <Td><Link className="text-primary" href={`/patients/${m.patient_id}`}>{m.patient ? fullName(m.patient) : "—"}</Link></Td>
+            <Td>{m.patient_id ? <Link className="text-primary" href={`/patients/${m.patient_id}`}>{m.patient ? fullName(m.patient) : "—"}</Link> : "—"}</Td>
             <Td data-kind={m.kind}>{KIND_LABEL[m.kind] ? <span className="text-muted">{KIND_LABEL[m.kind]}</span> : m.appt ? dateTimeFr(m.appt.start_at) : "—"}</Td>
             <Td className="font-mono text-xs">{m.to_phone}</Td>
             <Td className="max-w-md text-xs text-muted">{m.body}</Td>
