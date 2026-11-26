@@ -109,7 +109,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               <Td className="font-medium">{s.name}</Td>
               <Td>{RULE[s.rule]}{s.rule !== "manuel" && ` (${s.rule === "age_min" ? `${s.age_limit} ans et plus` : `jusqu'à ${s.age_limit} ans révolus`})`}</Td>
               <Td>{(payers ?? []).find((p) => p.id === s.payer_id)?.name ?? <span className="text-danger">Aucun</span>}</Td>
-              <Td>{s.proof_label}</Td>
+              <Td>{s.proof_label}{s.requires_referral && <div className="text-xs text-muted">Référence exigée</div>}{s.use_convention && <div className="text-xs text-muted">Selon convention</div>}</Td>
               <Td>
                 <details>
                   <summary className="cursor-pointer text-sm text-primary">Modifier</summary>
@@ -118,6 +118,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                     <Select name="payer_id" defaultValue={s.payer_id ?? ""}>{(payers ?? []).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</Select>
                     {s.rule !== "manuel" && <Input name="age_limit" type="number" min={0} max={120} defaultValue={s.age_limit ?? 0} />}
                     <Input name="proof_label" defaultValue={s.proof_label} />
+                    <Select name="requires_referral" defaultValue={s.requires_referral ? "1" : "0"}><option value="0">Sans exigence de référence</option><option value="1">Référence exigée (parcours de soins, sauf urgences)</option></Select>
+                    <Select name="use_convention" defaultValue={s.use_convention ? "1" : "0"}><option value="0">Gratuité totale</option><option value="1">Selon la convention de l&apos;organisme</option></Select>
                     <Select name="active" defaultValue={s.active ? "1" : "0"}><option value="1">Actif</option><option value="0">Inactif</option></Select>
                     <Submit className="py-1">OK</Submit>
                   </form>

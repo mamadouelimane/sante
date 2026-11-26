@@ -313,8 +313,11 @@ export async function saveFreeCareScheme(f: FormData) {
   const age = str(f.get("age_limit"));
   const { error } = await supabase.from("free_care_schemes").update({
     payer_id: str(f.get("payer_id")), proof_label: str(f.get("proof_label")) ?? "Justificatif", active: f.get("active") !== "0",
+    requires_referral: f.get("requires_referral") === "1", use_convention: f.get("use_convention") === "1",
     ...(age !== null ? { age_limit: Math.max(0, Math.min(120, toInt(age))) } : {}),
   }).eq("id", id);
+  const payer = str(f.get("payer_id"));
+  if (!error && payer) await supabase.rpc("payer_recompute_open", { p_payer: payer });
   back("/parametres/tarifs", error?.message);
 }
 
