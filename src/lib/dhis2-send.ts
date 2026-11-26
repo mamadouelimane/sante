@@ -1,10 +1,11 @@
 import { createHash } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { dataValueSet } from "./dhis2";
+import { dataValueSet, isWeekPeriod, weeklyDataValueSet } from "./dhis2";
 import type { Connector } from "./national";
 import { authMode, authorization } from "./connector-auth";
 
-// Envoi du rapport mensuel à l'instance DHIS2 nationale (POST /api/dataValueSets).
+// Envoi à l'instance DHIS2 nationale (POST /api/dataValueSets) : rapport mensuel (période « AAAA-MM ») ou rapport
+// hebdomadaire SIMR des maladies à déclaration obligatoire (période « AAAAWnn »).
 // « simulation » : contrôle complet du jeu de valeurs sans rien envoyer. « api » : envoi réel, jeton dans
 // GRAVITY_DHIS2_TOKEN (jeton personnel « d2pat_… », ou « utilisateur:motdepasse » pour l'authentification simple).
 export const DHIS2_TOKEN_ENV = "GRAVITY_DHIS2_TOKEN";
@@ -20,7 +21,7 @@ export async function sendDhis2(db: SupabaseClient, clinicId: string, month: str
   const { data: row } = await db.from("national_connectors").select("kind, mode, endpoint, timeout_ms").eq("clinic_id", clinicId).eq("kind", "dhis2").maybeSingle();
   const c = (row as Connector | null) ?? { kind: "dhis2", mode: "simulation", endpoint: null, timeout_ms: 8000 };
   if (c.mode === "desactive") return { skipped: true as const, reason: "Connecteur DHIS2 désactivé" };
-  const set = await dataValueSet(db, clinicId, month);
+  const set = isWeekPeriod(month) ? await weeklyDataValueSet(db, clinicId, month) : await dataValueSet(db, clinicId, month);
   const body = JSON.stringify(set.payload);
   const sha = createHash("sha256").update(body).digest("hex");
   let r: Dhis2Result;
@@ -56,10 +57,10 @@ export async function sendDhis2(db: SupabaseClient, clinicId: string, month: str
   return { skipped: false as const, period: set.period, ...r };
 }
 
-/** Tâche mensuelle : rapport du mois écoulé pour chaque établissement dont le connecteur est actif et qui ne l'a pas encore transmis. */
+/** Tâche planifiée : rapport de la période écoulée (mois ou semaine SIMR) pour chaque établissement dont le connecteur est actif et qui ne l'a pas encore transmis. */
 export async function sendAllDhis2(db: SupabaseClient, month: string) {
   const { data: conns } = await db.from("national_connectors").select("clinic_id, mode").eq("kind", "dhis2").neq("mode", "desactive");
-  const period = month.replace("-", "");
+  const period = isWeekPeriod(month) ? month : month.replace("-", "");
   const out: { clinic: string; status: string }[] = [];
   for (const c of conns ?? []) {
     const { data: done } = await db.from("dhis2_submissions").select("id").eq("clinic_id", c.clinic_id).eq("period", period).in("status", ["accepte", "partiel"]).limit(1);

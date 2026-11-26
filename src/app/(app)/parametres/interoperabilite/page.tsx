@@ -3,7 +3,7 @@ import { Submit } from "@/components/submit";
 import { getStaff } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr } from "@/lib/format";
-import { INDICATORS } from "@/lib/dhis2";
+import { INDICATORS, INDICATOR_GROUPS, previousWeekPeriod, simrKey } from "@/lib/dhis2";
 import { createApiKey, revokeApiKey, saveDhis2, sendDhis2Now } from "../actions";
 import { getConnector, MODE_LABEL } from "@/lib/national";
 
@@ -22,6 +22,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     supabase.from("dhis2_submissions").select("id, period, mode, trigger, status, imported, updated, ignored, conflicts, error, created_at, sender:profiles!dhis2_submissions_sent_by_fkey(full_name)").order("created_at", { ascending: false }).limit(12),
     getConnector(supabase, "dhis2"),
   ]);
+  const { data: diseases } = await supabase.from("idsr_diseases").select("code, name").order("sort");
+  const pw = previousWeekPeriod();
+  const weekInput = `${pw.slice(0, 4)}-W${pw.slice(5).padStart(2, "0")}`;
   const map = new Map((maps ?? []).map((m) => [m.indicator, m]));
   const month = new Date(Date.now() - 15 * 86_400_000).toISOString().slice(0, 7);
   return (
@@ -63,19 +66,25 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         </div>
         <div className="mb-4 rounded-lg border border-line p-4" data-dhis2-auto>
           <p className="mb-3 text-sm">
-            Envoi automatique : <b>{conn.mode === "desactive" ? "désactivé" : `le 5 de chaque mois, pour le mois écoulé (${MODE_LABEL[conn.mode].toLowerCase()})`}</b>.
+            Envoi automatique : <b>{conn.mode === "desactive" ? "désactivé" : `le 5 de chaque mois pour le mois écoulé, et chaque lundi pour la semaine SIMR écoulée (${MODE_LABEL[conn.mode].toLowerCase()})`}</b>.
             Le mode se règle dans Paramètres, Connecteurs nationaux. Un mois déjà accepté n&apos;est pas renvoyé automatiquement.
           </p>
           {(staff.role === "admin" || staff.role === "direction") && conn.mode !== "desactive" && (
-            <form action={sendDhis2Now} className="flex items-end gap-3">
-              <Field label="Mois"><Input name="mois" type="month" defaultValue={month} /></Field>
-              <Submit data-send-dhis2>Envoyer maintenant</Submit>
-            </form>)}
+            <div className="flex flex-wrap gap-6">
+              <form action={sendDhis2Now} className="flex items-end gap-3">
+                <Field label="Rapport mensuel"><Input name="mois" type="month" defaultValue={month} /></Field>
+                <Submit data-send-dhis2>Envoyer maintenant</Submit>
+              </form>
+              <form action={sendDhis2Now} className="flex items-end gap-3">
+                <Field label="Rapport hebdomadaire SIMR"><Input name="semaine" type="week" defaultValue={weekInput} /></Field>
+                <Submit data-send-dhis2-semaine>Envoyer la semaine</Submit>
+              </form>
+            </div>)}
           <div className="mt-4">
             <Table head={["Période", "Déclenchement", "Résultat", "Valeurs", "Détail"]} empty="Aucun envoi pour l'instant.">
               {(subs ?? []).map((x) => (
                 <tr key={x.id} data-submission={x.period}>
-                  <Td className="font-mono">{x.period.slice(0, 4)}-{x.period.slice(4)}</Td>
+                  <Td className="font-mono">{x.period.includes("W") ? `${x.period.slice(0, 4)} semaine ${x.period.slice(5)}` : `${x.period.slice(0, 4)}-${x.period.slice(4)}`}</Td>
                   <Td className="text-sm">{x.trigger === "auto" ? "Automatique" : `Manuel — ${(x.sender as unknown as { full_name: string } | null)?.full_name ?? ""}`}<div className="text-xs text-muted">{dateTimeFr(x.created_at)} · {MODE_LABEL[x.mode]}</div></Td>
                   <Td><Badge tone={SUB[x.status][1]}>{SUB[x.status][0]}</Badge></Td>
                   <Td className="text-sm">{x.imported} importée(s), {x.updated} mise(s) à jour, {x.ignored} ignorée(s)</Td>
@@ -89,15 +98,34 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             <Field label="Code de l'unité d'organisation DHIS2 (orgUnit)"><Input name="org_unit" defaultValue={clinic?.dhis2_org_unit ?? ""} placeholder="ex. Ab12CdEfGhI" /></Field>
             <Field label="Code de l'établissement (carte sanitaire)"><Input name="facility_code" defaultValue={clinic?.facility_code ?? ""} /></Field>
           </div>
-          <Table head={["Indicateur", "Élément de données DHIS2 (UID)", "Combinaison de catégories (facultatif)"]}>
-            {INDICATORS.map((i) => (
-              <tr key={i.key}>
-                <Td>{i.label}</Td>
-                <Td><Input name={`de_${i.key}`} defaultValue={map.get(i.key)?.data_element ?? ""} /></Td>
-                <Td><Input name={`coc_${i.key}`} defaultValue={map.get(i.key)?.category_option_combo ?? ""} /></Td>
-              </tr>
-            ))}
-          </Table>
+          {INDICATOR_GROUPS.map((g) => (
+            <div key={g} data-dhis2-group={g}>
+              <h3 className="mb-2 text-sm font-semibold">{g} <span className="font-normal text-muted">(mensuel)</span></h3>
+              <Table head={["Indicateur", "Élément de données DHIS2 (UID)", "Combinaison de catégories (facultatif)"]}>
+                {INDICATORS.filter((i) => i.group === g).map((i) => (
+                  <tr key={i.key}>
+                    <Td>{i.label}</Td>
+                    <Td><Input name={`de_${i.key}`} defaultValue={map.get(i.key)?.data_element ?? ""} /></Td>
+                    <Td><Input name={`coc_${i.key}`} defaultValue={map.get(i.key)?.category_option_combo ?? ""} /></Td>
+                  </tr>
+                ))}
+              </Table>
+            </div>
+          ))}
+          <details className="rounded-lg border border-line p-4" data-dhis2-simr>
+            <summary className="cursor-pointer text-sm font-semibold">Surveillance SIMR <span className="font-normal text-muted">(hebdomadaire : cas et décès par maladie à déclaration obligatoire)</span></summary>
+            <div className="mt-3">
+              <Table head={["Maladie", "Cas : élément de données (UID)", "Décès : élément de données (UID)"]}>
+                {(diseases ?? []).map((d) => (
+                  <tr key={d.code}>
+                    <Td>{d.name}</Td>
+                    <Td><Input name={`de_${simrKey(d.code, "cas")}`} defaultValue={map.get(simrKey(d.code, "cas"))?.data_element ?? ""} /></Td>
+                    <Td><Input name={`de_${simrKey(d.code, "deces")}`} defaultValue={map.get(simrKey(d.code, "deces"))?.data_element ?? ""} /></Td>
+                  </tr>
+                ))}
+              </Table>
+            </div>
+          </details>
           <div><Submit>Enregistrer la correspondance</Submit></div>
         </form>
       </Card>

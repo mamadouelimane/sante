@@ -17,6 +17,10 @@
       "schedule": "47 3 5 * *"
     },
     {
+      "path": "/api/dhis2?semaine=precedente",
+      "schedule": "53 3 * * 1"
+    },
+    {
       "path": "/api/registre",
       "schedule": "27 1 * * *"
     },

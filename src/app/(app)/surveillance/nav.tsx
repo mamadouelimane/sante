@@ -2,7 +2,7 @@ import Link from "next/link";
 import { cx } from "@/components/ui";
 
 export function SurveillanceNav({ current, edit }: { current: string; edit: boolean }) {
-  const tabs = [["/surveillance", "Cas et alertes"], ["/surveillance/semaine", "Rapport hebdomadaire"], ...(edit ? [["/surveillance/declarer", "Déclarer un cas"]] : [])];
+  const tabs = [["/surveillance", "Cas et alertes"], ["/surveillance/semaine", "Rapport hebdomadaire"], ["/surveillance/tendances", "Tendances et seuils"], ...(edit ? [["/surveillance/declarer", "Déclarer un cas"]] : [])];
   return (
     <div className="mb-6 flex gap-1 overflow-x-auto border-b border-line print:hidden">
       {tabs.map(([href, label]) => (

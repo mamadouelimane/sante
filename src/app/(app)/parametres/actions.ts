@@ -319,9 +319,11 @@ export async function saveFreeCareScheme(f: FormData) {
 /** Envoi immédiat du rapport DHIS2 d'un mois (même chemin que la tâche mensuelle). */
 export async function sendDhis2Now(f: FormData) {
   const staff = await requireRole(["admin", "direction"]);
-  const month = /^\d{4}-\d{2}$/.test(String(f.get("mois") ?? "")) ? String(f.get("mois")) : null;
-  if (!month) back("/parametres/interoperabilite", "Mois invalide");
-  const r = await sendDhis2(createServiceClient(), staff.clinic_id, month!, "manuel", staff.id);
+  const raw = String(f.get("semaine") ?? f.get("mois") ?? "");
+  const w = /^(\d{4})-W(\d{2})$/.exec(raw);
+  const period = w ? `${w[1]}W${Number(w[2])}` : /^\d{4}-\d{2}$/.test(raw) ? raw : null;
+  if (!period) back("/parametres/interoperabilite", "Période invalide");
+  const r = await sendDhis2(createServiceClient(), staff.clinic_id, period!, "manuel", staff.id);
   if (r.skipped) back("/parametres/interoperabilite", r.reason);
   revalidatePath("/parametres/interoperabilite");
   redirect(`/parametres/interoperabilite?envoi=${r.skipped ? "" : r.status}`);
