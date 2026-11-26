@@ -7,6 +7,7 @@ import { fullName, timeFr, todayISO } from "@/lib/format";
 import { OPD_STATUS } from "@/lib/labels";
 import { CLINICAL, FRONT } from "@/lib/types";
 import { addToQueue, callPatient, cancelVisit } from "./actions";
+import { VISIT_TYPE } from "@/lib/tariffs";
 
 export const metadata = { title: "Consultations" };
 const OK: Record<string, string> = { ajoute: "Patient ajouté à la salle d'attente.", deja: "Ce patient est déjà dans la file aujourd'hui.", terminee: "Consultation terminée." };
@@ -59,6 +60,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                   <select name="doctor_id" className="rounded-lg border border-line px-2 py-1 text-sm">
                     <option value="">Médecin : au premier libre</option>
                     {(doctors ?? []).map((d) => <option key={d.id} value={d.id}>{d.full_name}</option>)}
+                  </select>
+                  <select name="visit_type" className="rounded-lg border border-line px-2 py-1 text-sm" defaultValue="premiere">
+                    {Object.entries(VISIT_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
                   <input name="reason" placeholder="Motif" className="w-32 rounded-lg border border-line px-2 py-1 text-sm" />
                   <Submit className="px-3 py-1" pendingText="…">Ajouter</Submit>

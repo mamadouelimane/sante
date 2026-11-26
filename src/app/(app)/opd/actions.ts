@@ -5,6 +5,9 @@ import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/session";
 import { str, todayISO } from "@/lib/format";
 import { CLINICAL, FRONT } from "@/lib/types";
+import { VISIT_TYPE } from "@/lib/tariffs";
+
+const VISIT_TYPES = Object.keys(VISIT_TYPE);
 
 export async function addToQueue(patientId: string, f?: FormData) {
   const staff = await requireRole(FRONT);
@@ -18,6 +21,7 @@ export async function addToQueue(patientId: string, f?: FormData) {
     doctor_id: str(f?.get("doctor_id") ?? null),
     department_id: str(f?.get("department_id") ?? null),
     reason: str(f?.get("reason") ?? null),
+    ...(VISIT_TYPES.includes(String(f?.get("visit_type") ?? "")) ? { visit_type: String(f?.get("visit_type")) } : {}),
   });
   if (error) redirect(`/opd?erreur=${encodeURIComponent(error.message)}`);
   revalidatePath("/opd");
