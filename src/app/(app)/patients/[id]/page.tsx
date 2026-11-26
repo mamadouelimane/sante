@@ -9,6 +9,7 @@ import { age, dateFr, dateTimeFr, fcfa, fullName } from "@/lib/format";
 import { ADM_STATUS, APPT_STATUS, ER_STATUS, RX_STATUS, INVOICE_STATUS, IMAGING_STATUS, LAB_STATUS, OPD_STATUS, TRIAGE } from "@/lib/labels";
 import { getPayers, getTariffCategories, logAccess, rightsState } from "@/lib/refs";
 import { BreakGlass } from "./break-glass";
+import { SpecialtyPanel } from "./specialty-panel";
 import { FamilyCard } from "./family";
 import { BILLING, CLINICAL, FRONT, LAB_ROLES, WARD_ROLES } from "@/lib/types";
 import { updatePatient } from "../actions";
@@ -91,7 +92,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       ...(can(staff, ["admin", "medecin", "infirmier", "accueil"]) ? [{ label: "Certificats et courriers", href: `/patients/${id}/documents` }] : []),
       ...(can(staff, ["admin", "medecin", "infirmier"]) ? [{ label: "Résumé patient (IPS)", href: `/patients/${id}/ips`, prefetch: false }] : []),
       ...(can(staff, ["admin", "medecin", "infirmier", "accueil", "labo", "imagerie"]) ? [{ label: "Pièces jointes", href: `/patients/${id}/pieces` }] : []),
-      ...(can(staff, ["admin", "direction", "medecin", "infirmier"]) ? [{ label: "Courbes", href: `/patients/${id}/courbes` }] : []),
+      ...(can(staff, ["admin", "direction", "medecin", "infirmier"]) ? [{ label: "Courbes", href: `/patients/${id}/courbes` }, { label: "Examens spécialisés", href: `/patients/${id}/specialites` }] : []),
       ...(can(staff, ["admin", "accueil", "medecin", "infirmier", "caisse"]) ? [{ label: "Carte patient", href: `/patients/${id}/carte` }, { label: "Portail patient", href: `/patients/${id}/portail` }] : []),
       ...(can(staff, ["admin", "medecin", "infirmier", "accueil"]) && !p.deceased_at ? [{ label: "Bracelet", href: `/patients/${id}/bracelet` }] : []),
     ] },
@@ -257,6 +258,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               </Table>
             </Card>
           )}
+          {can(staff, ["admin", "medecin", "infirmier", "direction", "qualite"]) && <SpecialtyPanel patientId={id} canWrite={can(staff, ["admin", "medecin", "infirmier"])} />}
             </div>
             <div id="rdv-factures" className="flex scroll-mt-32 flex-col gap-6">
           <Card title="Rendez-vous">

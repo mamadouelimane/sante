@@ -201,3 +201,12 @@ export const SPECIALTIES: Record<string, SpecialtyDef> = {
 
 export const LEVEL: Record<string, { label: string; tone: "ok" | "warn" | "danger" }> = { normal: { label: "Sans alerte", tone: "ok" }, attention: { label: "Attention", tone: "warn" }, urgent: { label: "Urgent", tone: "danger" } };
 export const formOf = (code: string, key: string) => SPECIALTIES[code]?.forms.find((f) => f.key === key);
+
+/** Spécialité et définition d'un formulaire à partir de sa seule clé. */
+export function formByKey(form: string): { code: string; specialty: SpecialtyDef; def: FormDef } | null {
+  for (const [code, specialty] of Object.entries(SPECIALTIES)) {
+    const def = specialty.forms.find((f) => f.key === form);
+    if (def) return { code, specialty, def };
+  }
+  return null;
+}
