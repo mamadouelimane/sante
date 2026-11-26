@@ -2,7 +2,7 @@ import Link from "next/link";
 import { cx } from "@/components/ui";
 
 const TABS = [["/comptabilite", "Tableau de bord"], ["/comptabilite/ecritures", "Écritures"], ["/comptabilite/depenses", "Dépenses"], ["/comptabilite/balance", "Balance"],
-  ["/comptabilite/grand-livre", "Grand livre"], ["/comptabilite/resultat", "Compte de résultat"], ["/comptabilite/budget", "Budget"], ["/comptabilite/tresorerie", "Trésorerie"], ["/comptabilite/recouvrement", "Recouvrement"], ["/comptabilite/couts", "Coût par séjour"], ["/comptabilite/periodes", "Clôtures"], ["/comptabilite/plan", "Plan comptable"]] as const;
+  ["/comptabilite/grand-livre", "Grand livre"], ["/comptabilite/resultat", "Compte de résultat"], ["/comptabilite/budget", "Budget"], ["/comptabilite/tresorerie", "Trésorerie"], ["/comptabilite/recouvrement", "Recouvrement"], ["/comptabilite/rapprochement", "Rapprochement"], ["/comptabilite/lettrage", "Lettrage"], ["/comptabilite/depreciations", "Créances douteuses"], ["/comptabilite/couts", "Coût par séjour"], ["/comptabilite/periodes", "Clôtures"], ["/comptabilite/plan", "Plan comptable"]] as const;
 
 export function AccountingNav({ current }: { current: string }) {
   return (
