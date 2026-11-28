@@ -22,7 +22,12 @@ import { setUiStyle } from "@/components/shell/ui-actions";
 import { UI_STYLES } from "@/lib/workspaces";
 import { ResponsiveTables } from "@/components/shell/responsive-tables";
 import { KeyboardShortcuts } from "@/components/shell/keyboard-shortcuts";
+import { CriticalInterrupt, type CriticalAlert } from "@/components/shell/critical-interrupt";
+import { TaskTimer } from "@/components/shell/task-timer";
+import { VoiceCommand } from "@/components/shell/voice-command";
+import { Suspense } from "react";
 
+const VOICE_ROLES = ["admin", "medecin", "infirmier", "imagerie", "labo"];
 const STYLE_SHORT: Record<string, string> = { gravity: "Gravity", expanse: "Expanse", epic: "Epic" };
 
 const ACTIONS: { label: string; href: string; roles: Role[] }[] = [
@@ -48,11 +53,20 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const lang = (await getLang()) === "en" ? "en" : "fr", tr = translator(lang);
   const label = (n: { href: string; label: string }) => (lang === "en" ? NAV_EN[n.href] ?? n.label : n.label);
   const supabase = await createClient();
-  const [{ count: unread }, { count: critical }, { data: mci }] = await Promise.all([
-    supabase.from("notifications").select("id", { count: "exact", head: true }).is("acknowledged_at", null).is("read_at", null),
+  // alertes à trois niveaux : « information » ne sollicite pas (listée seulement), « attention » est comptée dans la cloche,
+  // « critique » concernant un patient interrompt l'écran tant qu'elle n'est pas prise en charge (reportable 15 min), sur les dernières 24 h ;
+  // une alerte critique de gestion (événement indésirable, panne, seuil épidémique) reste en rouge dans la cloche sans interrompre
+  const since24 = new Date(Date.now() - 24 * 3600_000).toISOString(), nowIso = new Date().toISOString();
+  const [{ count: unread }, { count: critical }, { data: mci }, { data: crit, count: critN }] = await Promise.all([
+    supabase.from("notifications").select("id", { count: "exact", head: true }).is("acknowledged_at", null).is("read_at", null).neq("level", "info"),
     supabase.from("notifications").select("id", { count: "exact", head: true }).eq("level", "critical").is("acknowledged_at", null),
     supabase.from("mci_events").select("code, title").is("ended_at", null).maybeSingle(),
+    supabase.from("notifications").select("id, title, body, created_at, patient:patients(first_name, last_name, file_number)", { count: "exact" })
+      .eq("user_id", staff.id).eq("level", "critical").not("patient_id", "is", null).is("acknowledged_at", null).gte("created_at", since24)
+      .or(`snoozed_until.is.null,snoozed_until.lt.${nowIso}`).order("created_at", { ascending: true }).limit(1),
   ]);
+  const critRow = (crit ?? [])[0] as unknown as { id: string; title: string; body: string | null; created_at: string; patient: { first_name: string; last_name: string; file_number: string } | null } | undefined;
+  const critAlert: CriticalAlert | null = critRow ? { id: critRow.id, title: critRow.title, body: critRow.body, created_at: critRow.created_at, patient: critRow.patient ? `${critRow.patient.last_name.toUpperCase()} ${critRow.patient.first_name} · ${critRow.patient.file_number}` : null } : null;
   const allowed = NAV.filter((n) => can(staff, n.roles));
   const byHref = new Map(allowed.map((n) => [n.href, n]));
   const top = TOP_HREFS.filter((h) => byHref.has(h)).map((h) => ({ href: h, label: h === "/" ? (lang === "en" ? "My day" : "Ma journée") : label(byHref.get(h)!) }));
@@ -143,8 +157,16 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       </div>
     </details>
   );
+  const voice = VOICE_ROLES.includes(staff.role) ? <VoiceCommand home={ws ? `/espace/${ws.key}` : "/"} /> : null;
+  const shellExtras = (
+    <>
+      <Suspense fallback={null}><TaskTimer enabled={staff.clinic.ux_measure !== false} /></Suspense>
+      {critAlert && <CriticalInterrupt alert={critAlert} more={Math.max(0, (critN ?? 1) - 1)} />}
+    </>
+  );
   const bell = (
     <>
+          {voice}
           <Link href="/notifications" data-bell aria-label={`${critical ? tr("app.critique") : tr("app.alertes")} : ${unread ?? 0}`}
             className={`relative flex h-10 items-center gap-2 rounded-[10px] px-3 text-sm font-semibold ${critical ? "bg-danger text-white" : "border border-line-strong text-ink hover:bg-bg"}`}>
             <Icon name="cloche" size={18} />
@@ -194,6 +216,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <main className="mx-auto w-full max-w-[1500px] px-3 py-4 sm:px-4 md:px-6 md:py-6">{scopeBanner}{content}</main>
         <ResponsiveTables />
         <KeyboardShortcuts home={ws ? `/espace/${ws.key}` : "/"} nav={wsNav.map((n) => ({ href: n.href, label: n.label }))} />
+        {shellExtras}
         {help}
       </div>
     );
@@ -232,6 +255,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <main className="w-full px-3 py-3 sm:px-4 sm:py-4">{scopeBanner}{content}</main>
         <ResponsiveTables />
         <KeyboardShortcuts home={ws ? `/espace/${ws.key}` : "/"} nav={wsNav.map((n) => ({ href: n.href, label: n.label }))} />
+        {shellExtras}
         {help}
       </div>
     );
@@ -262,6 +286,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </main>
         <ResponsiveTables />
         <KeyboardShortcuts home={ws ? `/espace/${ws.key}` : "/"} nav={wsNav.map((n) => ({ href: n.href, label: n.label }))} />
+        {shellExtras}
         {ws && (
           <nav className="no-print fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Raccourcis de l'espace" data-bottom-bar>
             <Link href={`/espace/${ws.key}`} className="flex flex-1 flex-col items-center gap-0.5 px-1 py-2 text-[11px] font-semibold text-primary"><Icon name="journee" size={20} />Ma file</Link>

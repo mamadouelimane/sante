@@ -110,6 +110,6 @@ export const NAV_EN: Record<string, string> = {
   "/devis": "Quotes", "/caisse": "Cash desk", "/tiers-payant": "Third-party payers", "/qualite": "Quality",
   "/references": "Referrals", "/telesante": "Telehealth", "/surveillance": "Surveillance", "/achats": "Purchasing", "/logistique": "Central store", "/communication": "Communication", "/archives": "Archives", "/validations": "Approvals", "/process": "Processes and procedures",
   "/rh": "Human resources", "/comptabilite": "Accounting", "/maintenance": "Maintenance", "/mon-espace": "My space",
-  "/formation": "Training", "/editions": "Printables", "/rapports": "Reports and exports", "/securite": "Security", "/parametres": "Settings",
+  "/formation": "Training", "/editions": "Printables", "/rapports": "Reports and exports", "/ergonomie": "Usability measurement", "/securite": "Security", "/parametres": "Settings",
 };
 export const dateLocale = (lang: Lang) => (lang === "en" ? "en-GB" : "fr-FR");

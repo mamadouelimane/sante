@@ -23,10 +23,11 @@ export async function savePolicy(f: FormData) {
   back("politique", error?.message);
 }
 
-export async function reviewAccess(id: number) {
+/** Revue guidée d'un accès d'urgence : justifié, ou non justifié avec une explication (signalé à la direction). */
+export async function reviewAccess(id: number, outcome: "justifie" | "non_justifie", f: FormData) {
   await requireRole(["admin"]);
   const supabase = await createClient();
-  const { error } = await supabase.rpc("review_access", { p_id: id });
+  const { error } = await supabase.rpc("review_access_outcome", { p_id: id, p_outcome: outcome, p_note: String(f.get("note") ?? "") });
   back("urgences", error?.message);
 }
 

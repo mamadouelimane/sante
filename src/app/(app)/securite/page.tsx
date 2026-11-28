@@ -65,18 +65,26 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         {TABS.map(([k, l]) => <Link key={k} href={`/securite?vue=${k}`} className={`-mb-px border-b-2 px-3 py-2 text-sm ${vue === k ? "border-primary font-semibold text-primary" : "border-transparent text-muted"}`}>{l}</Link>)}
       </nav>
 
-      {vue === "urgences" && (
-        <Table head={["Date", "Agent", "Dossier", "Motif", ""]} empty="Aucun accès d'urgence à revoir.">
+      {vue === "urgences" && (<>
+        <p className="mb-3 text-sm text-muted">Chaque accès en bris de glace est signalé à l&apos;administration dès qu&apos;il a lieu, et un rappel hebdomadaire liste ceux qui restent à revoir. Pour chacun, vérifiez que le motif correspond à une situation de soin réelle. Un accès non justifié est signalé à la direction.</p>
+        <Table head={["Date", "Agent", "Dossier", "Motif", "Revue"]} empty="Aucun accès d'urgence à revoir.">
           {((pending ?? []) as unknown as L[]).map((l) => (
             <tr key={l.id}>
               <Td className="tabular-nums">{dateTimeFr(l.at)}</Td>
               <Td>{l.user?.full_name}<div className="text-xs text-muted">{ROLE_LABEL[l.user?.role as Role]}</div></Td>
               <Td>{l.patient ? <Link prefetch={false} className="text-primary" href={`/patients/${l.patient.id}`}>{fullName(l.patient)}</Link> : "—"}<div className="text-xs text-muted">{l.patient?.file_number}</div></Td>
               <Td className="max-w-md">{l.reason}</Td>
-              <Td>{admin && <form action={reviewAccess.bind(null, l.id)}><Submit variant="secondary" className="px-3 py-1" pendingText="…">Justifié, revu</Submit></form>}</Td>
+              <Td>{admin && (
+                <div className="flex min-w-56 flex-col gap-1.5" data-review={l.id}>
+                  <form action={reviewAccess.bind(null, l.id, "justifie")}><Submit variant="secondary" className="w-full px-3 py-1" pendingText="…">Justifié</Submit></form>
+                  <form action={reviewAccess.bind(null, l.id, "non_justifie")} className="flex gap-1">
+                    <input name="note" required minLength={5} placeholder="Pourquoi non justifié ?" aria-label="Explication" className="min-w-0 flex-1 rounded-md border border-line-strong px-2 py-1 text-xs" />
+                    <Submit variant="secondary" className="px-2 py-1 text-danger" pendingText="…">Non justifié</Submit>
+                  </form>
+                </div>)}</Td>
             </tr>
           ))}
-        </Table>
+        </Table></>
       )}
 
       {vue === "signalements" && (

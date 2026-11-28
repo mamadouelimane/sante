@@ -21,7 +21,9 @@ export async function WorkspaceHome({ wsKey, refused }: { wsKey?: string; refuse
   const door = DOOR.get(ws.key as WorkspaceKey);
   const refusedLabel = refused && refused !== ws.key ? WS.get(refused as WorkspaceKey)?.label : undefined;
   const supabase = await createClient();
-  const q = await loadQueue(supabase, staff, ws.key as WorkspaceKey);
+  const [q, { data: lastSus }] = await Promise.all([loadQueue(supabase, staff, ws.key as WorkspaceKey), supabase.rpc("my_last_sus")]);
+  // invitation au questionnaire de satisfaction : une fois tous les 90 jours, sans insister
+  const askSus = staff.clinic.ux_measure !== false && (!lastSus || Date.now() - +new Date(lastSus as string) > 90 * 86400_000);
   const firstName = staff.full_name.replace(/^(Dr|Pr|Mme|M\.|Mlle)\s+/i, "").split(" ")[0];
   const hello = new Date().getUTCHours() < 12 ? "Bonjour" : new Date().getUTCHours() < 18 ? "Bon après-midi" : "Bonsoir";
 
@@ -66,6 +68,7 @@ export async function WorkspaceHome({ wsKey, refused }: { wsKey?: string; refuse
     <div data-workspace={ws.key} data-style={style}>
       <RememberWorkspace k={ws.key} />
       <Refused />
+      {askSus && <p className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface px-4 py-2.5 text-sm text-ink-2" data-sus-invite><span>Votre avis compte pour améliorer l&apos;interface : dix questions, deux minutes, réponses anonymes.</span><Link href="/ergonomie/avis" className="font-semibold text-primary">Donner mon avis</Link></p>}
       {style === "epic" ? (
         <>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3 border-l-4 pl-3" style={{ borderColor: door?.color }}><div className="flex items-center gap-2"><Picto size={28} /><h1 className="text-lg font-bold">{ws.label} — liste de travail</h1></div><Actions /></div>

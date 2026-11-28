@@ -24,6 +24,8 @@ export async function GET(req: Request) {
     if (e6) throw new Error(e6.message);
     const { error: e7 } = await db.rpc("run_internal_controls", { p_clinic: null });
     if (e7) throw new Error(e7.message);
+    const { error: e8 } = await db.rpc("break_glass_weekly_digest", { p_clinic: null });
+    if (e8) throw new Error(e8.message);
     const v = await queueVaccineReminders(db, null);
     return ((data as number) ?? 0) + ((s as number) ?? 0) + ((c as number) ?? 0) + ((e as number) ?? 0) + v;
   });

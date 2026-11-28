@@ -68,6 +68,7 @@ export const NAV: { href: string; label: string; icon: string; roles: Role[] }[]
   { href: "/formation-continue", label: "Formation continue", icon: "✎", roles: ALL_ROLES },
   { href: "/editions", label: "Éditions", icon: "⎙", roles: ALL_ROLES },
   { href: "/rapports", label: "Rapports", icon: "▤", roles: ["admin", "direction"] },
+  { href: "/ergonomie", label: "Mesure de l'ergonomie", icon: "◔", roles: ["admin", "direction", "qualite"] },
   { href: "/securite", label: "Sécurité", icon: "⚿", roles: ["admin", "direction"] },
   { href: "/parametres", label: "Paramètres", icon: "⚙", roles: ["admin"] },
   { href: "/support", label: "Assistance", icon: "☎", roles: ALL_ROLES },
@@ -81,7 +82,7 @@ export const SPACES: { key: SpaceKey; label: string; en: string; hrefs: string[]
   { key: "plateau", label: "Plateau technique", en: "Clinical services", hrefs: ["/labo", "/imagerie", "/pharmacie", "/banque-de-sang", "/sterilisation"] },
   { key: "finances", label: "Facturation et caisse", en: "Billing", hrefs: ["/factures", "/devis", "/caisse", "/tiers-payant"] },
   { key: "sante_publique", label: "Santé publique", en: "Public health", hrefs: ["/programmes", "/suivi-communautaire", "/surveillance", "/etat-civil", "/essais-cliniques"] },
-  { key: "pilotage", label: "Pilotage", en: "Management", hrefs: ["/validations", "/tableaux-de-bord", "/controle-interne", "/pilotage", "/previsions", "/qualite", "/process", "/rapports", "/editions", "/recherche"] },
+  { key: "pilotage", label: "Pilotage", en: "Management", hrefs: ["/validations", "/tableaux-de-bord", "/controle-interne", "/pilotage", "/previsions", "/qualite", "/process", "/rapports", "/ergonomie", "/editions", "/recherche"] },
   { key: "logistique", label: "Logistique et RH", en: "Operations and HR", hrefs: ["/logistique", "/achats", "/maintenance", "/restauration", "/hygiene", "/rh", "/comptabilite", "/formation-continue", "/archives"] },
   { key: "administration", label: "Administration", en: "Administration", hrefs: ["/parametres", "/securite", "/formation", "/support", "/modules"] },
 ];

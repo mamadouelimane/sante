@@ -20,7 +20,7 @@ export const getStaff = cache(async (): Promise<Staff> => {
   if (sec?.require_mfa && aal?.currentLevel !== "aal2") redirect("/compte/securite?obligatoire=1");
   const { data } = await supabase
     .from("profiles")
-    .select("id, clinic_id, full_name, email, role, extra_roles, active, workspaces, ui_style, department_id, clinic:clinics(id, name, address, phone, email, logo_url, require_mfa, idle_minutes, is_demo, suspended_at, ui_style, scope_mode, scope_since)")
+    .select("id, clinic_id, full_name, email, role, extra_roles, active, workspaces, ui_style, department_id, clinic:clinics(id, name, address, phone, email, logo_url, require_mfa, idle_minutes, is_demo, suspended_at, ui_style, scope_mode, scope_since, ux_measure)")
     .eq("id", user.id)
     .maybeSingle();
   if (!data) {
