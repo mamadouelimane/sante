@@ -33,7 +33,7 @@ export const WORKSPACES: Workspace[] = [
   { key: "direction", label: "Direction", short: "Direction", icon: "pilotage", roles: ["admin", "direction"],
     nav: [{ href: "/tableaux-de-bord", label: "Tableaux de bord" }, { href: "/pilotage", label: "Pilotage" }, { href: "/validations", label: "Validations" }, { href: "/controle-interne", label: "Contrôle interne" }, { href: "/qualite", label: "Qualité" }, { href: "/rapports", label: "Rapports" }] },
   { key: "support", label: "Logistique et support", short: "Support", icon: "logistique", roles: ["admin", "achats", "technique", "qualite", "communication", "archives", "secretariat"],
-    nav: [{ href: "/logistique", label: "Logistique" }, { href: "/achats", label: "Achats" }, { href: "/maintenance", label: "Maintenance" }, { href: "/qualite", label: "Qualité" }, { href: "/communication/messages", label: "Messagerie" }, { href: "/archives", label: "Archives" }] },
+    nav: [{ href: "/logistique", label: "Logistique" }, { href: "/achats", label: "Achats" }, { href: "/maintenance", label: "Maintenance" }, { href: "/qualite", label: "Qualité" }, { href: "/communication", label: "Communication" }, { href: "/communication/messages", label: "Messagerie" }, { href: "/archives", label: "Archives" }] },
   { key: "administration", label: "Administration", short: "Admin", icon: "administration", roles: ["admin"],
     nav: [{ href: "/parametres", label: "Paramètres" }, { href: "/parametres/cloisonnement", label: "Cloisonnement" }, { href: "/securite", label: "Sécurité" }, { href: "/parametres/utilisateurs", label: "Utilisateurs" }, { href: "/support", label: "Support" }] },
 ];
