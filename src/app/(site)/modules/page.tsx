@@ -10,7 +10,7 @@ export const metadata = {
 const SPACES = [
   { c: "#1F6FB2", title: "Espace professionnels", text: "Accès du personnel : soignants, accueil, caisse, pharmacie, gestion et direction.", href: "/connexion" },
   { c: "#C2407D", title: "Espace patient", text: "Résultats, ordonnances, factures et rendez-vous, sans se déplacer.", href: "/portail" },
-  { c: "#0F8A8A", title: "Agents communautaires", text: "Visites à domicile hors ligne, activées par un code remis par l'infirmier.", href: "/asc" },
+  { c: "#0B7A7A", title: "Agents communautaires", text: "Visites à domicile hors ligne, activées par un code remis par l'infirmier.", href: "/asc" },
   { c: "#16855A", title: "État du service", text: "Disponibilité de la plateforme, consultable par tous, sans compte.", href: "/etat" },
 ];
 

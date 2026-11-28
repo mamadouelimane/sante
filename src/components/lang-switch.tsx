@@ -6,7 +6,7 @@ export function LangSwitch({ lang, back, only, className = "" }: { lang: Lang; b
     <div role="group" aria-label="Langue / Language" className={`flex gap-2 text-sm ${className}`} data-langues>
       {LANGS.filter((l) => !only || only.includes(l.code)).map((l) => (
         <a key={l.code} href={`/langue?l=${l.code}&r=${encodeURIComponent(back)}`} lang={l.code} aria-current={lang === l.code ? "true" : undefined}
-          className={lang === l.code ? "font-bold underline" : "opacity-70 hover:opacity-100"} data-langue={l.code}>{l.label}</a>
+          className={lang === l.code ? "font-bold underline" : "text-ink-2 hover:text-ink hover:underline"} data-langue={l.code}>{l.label}</a>
       ))}
     </div>
   );

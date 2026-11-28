@@ -33,7 +33,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       </nav>
       <Table head={["Date", "Niveau", "Alerte", "Détail", ""]} empty="Aucune alerte.">
         {(data ?? []).map((n) => (
-          <tr key={n.id} className={n.level === "critical" && !n.acknowledged_at ? "bg-danger-soft/50" : n.read_at ? "opacity-60" : ""}>
+          <tr key={n.id} className={n.level === "critical" && !n.acknowledged_at ? "bg-danger-soft/50" : n.read_at ? "text-ink-2" : ""}>
             <Td className="tabular-nums">{dateTimeFr(n.created_at)}</Td>
             <Td><Badge tone={LEVEL[n.level]?.tone ?? "info"}>{LEVEL[n.level]?.label ?? n.level}</Badge></Td>
             <Td className="font-medium">{n.title}</Td>

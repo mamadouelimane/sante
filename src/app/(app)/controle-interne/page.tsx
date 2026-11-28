@@ -55,7 +55,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               {a.status === "ouverte" ? (decide && a.profile_id !== staff.id ? (
                 <form action={resolveAlert.bind(null, a.id)} className="flex flex-col gap-1" data-resolve>
                   <Input name="resolution" placeholder="Justification ou suite donnée" required />
-                  <div className="flex gap-2"><Select name="status" defaultValue="justifiee"><option value="justifiee">Justifiée</option><option value="confirmee">Anomalie confirmée</option></Select><Button variant="secondary">Valider</Button></div>
+                  <div className="flex gap-2"><Select name="status" defaultValue="justifiee" aria-label="Décision"><option value="justifiee">Justifiée</option><option value="confirmee">Anomalie confirmée</option></Select><Button variant="secondary">Valider</Button></div>
                 </form>) : <span className="text-xs text-muted">{a.profile_id === staff.id ? "Vous concerne : une autre personne doit décider" : "À examiner par la direction"}</span>)
                 : <><Badge tone={ALERT_STATUS[a.status].tone}>{ALERT_STATUS[a.status].label}</Badge><div className="text-xs text-muted">{a.resolution}{a.resolver ? ` — ${a.resolver.full_name}` : ""}</div></>}
             </Td>

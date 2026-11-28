@@ -169,11 +169,11 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const bell = (
     <>
           {voice}
-          <Link href="/notifications" data-bell aria-label={`${critical ? tr("app.critique") : tr("app.alertes")} : ${unread ?? 0}`}
+          <Link href="/notifications" data-bell title={`${(critical ? tr("app.critique") : tr("app.alertes")).replace(/^⚠\s*/, "")} : ${unread ?? 0} en attente`}
             className={`relative flex h-10 items-center gap-2 rounded-[10px] px-3 text-sm font-semibold ${critical ? "bg-danger text-white" : "border border-line-strong text-ink hover:bg-bg"}`}>
             <Icon name="cloche" size={18} />
             <span className={critical ? "max-sm:sr-only" : "sr-only"}>{(critical ? tr("app.critique") : tr("app.alertes")).replace(/^⚠\s*/, "")}</span>
-            {(unread ?? 0) > 0 && <span className={`min-w-5 rounded-full px-1.5 text-center text-xs font-bold tabular-nums ${critical ? "bg-white/25" : "bg-primary text-white"}`}>{unread}</span>}
+            {(unread ?? 0) > 0 && <span className={`min-w-5 rounded-full px-1.5 text-center text-xs font-bold tabular-nums ${critical ? "bg-white text-danger" : "bg-primary text-white"}`}>{unread}<span className="sr-only"> en attente</span></span>}
           </Link>
     </>
   );

@@ -47,7 +47,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       <ProcessNav current="/process" unread={(unread ?? []).length} />
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <div className="flex flex-col gap-4" data-cartographie>
-        <section className="rounded-[var(--radius-card)] border border-line bg-[#eef4f1] p-4">
+        <section className="rounded-[var(--radius-card)] border border-line bg-primary-soft/40 p-4">
           <h2 className="mb-3 text-sm font-semibold text-ink-2">{PROCESS_KIND.pilotage.label} · <span className="font-normal text-muted">{PROCESS_KIND.pilotage.hint}</span></h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{band("pilotage").map(tile)}</div>
         </section>
@@ -59,7 +59,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             <div className="hidden items-center justify-center rounded-[14px] bg-primary p-3 text-center text-sm font-semibold text-white lg:flex">Patient pris en charge</div>
           </div>
         </section>
-        <section className="rounded-[var(--radius-card)] border border-line bg-[#f4f1ea]/60 p-4">
+        <section className="rounded-[var(--radius-card)] border border-line bg-bg p-4">
           <h2 className="mb-3 text-sm font-semibold text-ink-2">{PROCESS_KIND.support.label} · <span className="font-normal text-muted">{PROCESS_KIND.support.hint}</span></h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">{band("support").map(tile)}</div>
         </section>

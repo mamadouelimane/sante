@@ -59,7 +59,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         actions={<><Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/urgences/tableau">Tableau mural</Link>
           <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/urgences/statistiques">Statistiques</Link>
           <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/urgences/indicateurs">Indicateurs</Link>
-          <Link className="rounded-lg border border-red-300 bg-white px-3 py-2 text-sm font-semibold text-red-700" href="/urgences/plan-blanc">Plan blanc</Link></>} />
+          <Link className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm font-semibold text-danger" href="/urgences/plan-blanc">Plan blanc</Link></>} />
       {sp.ok && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.soustri && <Notice tone="danger"><span data-soustri={sp.soustri}>Les constantes suggèrent un tri <b>{TRIAGE[Number(sp.soustri)]?.label}</b> ({sp.motifs}) : vérifiez le niveau de tri.</span></Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
@@ -110,7 +110,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               </>
             )}
             <Field label="Niveau de tri *">
-              <Select name="triage" defaultValue="3">{[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{TRIAGE[n].label}</option>)}</Select>
+              <Select name="triage" defaultValue="3" aria-label="Niveau de tri">{[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{TRIAGE[n].label}</option>)}</Select>
             </Field>
             <Field label="Motif de recours *" className="sm:col-span-2"><Input name="complaint" required placeholder="Douleur thoracique, traumatisme…" /></Field>
             <Field label="Box"><Input name="box" placeholder="Box 2" /></Field>
@@ -160,7 +160,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                     <details className="w-full text-right">
                       <summary className="cursor-pointer text-sm font-semibold text-primary">Notes / re-tri</summary>
                       <form action={updateEr.bind(null, r.id)} className="mt-2 flex flex-col gap-2 text-left">
-                        <Select name="triage" defaultValue={String(r.triage)}>{[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{TRIAGE[n].label}</option>)}</Select>
+                        <Select name="triage" defaultValue={String(r.triage)} aria-label="Niveau de tri">{[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{TRIAGE[n].label}</option>)}</Select>
                         <Input name="box" defaultValue={r.box ?? ""} placeholder="Box" />
                         <Input name="notes" defaultValue={r.notes ?? ""} placeholder="Notes" />
                         <label className="text-xs"><input type="checkbox" name="observation" value="1" defaultChecked={r.status === "observation"} /> Mettre en observation</label>
@@ -180,7 +180,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                   {writable && r.patient && <Link className="text-sm font-semibold text-primary" href={`/lits/demande?patient=${r.patient.id}&origine=urgences&motif=${encodeURIComponent(r.complaint)}`}>Demander un lit</Link>}
                   {writable && (
                     <form action={orientPatient.bind(null, r.id)} className="flex gap-1">
-                      <Select name="orientation" defaultValue="" required className="py-1 text-xs">
+                      <Select name="orientation" defaultValue="" required className="py-1 text-xs" aria-label="Orientation">
                         <option value="" disabled>Orientation…</option>
                         {Object.entries(ER_ORIENT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                       </Select>

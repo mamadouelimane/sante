@@ -48,8 +48,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         </div>)}
       <form className="mb-4 flex flex-wrap gap-2">
         <Input name="q" defaultValue={sp.q ?? ""} placeholder="Intitulé, cote (ARC-…), boîte, n° de dossier" className="w-80" />
-        <Select name="serie" defaultValue={sp.serie ?? ""} className="w-auto"><option value="">Toutes les séries</option>{(series ?? []).map((s) => <option key={s.id} value={s.id}>{s.code} · {s.title}</option>)}</Select>
-        <Select name="statut" defaultValue={sp.statut ?? ""} className="w-auto"><option value="">Tous (hors éliminées)</option>{Object.entries(UNIT_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</Select>
+        <Select name="serie" defaultValue={sp.serie ?? ""} className="w-auto" aria-label="Série"><option value="">Toutes les séries</option>{(series ?? []).map((s) => <option key={s.id} value={s.id}>{s.code} · {s.title}</option>)}</Select>
+        <Select name="statut" defaultValue={sp.statut ?? ""} className="w-auto" aria-label="Statut"><option value="">Tous (hors éliminées)</option>{Object.entries(UNIT_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</Select>
         <button className="h-10 rounded-[10px] border border-line-strong bg-surface px-3 text-sm font-semibold">Rechercher</button>
       </form>
       <Card>

@@ -83,7 +83,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                           {as.filter((a) => a.employee_id === e.id && a.shift_date === d).map((a) => {
                             const t = byType.get(a.shift_type_id);
                             return (
-                              <div key={a.id} className="mb-1 flex items-center justify-between gap-1 rounded px-1 text-xs" style={{ background: t?.color }} title={`${t?.label} ${hhmm(a.starts_at)}–${hhmm(a.ends_at)}${a.forced_reason ? ` · dérogation : ${a.forced_reason}` : ""}`} data-poste={t?.code}>
+                              <div key={a.id} className="tint-chip mb-1 flex items-center justify-between gap-1 rounded px-1 text-xs" style={{ background: t?.color }} title={`${t?.label} ${hhmm(a.starts_at)}–${hhmm(a.ends_at)}${a.forced_reason ? ` · dérogation : ${a.forced_reason}` : ""}`} data-poste={t?.code}>
                                 <span><b>{t?.code}</b> {hhmm(a.starts_at)}{a.forced_reason && " ⚠"}</span>
                                 {edit && <form action={unassign.bind(null, week, dept, a.id)}><button className="px-1 text-muted hover:text-danger" aria-label="Retirer">×</button></form>}
                               </div>
@@ -107,7 +107,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                 </tfoot>
               </table>
             </div>
-            <p className="mt-2 flex flex-wrap gap-2 text-xs text-muted">{st.filter((t) => t.active).map((t) => <span key={t.id} className="rounded px-1" style={{ background: t.color }}><b>{t.code}</b> {t.label} {t.start_time.slice(0, 5)} · {String(t.hours).replace(".", ",")} h{t.on_call ? " (astreinte)" : ""}</span>)}</p>
+            <p className="mt-2 flex flex-wrap gap-2 text-xs text-muted">{st.filter((t) => t.active).map((t) => <span key={t.id} className="tint-chip rounded px-1" style={{ background: t.color }}><b>{t.code}</b> {t.label} {t.start_time.slice(0, 5)} · {String(t.hours).replace(".", ",")} h{t.on_call ? " (astreinte)" : ""}</span>)}</p>
           </Card>
           {edit && (
             <div className="mt-6 grid gap-6 lg:grid-cols-3">

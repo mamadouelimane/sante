@@ -79,7 +79,7 @@ const D = {
   "avis.envoyer": { fr: "Envoyer mon avis", en: "Send my feedback", wo: "Yónnee sama xalaat" },
   // ---- interface du personnel (français / anglais)
   "app.alertes": { fr: "Alertes", en: "Alerts" },
-  "app.critique": { fr: "⚠ Résultat critique", en: "⚠ Critical result" },
+  "app.critique": { fr: "⚠ Alerte critique", en: "⚠ Critical alert" },
   "app.compte": { fr: "Mon compte et double authentification", en: "My account and two-factor authentication" },
   "app.deconnexion": { fr: "Se déconnecter", en: "Sign out" },
   "app.menu": { fr: "Menu", en: "Menu" },

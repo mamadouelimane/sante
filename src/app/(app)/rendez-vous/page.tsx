@@ -104,8 +104,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <LinkButton variant="secondary" href={`?date=${todayISO()}&medecin=${doctorFilter}`}>Aujourd&apos;hui</LinkButton>
         <LinkButton variant="secondary" href={`?date=${shift(date, 1)}&medecin=${doctorFilter}`}>→</LinkButton>
         <form className="ml-auto flex gap-2">
-          <Input type="date" name="date" defaultValue={date} className="w-auto" />
-          <Select name="medecin" defaultValue={doctorFilter} className="w-auto">
+          <Input type="date" name="date" defaultValue={date} className="w-auto" aria-label="Date" />
+          <Select name="medecin" defaultValue={doctorFilter} className="w-auto" aria-label="Médecin">
             <option value="">Tous les médecins</option>
             {(doctors ?? []).map((d) => <option key={d.id} value={d.id}>{d.full_name}</option>)}
           </Select>

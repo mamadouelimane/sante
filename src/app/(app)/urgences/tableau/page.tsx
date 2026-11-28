@@ -8,7 +8,8 @@ import { ER_ROLES } from "@/lib/types";
 
 export const metadata = { title: "Tableau des urgences" };
 
-const COLOR: Record<number, string> = { 1: "bg-red-700", 2: "bg-red-500", 3: "bg-amber-500", 4: "bg-sky-600", 5: "bg-slate-500" };
+// couleurs de tri lisibles de loin : contraste AA (texte blanc sur teinte foncée, texte noir sur le jaune du niveau 3)
+const COLOR: Record<number, string> = { 1: "bg-red-800 text-white", 2: "bg-orange-700 text-white", 3: "bg-amber-400 text-black", 4: "bg-sky-700 text-white", 5: "bg-slate-600 text-white" };
 const dur = (m: number) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`);
 
 /** Tableau mural du service : initiales seulement (confidentialité), rafraîchi toutes les 30 s. */
@@ -31,7 +32,7 @@ export default async function Page() {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Urgences · {rows.length} patient{rows.length > 1 ? "s" : ""}</h1>
         <div className="flex items-center gap-4 text-lg">
-          {late > 0 && <span className="rounded bg-red-600 px-3 py-1 font-bold" data-retard={late}>{late} au-delà du délai</span>}
+          {late > 0 && <span className="rounded bg-red-700 px-3 py-1 font-bold" data-retard={late}>{late} au-delà du délai</span>}
           <span suppressHydrationWarning>{new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Dakar" })}</span>
           <Link href="/urgences" className="text-sm underline">Retour</Link>
         </div>

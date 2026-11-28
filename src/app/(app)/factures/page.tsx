@@ -29,7 +29,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <>
       <PageHeader title="Facturation" subtitle={`Reste à encaisser sur cette liste : ${fcfa(due)}`} actions={<><LinkButton variant="secondary" href="/factures/a-facturer">À facturer</LinkButton><LinkButton href="/factures/nouvelle">+ Nouvelle facture</LinkButton></>} />
       <form className="mb-4 flex flex-wrap gap-2">
-        <Select name="statut" defaultValue={statut} className="w-auto">
+        <Select name="statut" defaultValue={statut} className="w-auto" aria-label="Statut de la facture">
           <option value="">Tous les statuts</option>
           <option value="a-solder">À solder</option>
           {Object.entries(INVOICE_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}

@@ -53,15 +53,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
                 <span><b>{fullName(m)}</b> <span className="text-muted">· {m.file_number}{m.phone ? ` · ${m.phone}` : ""}</span></span>
                 <form action={addToQueue.bind(null, m.id)} className="flex items-center gap-2">
-                  <select name="department_id" className="rounded-lg border border-line px-2 py-1 text-sm" defaultValue={sp.service ?? ""}>
+                  <select name="department_id" aria-label="Service" className="rounded-lg border border-line px-2 py-1 text-sm" defaultValue={sp.service ?? ""}>
                     <option value="">Service : celui du médecin</option>
                     {(depts ?? []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
                   </select>
-                  <select name="doctor_id" className="rounded-lg border border-line px-2 py-1 text-sm">
+                  <select name="doctor_id" aria-label="Médecin" className="rounded-lg border border-line px-2 py-1 text-sm">
                     <option value="">Médecin : au premier libre</option>
                     {(doctors ?? []).map((d) => <option key={d.id} value={d.id}>{d.full_name}</option>)}
                   </select>
-                  <select name="visit_type" className="rounded-lg border border-line px-2 py-1 text-sm" defaultValue="premiere">
+                  <select name="visit_type" aria-label="Type de consultation" className="rounded-lg border border-line px-2 py-1 text-sm" defaultValue="premiere">
                     {Object.entries(VISIT_TYPE).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
                   <input name="reason" placeholder="Motif" className="w-32 rounded-lg border border-line px-2 py-1 text-sm" />
@@ -74,7 +74,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       </Card>
 
       <form className="mb-3 flex items-center gap-2 text-sm">
-        <select name="service" defaultValue={sp.service ?? ""} className="rounded-lg border border-line bg-white px-2 py-1">
+        <select name="service" aria-label="Service" defaultValue={sp.service ?? ""} className="rounded-lg border border-line bg-white px-2 py-1">
           <option value="">Tous les services</option>
           {(depts ?? []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
         </select>

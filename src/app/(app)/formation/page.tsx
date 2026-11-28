@@ -28,7 +28,7 @@ export default async function Page() {
     <>
       <PageHeader title="Formation" subtitle={`Parcours de prise en main — ${ROLE_LABEL[staff.role]}`} />
       <Card title={`Mon parcours : ${pr.n} / ${pr.total} étapes`} className="mb-6">
-        <div className="mb-4 h-2 w-full overflow-hidden rounded-full bg-bg" aria-label={`Progression ${pr.pct} %`}>
+        <div className="mb-4 h-2 w-full overflow-hidden rounded-full bg-bg" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pr.pct} aria-label="Progression de la formation">
           <div className="h-full bg-primary" style={{ width: `${pr.pct}%` }} data-progression={pr.pct} />
         </div>
         <ol className="flex flex-col gap-2">

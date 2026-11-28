@@ -23,8 +23,8 @@ const DIRECTION: Record<string, [number, string]> = {
 const DOORS = [
   { c: "#C2407D", title: "Je suis patient", text: "Mes rendez-vous, mes résultats, mes ordonnances et mes factures, avec paiement par Wave ou Orange Money.", cta: "Ouvrir mon espace", href: "/portail" },
   { c: "#12324A", title: "Je suis soignant ou agent", text: "Le dossier du patient, les soins, la pharmacie, la caisse et la gestion, selon votre métier.", cta: "Choisir mon service", href: "/acces" },
-  { c: "#0F8A8A", title: "Je suis agent communautaire", text: "Mes visites à domicile, même sans réseau, et les références vers l'hôpital.", cta: "Ouvrir l'application", href: "/asc" },
-  { c: "#D69410", title: "Je découvre la plateforme", text: "Les 12 applications métier et les parcours de chaque profession, en un coup d'œil.", cta: "Voir les modules", href: "/modules" },
+  { c: "#0B7A7A", title: "Je suis agent communautaire", text: "Mes visites à domicile, même sans réseau, et les références vers l'hôpital.", cta: "Ouvrir l'application", href: "/asc" },
+  { c: "#9A6500", title: "Je découvre la plateforme", text: "Les 12 applications métier et les parcours de chaque profession, en un coup d'œil.", cta: "Voir les modules", href: "/modules" },
 ];
 
 const PROMISES = [
@@ -32,7 +32,7 @@ const PROMISES = [
   { c: "#16855A", title: "Payer sans file", text: "Wave, Orange Money, carte ou espèces. La part de la CSU, de l'assurance ou de la gratuité est déduite d'office." },
   { c: "#D3362B", title: "Des soins vérifiés", text: "Bracelet scanné avant chaque médicament, alertes d'allergie et d'interaction, ordonnance vérifiable par QR." },
   { c: "#C2407D", title: "En wolof aussi", text: "La borne, l'écran d'appel et l'espace patient parlent français, wolof et anglais." },
-  { c: "#0F8A8A", title: "Même sans réseau", text: "Les soins au lit et les visites à domicile continuent pendant une coupure, puis tout se synchronise." },
+  { c: "#0B7A7A", title: "Même sans réseau", text: "Les soins au lit et les visites à domicile continuent pendant une coupure, puis tout se synchronise." },
   { c: "#5A4AA6", title: "Vos données protégées", text: "Chaque consultation de votre dossier est tracée, et vous décidez du partage de vos données." },
 ];
 

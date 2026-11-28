@@ -24,7 +24,7 @@ export default async function Page() {
     <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-b border-line py-2 last:border-0" data-garde>
       <span><b>{r.last_name.toUpperCase()} {r.first_name}</b> <span className="text-muted">· {r.job_title}</span></span>
       <span className="flex items-center gap-2">
-        <span className="rounded px-1 text-xs" style={{ background: r.color }}>{r.label}{r.on_call ? " (astreinte)" : ""} · {hhmm(r.starts_at)}–{hhmm(r.ends_at)}</span>
+        <span className="tint-chip rounded px-1 text-xs" style={{ background: r.color }}>{r.label}{r.on_call ? " (astreinte)" : ""} · {hhmm(r.starts_at)}–{hhmm(r.ends_at)}</span>
         {r.phone && <a className="text-primary" href={`tel:${r.phone.replace(/\s/g, "")}`}>{r.phone}</a>}
       </span>
     </li>

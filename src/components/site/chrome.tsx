@@ -10,7 +10,7 @@ export function PoleMark({ letter, color, size = 40 }: { letter: string; color: 
 
 export function Logo() {
   return (
-    <Link href="/bienvenue" className="site-logo" aria-label={`${HOSPITAL.name}, accueil`}>
+    <Link href="/bienvenue" className="site-logo" title={`${HOSPITAL.name}, accueil`}>
       <svg viewBox="0 0 40 40" width="40" height="40" aria-hidden>
         <rect width="40" height="40" rx="9" fill="#12324A" />
         <path d="M16 8h8v8h8v8h-8v8h-8v-8H8v-8h8z" fill="#fff" />

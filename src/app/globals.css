@@ -142,3 +142,10 @@ h1, h2 { font-family: var(--font-display); letter-spacing: -0.01em; }
 [data-theme="nuit"] .bg-ink { background-color: #050807; }
 [data-theme="nuit"] .bg-primary-strong.text-white { background-color: #0b3a2f; color: #fff; }
 [data-theme="nuit"] .bg-ink\/40 { background-color: rgb(0 0 0 / 0.55); }
+
+/* liens dans un texte ou une cellule : soulignés, pas seulement colorés (WCAG 1.4.1) */
+main :is(p, td, li, dd) a.text-primary:not([class*="rounded"]):not([class*="font-semibold"]) { text-decoration: underline; text-underline-offset: 2px; }
+/* thème nuit : étiquettes teintées pastel (plannings, gardes) gardent leur couleur, avec un texte sombre ;
+   fonds clairs fixés en dur dans quelques écrans ramenés sur le fond du thème */
+[data-theme="nuit"] .tint-chip, [data-theme="nuit"] .tint-chip * { color: #13201c; }
+[data-theme="nuit"] :is(.bg-\[\#dcf8c6\], .bg-\[\#eef4f1\], .bg-\[\#f0efec\], .bg-\[\#f4f1ea\]) { background-color: var(--color-bg); }
