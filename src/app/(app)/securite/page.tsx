@@ -10,7 +10,7 @@ import { answerReport, reviewAccess, savePolicy } from "./actions";
 
 export const metadata = { title: "Sécurité" };
 const TABS = [["urgences", "Accès d'urgence"], ["signalements", "Signalements des patients"], ["journal", "Journal des consultations"], ["comptes", "Comptes"], ["politique", "Politique de sécurité"]] as const;
-const RES: Record<string, string> = { dossier: "Dossier patient", sejour: "Séjour", ordonnance: "Ordonnance", consultation: "Consultation", bris_de_glace: "Accès d'urgence" };
+const RES: Record<string, string> = { dossier: "Dossier patient", sejour: "Séjour", ordonnance: "Ordonnance", consultation: "Consultation", bris_de_glace: "Accès d'urgence", apercu: "Aperçu au survol" };
 
 type L = { id: number; at: string; resource: string; emergency: boolean; reason: string | null; reviewed_at: string | null; user: { full_name: string; role: string } | null; patient: { id: string; first_name: string; last_name: string; file_number: string } | null };
 

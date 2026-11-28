@@ -25,6 +25,7 @@ import { KeyboardShortcuts } from "@/components/shell/keyboard-shortcuts";
 import { CriticalInterrupt, type CriticalAlert } from "@/components/shell/critical-interrupt";
 import { TaskTimer } from "@/components/shell/task-timer";
 import { VoiceCommand } from "@/components/shell/voice-command";
+import { PatientHover } from "@/components/shell/patient-hover";
 import { Suspense } from "react";
 
 const VOICE_ROLES = ["admin", "medecin", "infirmier", "imagerie", "labo"];
@@ -162,6 +163,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     <>
       <Suspense fallback={null}><TaskTimer enabled={staff.clinic.ux_measure !== false} /></Suspense>
       {critAlert && <CriticalInterrupt alert={critAlert} more={Math.max(0, (critN ?? 1) - 1)} />}
+      <PatientHover />
     </>
   );
   const bell = (
