@@ -21,6 +21,9 @@ import { EpicTabs } from "@/components/shell/epic-tabs";
 import { setUiStyle } from "@/components/shell/ui-actions";
 import { UI_STYLES } from "@/lib/workspaces";
 import { ResponsiveTables } from "@/components/shell/responsive-tables";
+import { KeyboardShortcuts } from "@/components/shell/keyboard-shortcuts";
+
+const STYLE_SHORT: Record<string, string> = { gravity: "Gravity", expanse: "Expanse", epic: "Epic" };
 
 const ACTIONS: { label: string; href: string; roles: Role[] }[] = [
   { label: "Enregistrer un nouveau patient", href: "/patients/nouveau", roles: ["admin", "accueil", "medecin", "infirmier", "caisse"] },
@@ -56,19 +59,29 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const spaces = SPACES.map((s) => ({ key: s.key, label: lang === "en" ? s.en : s.label, items: s.hrefs.filter((h) => byHref.has(h)).map((h) => ({ href: h, label: label(byHref.get(h)!) })) })).filter((s) => s.items.length);
   const screens = spaces.flatMap((s) => s.items.map((i) => ({ ...i, space: s.label }))).concat(top.map((t) => ({ ...t, space: "" })), [{ href: "/mon-espace", label: "Mon espace", space: "" }]);
   const actions = ACTIONS.filter((a) => can(staff, a.roles)).map(({ label: l, href }) => ({ label: l, href }));
-  const { list: wsList, active: ws, style } = await getWorkspaceContext(staff);
+  const { list: wsList, active: ws, style, density, densityPref, theme } = await getWorkspaceContext(staff);
   const wsNav = (ws?.nav ?? []).filter((n) => !byHref.size || byHref.has(n.href) || byHref.has("/" + n.href.split("/")[1]) || n.href.startsWith("/parametres"));
   const initials = staff.full_name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
-  const styleSwitch = (
-    <form action={setUiStyle} className="flex items-center gap-1" data-style-switch>
-      <label htmlFor="ui-style" className="sr-only">Interface</label>
-      <select id="ui-style" name="style" defaultValue={style} className="w-28 rounded-md border border-line bg-surface px-1.5 py-1 text-xs text-ink">
-        {Object.entries(UI_STYLES).map(([k, v]) => <option key={k} value={k}>{v.split(" (")[0]}</option>)}
+  // affichage du poste : style, densité, thème — un seul formulaire, présent une fois par écran (id distinct par emplacement)
+  const displayForm = (where: string) => (
+    <form action={setUiStyle} className="flex flex-wrap items-center gap-1" data-style-switch>
+      <label htmlFor={`ui-style-${where}`} className="sr-only">Interface</label>
+      <select id={`ui-style-${where}`} name="style" defaultValue={style} className="w-24 rounded-md border border-line bg-surface px-1.5 py-1 text-xs text-ink" title="Style d'interface">
+        {Object.keys(UI_STYLES).map((k) => <option key={k} value={k}>{STYLE_SHORT[k] ?? k}</option>)}
+      </select>
+      <label htmlFor={`ui-density-${where}`} className="sr-only">Densité</label>
+      <select id={`ui-density-${where}`} name="density" defaultValue={densityPref} className="w-[6.5rem] rounded-md border border-line bg-surface px-1.5 py-1 text-xs text-ink" title="Densité d'affichage" data-density-select>
+        <option value="auto">Densité auto</option><option value="confort">Confortable</option><option value="standard">Standard</option><option value="compact">Compacte</option>
+      </select>
+      <label htmlFor={`ui-theme-${where}`} className="sr-only">Thème</label>
+      <select id={`ui-theme-${where}`} name="theme" defaultValue={theme} className="w-20 rounded-md border border-line bg-surface px-1.5 py-1 text-xs text-ink" title="Clair ou nuit (services de garde)" data-theme-select>
+        <option value="clair">Clair</option><option value="nuit">Nuit</option>
       </select>
       <button className="rounded-md border border-line bg-surface px-2 py-1 text-xs font-semibold text-ink hover:bg-bg">Appliquer</button>
     </form>
   );
-  const sidebar = (
+  const styleSwitch = displayForm("bar");
+  const sidebarFor = (where: string) => (
     <>
       {ws && (
         <div className="mb-4" data-ws-nav>
@@ -95,7 +108,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-xs text-muted">
           <Link href="/compte/securite" className="underline hover:text-ink">{tr("app.compte")}</Link>
           <LangSwitch lang={lang} back="/" only={["fr", "en"]} className="text-xs" />
-          {styleSwitch}
+          {displayForm(where)}
           <form action={signOut}><button className="underline hover:text-ink">{tr("app.deconnexion")}</button></form>
         </div>
       </div>
@@ -124,7 +137,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         {wsList.length > 1 && <div className="mt-2 border-t border-line pt-2"><p className="px-2 pb-1 text-xs font-semibold text-muted">Changer de service</p><div className="flex flex-wrap gap-1 px-1">{wsList.map((w) => <Link key={w.key} href={`/espace/${w.key}`} className={`rounded-full border px-2.5 py-1 text-xs ${w.key === ws?.key ? "border-primary bg-primary-soft font-semibold text-primary" : "border-line"}`}>{w.short}</Link>)}</div></div>}
         <div className="mt-2 flex flex-col gap-2 border-t border-line px-2 pt-3">
           {demoFormFor(true)}
-          {styleSwitch}
+          {displayForm("menu")}
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs"><Link href="/compte/securite" className="underline">{tr("app.compte")}</Link><LangSwitch lang={lang} back="/" only={["fr", "en"]} className="text-xs" /><form action={signOut}><button className="underline">{tr("app.deconnexion")}</button></form></div>
         </div>
       </div>
@@ -155,7 +168,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   if (style === "expanse") {
     return (
-      <div className="min-h-screen" data-shell="expanse">
+      <div className="min-h-screen" data-shell="expanse" data-density={density} data-theme={theme}>
         <IdleLogout minutes={staff.clinic.idle_minutes ?? 15} action={idleSignOut} />
         <header className="no-print sticky top-0 z-30 bg-primary-strong text-white">
           <div className="flex h-14 items-center gap-3 px-4 md:px-6">
@@ -180,6 +193,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
         <main className="mx-auto w-full max-w-[1500px] px-3 py-4 sm:px-4 md:px-6 md:py-6">{scopeBanner}{content}</main>
         <ResponsiveTables />
+        <KeyboardShortcuts home={ws ? `/espace/${ws.key}` : "/"} nav={wsNav.map((n) => ({ href: n.href, label: n.label }))} />
         {help}
       </div>
     );
@@ -187,7 +201,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
 
   if (style === "epic") {
     return (
-      <div className="min-h-screen" data-shell="epic">
+      <div className="min-h-screen" data-shell="epic" data-density={density} data-theme={theme}>
         <IdleLogout minutes={staff.clinic.idle_minutes ?? 15} action={idleSignOut} />
         <div className="no-print flex min-h-8 items-center gap-3 bg-ink px-3 text-xs text-white/90 max-md:py-1 sm:gap-4" data-title-bar>
           <span className="shrink-0 font-semibold text-white">Gravity Santé</span>
@@ -217,26 +231,27 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         <div className="no-print hidden items-center justify-end gap-3 px-4 pt-2 text-xs text-muted md:flex">{demoForm}{styleSwitch}</div>
         <main className="w-full px-3 py-3 sm:px-4 sm:py-4">{scopeBanner}{content}</main>
         <ResponsiveTables />
+        <KeyboardShortcuts home={ws ? `/espace/${ws.key}` : "/"} nav={wsNav.map((n) => ({ href: n.href, label: n.label }))} />
         {help}
       </div>
     );
   }
 
   return (
-    <div className="flex min-h-screen" data-shell="gravity">
+    <div className="flex min-h-screen" data-shell="gravity" data-density={density} data-theme={theme}>
       <IdleLogout minutes={staff.clinic.idle_minutes ?? 15} action={idleSignOut} />
       <aside className="no-print sticky top-0 hidden h-screen w-[264px] shrink-0 flex-col overflow-y-auto border-r border-line bg-surface px-3 pb-5 lg:flex">
         <Link href="/espace" className="mb-3 flex h-16 items-center gap-3 px-2">
           <span className="flex h-8 w-8 items-center justify-center rounded-[9px] bg-primary font-[family-name:var(--font-display)] text-base font-bold text-white">G</span>
           <span className="min-w-0 leading-tight"><span className="block font-[family-name:var(--font-display)] text-[15px] font-bold">Gravity Santé</span><span className="block truncate text-xs text-muted" title={staff.clinic.name}>{staff.clinic.name}</span></span>
         </Link>
-        {sidebar}
+        {sidebarFor("side")}
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="no-print sticky top-0 z-30 flex h-14 items-center gap-2 border-b border-line bg-surface/95 px-3 backdrop-blur sm:h-16 sm:gap-3 sm:px-4 md:px-6">
           <details className="relative lg:hidden">
             <summary className="flex h-10 w-10 cursor-pointer list-none items-center justify-center rounded-[10px] border border-line-strong [&::-webkit-details-marker]:hidden" aria-label={tr("app.menu")}><Icon name="menu" /></summary>
-            <div className="absolute left-0 z-40 mt-2 max-h-[80vh] w-72 overflow-y-auto rounded-2xl border border-line bg-surface p-3 shadow-xl">{staff.clinic.is_demo && <div className="mb-3">{demoFormFor(true)}</div>}{sidebar}</div>
+            <div className="absolute left-0 z-40 mt-2 max-h-[80vh] w-72 overflow-y-auto rounded-2xl border border-line bg-surface p-3 shadow-xl">{staff.clinic.is_demo && <div className="mb-3">{demoFormFor(true)}</div>}{sidebarFor("drawer")}</div>
           </details>
           <div className="flex min-w-0 flex-1 justify-start">{palette}</div>
           {demoFormFor(false, "lg:flex")}
@@ -246,6 +261,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
           {scopeBanner}{content}
         </main>
         <ResponsiveTables />
+        <KeyboardShortcuts home={ws ? `/espace/${ws.key}` : "/"} nav={wsNav.map((n) => ({ href: n.href, label: n.label }))} />
         {ws && (
           <nav className="no-print fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Raccourcis de l'espace" data-bottom-bar>
             <Link href={`/espace/${ws.key}`} className="flex flex-1 flex-col items-center gap-0.5 px-1 py-2 text-[11px] font-semibold text-primary"><Icon name="journee" size={20} />Ma file</Link>

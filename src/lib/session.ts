@@ -67,5 +67,13 @@ export async function getWorkspaceContext(staff: Staff) {
   const active = list.find((w) => w.key === wanted) ?? list[0] ?? null;
   const preview = jar.get("gs-ui")?.value;
   const style = (["gravity", "expanse", "epic"].includes(preview ?? "") ? preview : staff.ui_style ?? staff.clinic.ui_style ?? "gravity") as "gravity" | "expanse" | "epic";
-  return { list, active, style };
+  // affichage choisi sur ce poste : densité (auto = selon le service) et thème (clair, nuit)
+  const d = jar.get("gs-density")?.value;
+  const densityPref = (["confort", "standard", "compact"].includes(d ?? "") ? d : "auto") as "auto" | "confort" | "standard" | "compact";
+  const density = densityPref !== "auto" ? densityPref : (AUTO_DENSITY[active?.key ?? ""] ?? "standard");
+  const theme = (jar.get("gs-theme")?.value === "nuit" ? "nuit" : "clair") as "clair" | "nuit";
+  return { list, active, style, density, densityPref, theme };
 }
+
+/** Densité par défaut d'un espace : confortable à l'accueil (public, tablette), compacte au laboratoire et en comptabilité. */
+const AUTO_DENSITY: Record<string, "confort" | "compact"> = { accueil: "confort", urgences: "confort", hospitalisation: "confort", laboratoire: "compact", finances: "compact", imagerie: "compact" };

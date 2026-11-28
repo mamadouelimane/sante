@@ -47,7 +47,7 @@ export async function WorkspaceHome({ wsKey, refused }: { wsKey?: string; refuse
     </span>) : null;
   const Refused = () => refusedLabel ? <p role="status" className="mb-4 rounded-xl border border-line bg-warn-soft px-4 py-3 text-sm text-warn" data-refused>Votre compte n&apos;a pas accès à l&apos;espace {refusedLabel}. Vous êtes dans votre espace : {ws.label}.</p> : null;
   const Banner = ({ title }: { title: string }) => (
-    <div className="mb-5 overflow-hidden rounded-2xl border border-line" style={{ background: door?.tint }} data-banner>
+    <div className="mb-5 overflow-hidden rounded-2xl border border-line" style={{ background: door ? `color-mix(in srgb, ${door.color} 11%, var(--color-surface))` : undefined }} data-banner>
       <div className="h-1.5" style={{ background: door?.color }} />
       <div className="flex flex-wrap items-center gap-4 px-5 py-4">
         <Picto size={52} />

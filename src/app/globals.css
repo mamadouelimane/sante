@@ -88,3 +88,57 @@ h1, h2 { font-family: var(--font-display); letter-spacing: -0.01em; }
 @media (max-width: 1023.98px) {
   [data-shell="gravity"] [data-help-fab] { bottom: calc(4.75rem + env(safe-area-inset-bottom)); }
 }
+
+/* ------------------------------------------------------------------ Thème nuit (services de garde) */
+/* Mêmes rôles de couleur, valeurs sombres : les composants n'ont rien à changer. Contraste AA vérifié (lot 140). */
+[data-theme="nuit"] {
+  color-scheme: dark;
+  --color-bg: #0e1513;
+  --color-surface: #16201d;
+  --color-ink: #e6eeeb;
+  --color-ink-2: #c2cfcb;
+  --color-muted: #9aaba5;
+  --color-line: #26332f;
+  --color-line-strong: #34443f;
+  --color-primary: #3fbf9a;
+  --color-primary-strong: #6fd6b6;
+  --color-primary-soft: #143a30;
+  --color-accent: #e0a456;
+  --color-danger: #ff8a7f;
+  --color-danger-soft: #3d1a17;
+  --color-warn: #f0b44c;
+  --color-warn-soft: #362a12;
+  --color-ok: #5fd48f;
+  --color-ok-soft: #133022;
+  --color-info: #7fb2f0;
+  --color-info-soft: #152a45;
+  background: var(--color-bg); color: var(--color-ink);
+}
+/* fonds blancs codés en dur dans d'anciens écrans : ramenés sur la surface */
+[data-theme="nuit"] .bg-white { background-color: var(--color-surface); }
+[data-theme="nuit"] :is(.bg-surface\/95) { background-color: color-mix(in srgb, var(--color-surface) 95%, transparent); }
+/* boutons pleins : texte sombre sur la couleur claire du thème nuit */
+[data-theme="nuit"] :is(.bg-primary, .bg-danger, .bg-ok, .bg-info, .bg-warn).text-white { color: #0e1513; }
+[data-theme="nuit"] :is(input, select, textarea) { background-color: var(--color-surface); color: var(--color-ink); }
+[data-theme="nuit"] img:not([src$=".svg"]) { filter: brightness(0.9); }
+
+/* ------------------------------------------------------------------ Densité d'affichage */
+/* compacte : laboratoire, comptabilité — plus de lignes à l'écran */
+[data-density="compact"] main { font-size: 0.875rem; }
+[data-density="compact"] main :is(td, th) { padding-top: 0.3rem !important; padding-bottom: 0.3rem !important; }
+[data-density="compact"] main .rounded-2xl.p-5, [data-density="compact"] main .p-5 { padding: 0.875rem; }
+[data-density="compact"] main .gap-6 { gap: 1rem; }
+/* confortable : accueil, urgences, soins, tablette — cibles tactiles de 44 px, texte plus grand */
+[data-density="confort"] main { font-size: 1rem; }
+[data-density="confort"] main :is(td, th) { padding-top: 0.75rem !important; padding-bottom: 0.75rem !important; }
+[data-density="confort"] main :is(button, select, input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"]), a.rounded-lg, a.rounded-xl) { min-height: 44px; }
+[data-density="confort"] main :is(input[type="checkbox"], input[type="radio"]) { width: 1.25rem; height: 1.25rem; }
+/* écran tactile (tablette au lit du patient), quelle que soit la densité */
+@media (pointer: coarse) {
+  main :is(button, select, input:not([type="checkbox"]):not([type="radio"]):not([type="hidden"])) { min-height: 44px; }
+  [data-bottom-bar] a, [data-ws-nav] a, [data-epic-tabs] a { min-height: 44px; }
+}
+/* barres d'en-tête sombres (Expanse, Epic) : restent sombres la nuit, texte blanc conservé */
+[data-theme="nuit"] .bg-ink { background-color: #050807; }
+[data-theme="nuit"] .bg-primary-strong.text-white { background-color: #0b3a2f; color: #fff; }
+[data-theme="nuit"] .bg-ink\/40 { background-color: rgb(0 0 0 / 0.55); }
