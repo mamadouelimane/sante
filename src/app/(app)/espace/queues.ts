@@ -125,15 +125,15 @@ export async function loadQueue(db: SupabaseClient, staff: Staff, key: Workspace
     }
     case "caisse": {
       const [pending, unpaid, session] = await Promise.all([
-        db.rpc("unbilled_patients"),
+        db.rpc("unbilled_patients", { p_days: 7 }), // la file ne recalcule que les 7 derniers jours ; la liste complète est sur « À facturer »
         db.from("invoices").select("id, number, patient_amount, paid, issued_at, patient:patients(id, first_name, last_name)").in("status", ["impayee", "partielle"]).gte("issued_at", new Date(Date.now() - 7 * 864e5).toISOString()).order("issued_at", { ascending: false }).limit(15),
         db.from("cash_sessions").select("id, opened_at").eq("cashier_id", staff.id).is("closed_at", null).maybeSingle(),
       ]);
       const p = (pending.data ?? []) as { patient_id: string; full_name: string; file_number: string; items: number; amount: number }[];
       return {
-        stats: [{ label: "Patients à facturer", value: p.length, href: "/factures/a-facturer", tone: p.length ? "warn" : undefined }, { label: "Factures à encaisser (7 j)", value: unpaid.data?.length ?? 0, href: "/factures" }, { label: "Ma caisse", value: session.data ? `ouverte à ${hm(session.data.opened_at)}` : "fermée", href: "/caisse", tone: session.data ? "ok" : "warn" }],
+        stats: [{ label: "Patients à facturer (7 j)", value: p.length, href: "/factures/a-facturer?jours=7", tone: p.length ? "warn" : undefined }, { label: "Factures à encaisser (7 j)", value: unpaid.data?.length ?? 0, href: "/factures" }, { label: "Ma caisse", value: session.data ? `ouverte à ${hm(session.data.opened_at)}` : "fermée", href: "/caisse", tone: session.data ? "ok" : "warn" }],
         panels: [
-          { key: "afacturer", title: "À facturer", href: "/factures/a-facturer", empty: "Rien à facturer.", rows: p.slice(0, 12).map((x) => ({ href: `/factures/nouvelle?patient=${x.patient_id}`, primary: x.full_name, secondary: `${x.file_number} · ${x.items} élément(s)`, meta: `${new Intl.NumberFormat("fr-FR").format(Number(x.amount))} FCFA` })) },
+          { key: "afacturer", title: "À facturer (7 derniers jours)", href: "/factures/a-facturer?jours=7", empty: "Rien à facturer sur les 7 derniers jours.", rows: p.slice(0, 12).map((x) => ({ href: `/factures/nouvelle?patient=${x.patient_id}`, primary: x.full_name, secondary: `${x.file_number} · ${x.items} élément(s)`, meta: `${new Intl.NumberFormat("fr-FR").format(Number(x.amount))} FCFA` })) },
           { key: "aencaisser", title: "À encaisser", href: "/factures", empty: "Aucune facture en attente.", rows: (unpaid.data ?? []).map((i) => ({ href: `/factures/${i.id}`, primary: nm(i.patient as unknown as P), secondary: `Facture ${String(i.number).padStart(5, "0")}`, meta: `${new Intl.NumberFormat("fr-FR").format(i.patient_amount - i.paid)} FCFA` })) },
         ],
         actions: [{ label: "Ouvrir la caisse", href: "/caisse" }, { label: "Nouvelle facture", href: "/factures/nouvelle" }],

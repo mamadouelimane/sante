@@ -17,15 +17,24 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const sp = await searchParams;
   const supabase = await createClient();
   const catalogue = sp.vue === "catalogue";
+  // période (7, 30 ou 120 jours) et pages de 100 patients : le calcul et la page restent rapides même avec un gros arriéré
+  const days = [7, 30, 120].includes(Number(sp.jours)) ? Number(sp.jours) : 30;
+  const PAGE = 100, page = Math.max(1, Number(sp.page) || 1);
   const [{ data: pats }, { data: acts }] = await Promise.all([
-    catalogue ? Promise.resolve({ data: [] }) : supabase.rpc("unbilled_patients"),
+    catalogue ? Promise.resolve({ data: [] }) : supabase.rpc("unbilled_patients", { p_days: days }),
     supabase.from("billable_acts").select("*").order("category").order("label"),
   ]);
-  const list = (pats ?? []) as P[];
+  // recherche par nom ou numéro de dossier (le patient qui se présente au guichet, quel que soit son rang dans la liste)
+  const term = (sp.q ?? "").trim().toLowerCase();
+  const all = (pats ?? []) as P[];
+  const list = term ? all.filter((p) => p.full_name.toLowerCase().includes(term) || p.file_number.toLowerCase().includes(term)) : all;
   const open = sp.patient ? ((await supabase.rpc("unbilled_items", { p_patient: sp.patient, p_admission: null })).data ?? []) as U[] : [];
   const bill = can(staff, ["admin", "accueil", "caisse"]);
   const editCat = can(staff, ["admin", "caisse", "comptable", "direction"]);
   const total = list.reduce((s, p) => s + Number(p.amount), 0);
+  const pages = Math.max(1, Math.ceil(list.length / PAGE));
+  const shown = list.slice((page - 1) * PAGE, page * PAGE);
+  const q = (o: Record<string, string | number>) => `/factures/a-facturer?${new URLSearchParams(Object.entries({ jours: days, ...(term ? { q: sp.q ?? "" } : {}), ...o }).map(([k, v]) => [k, String(v)])).toString()}`;
   return (
     <>
       <PageHeader title="À facturer" subtitle="Analyses, imagerie, interventions et actes réalisés en soins externes qui ne figurent encore sur aucune facture. Les séjours se facturent depuis l'hospitalisation."
@@ -38,16 +47,33 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       {sp.ok && <Notice tone="ok">Enregistré.</Notice>}
       {!catalogue ? (
         <>
-          <p className="mb-3 text-sm" data-total>{list.length} patient(s) · {fcfa(total)} non facturés</p>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm" data-total>{list.length} patient(s) · {fcfa(total)} non facturés sur les {days} derniers jours{term ? ` (recherche : « ${sp.q} »)` : ""}</p>
+            <form className="flex items-center gap-1" role="search" data-recherche-a-facturer>
+              <input type="hidden" name="jours" value={days} />
+              <Input name="q" defaultValue={sp.q ?? ""} placeholder="Nom ou n° de dossier" aria-label="Rechercher un patient à facturer" className="w-56" />
+              <Submit variant="secondary" pendingText="…">Rechercher</Submit>
+            </form>
+            <nav className="flex gap-1 text-sm" aria-label="Période" data-periode>
+              {[7, 30, 120].map((d) => <Link key={d} href={q({ jours: d })} className={`rounded-full border px-3 py-1 ${d === days ? "border-primary bg-primary-soft font-semibold text-primary" : "border-line"}`}>{d} jours</Link>)}
+            </nav>
+          </div>
           <Table head={["Patient", "Éléments", "Montant", "Depuis le", ""]} empty="Tout est facturé.">
-            {list.map((p) => (
+            {shown.map((p) => (
               <tr key={p.patient_id} data-a-facturer={p.file_number}>
-                <Td><Link className="font-semibold text-primary" href={`/factures/a-facturer?patient=${p.patient_id}`}>{p.full_name}</Link> <span className="text-xs text-muted">{p.file_number}</span></Td>
+                <Td><Link className="font-semibold text-primary" href={q({ page, patient: p.patient_id })}>{p.full_name}</Link> <span className="text-xs text-muted">{p.file_number}</span></Td>
                 <Td>{p.items}</Td><Td>{fcfa(Number(p.amount))}</Td><Td>{dateFr(p.oldest)}</Td>
                 <Td>{bill && <form action={billPending.bind(null, p.patient_id, "/factures/a-facturer")}><Submit variant="secondary" pendingText="…">Facturer</Submit></form>}</Td>
               </tr>
             ))}
           </Table>
+          {pages > 1 && (
+            <nav className="mt-3 flex flex-wrap items-center gap-2 text-sm" aria-label="Pages" data-pages>
+              {page > 1 && <Link href={q({ page: page - 1 })} className="rounded-lg border border-line px-3 py-1">Précédents</Link>}
+              <span className="text-muted">Patients {(page - 1) * PAGE + 1} à {Math.min(page * PAGE, list.length)} sur {list.length}</span>
+              {page < pages && <Link href={q({ page: page + 1 })} className="rounded-lg border border-line px-3 py-1">Suivants</Link>}
+            </nav>
+          )}
           {sp.patient && (
             <Card title="Détail" className="mt-6">
               <Table head={["Date", "Origine", "Élément", "Qté", "Prix"]} empty="Rien à facturer.">
