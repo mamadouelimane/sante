@@ -49,10 +49,10 @@ export default async function Page() {
                   const over = r.status === "attente" && wait > TRIAGE[r.triage].delay;
                   const reeval = r.status !== "attente" && minutesSince(r.reevaluated_at ?? r.seen_at ?? r.arrived_at) > (r.triage <= 2 ? 30 : 60);
                   return (
-                    <div key={r.id} className={`rounded-xl p-3 ${COLOR[r.triage]} ${over ? "ring-4 ring-yellow-300" : ""}`} data-carte={r.triage}>
+                    <div key={r.id} className={`rounded-xl p-3 ${COLOR[r.triage]} ${over ? "ring-4 ring-white" : ""}`} data-carte={r.triage} data-over={over ? "" : undefined}>
                       <div className="flex items-baseline justify-between gap-2">
                         <span className="text-xl font-bold">{initials(r.patient)} <span className="text-base font-normal">{age(r.patient?.birth_date ?? null)}</span></span>
-                        <span className="text-sm font-semibold">{r.box ?? "—"}</span>
+                        <span className="flex items-center gap-2 text-sm font-semibold">{over && <span className="rounded bg-[#ffffff] px-1.5 text-xs font-bold text-red-800">Délai dépassé</span>}{r.box ?? "—"}</span>
                       </div>
                       <div className="truncate text-sm">{r.complaint}</div>
                       <div className="mt-1 flex flex-wrap gap-2 text-sm">
