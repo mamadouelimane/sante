@@ -31,7 +31,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           {can(staff, ["admin"]) && <Link className="text-sm text-primary" href="/parametres/messages">Réglages</Link>}
           <Link className="text-sm text-primary" href="/rendez-vous">Rendez-vous</Link>
         </>} />
-      {sp.prepares && <Notice tone={Number(sp.echecs) > 0 ? "warn" : "ok"}>{sp.prepares} rappel(s) préparé(s) · {sp.envoyes} envoyé(s){Number(sp.simules) ? ` · ${sp.simules} simulé(s)` : ""}{Number(sp.echecs) ? ` · ${sp.echecs} échec(s), nouvel essai automatique (3 au plus)` : ""}.</Notice>}
+      {sp.prepares && <Notice tone={Number(sp.echecs) > 0 ? "warn" : "ok"}>{sp.prepares} rappel(s) préparé(s) · {sp.envoyes} envoyé(s){Number(sp.simules) ? ` · ${sp.simules} simulé(s)` : ""}{Number(sp.echecs) ? ` · ${sp.echecs} échec(s), nouvel essai automatique (3 au plus)` : ""}{Number(sp.reportes) ? ` · ${sp.reportes} en attente : nous sommes hors de la plage d'envoi de l'établissement, ils partiront automatiquement à son ouverture` : ""}.</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       {mode === "desactive" && <Notice tone="info">Les rappels sont désactivés.{can(staff, ["admin"]) ? <> <Link className="text-primary" href="/parametres/messages">Les activer</Link></> : null}</Notice>}
       <div className="mb-6 grid gap-4 sm:grid-cols-4" data-stats>

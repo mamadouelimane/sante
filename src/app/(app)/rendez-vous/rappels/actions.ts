@@ -24,5 +24,5 @@ export async function sendNow() {
     return ((data as number) ?? 0) + ((s as number) ?? 0) + ((c as number) ?? 0) + v;
   });
   if (err) redirect(`/rendez-vous/rappels?erreur=${encodeURIComponent(err)}`);
-  redirect(`/rendez-vous/rappels?prepares=${r.queued}&envoyes=${r.sent}&simules=${r.simulated}&echecs=${r.failed}`);
+  redirect(`/rendez-vous/rappels?prepares=${r.queued}&envoyes=${r.sent}&simules=${r.simulated}&echecs=${r.failed}${r.deferred ? `&reportes=${r.deferred}` : ""}`);
 }

@@ -120,7 +120,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             </div>
             <dl className="mt-4 divide-y divide-line text-sm">
               {fact("Dossier", <span className="tabular-nums">{p.file_number}</span>)}
-              {p.national_id && fact("NIN", <span className="tabular-nums">{p.national_id}</span>)}
+              {p.national_id && fact("ID national", <span className="tabular-nums" title="Identifiant du registre national des patients (et non le NIN de la carte d'identité)">{p.national_id}</span>)}
               {p.phone && fact("Téléphone", <span className="tabular-nums">{p.phone}</span>)}
               {fact("Couverture", rights === "ouverts" ? `${payer.data?.name ?? ""} · ${p.coverage_rate} %` : rights === "expires" ? <span className="text-danger">Droits expirés</span> : "Sans prise en charge")}
               {p.blood_group && fact("Groupe", p.blood_group)}
