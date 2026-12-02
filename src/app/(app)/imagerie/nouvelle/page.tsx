@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { age, fcfa, fullName } from "@/lib/format";
 import { MODALITY } from "@/lib/labels";
 import { requestImaging } from "../actions";
+import { RETOUR_DOSSIER } from "@/lib/retour";
 
 export const metadata = { title: "Demande d'imagerie" };
 
@@ -39,6 +40,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <Card>
           <form action={requestImaging} className="flex flex-col gap-4">
             <input type="hidden" name="patient_id" value={patient.id} />
+            {sp.retour === RETOUR_DOSSIER && <input type="hidden" name="retour" value={RETOUR_DOSSIER} />}
             {sp.visit && <input type="hidden" name="visit_id" value={sp.visit} />}
             {sp.admission && <input type="hidden" name="admission_id" value={sp.admission} />}
             <div className="grid gap-4 sm:grid-cols-2">

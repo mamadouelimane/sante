@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/session";
 import { str, toInt } from "@/lib/format";
 import { IMAGING_ROLES } from "@/lib/types";
+import { afterSave, retryUrl } from "@/lib/retour";
 
 const back = (id: string, q: string) => redirect(`/imagerie/${id}?${q}`);
 const msg = (s: string) => encodeURIComponent(s);
@@ -18,7 +19,7 @@ export async function requestImaging(f: FormData) {
   const visit = str(f.get("visit_id"));
   const retry = `/imagerie/nouvelle?patient=${patient ?? ""}${visit ? `&visit=${visit}` : ""}`;
   const { data: exam } = examId ? await supabase.from("imaging_exams").select("id, name, modality, price").eq("id", examId).maybeSingle() : { data: null };
-  if (!patient || !exam) redirect(`${retry}&erreur=${msg("Choisissez le patient et l'examen.")}`);
+  if (!patient || !exam) redirect(retryUrl(f, patient, `${retry}&erreur=${msg("Choisissez le patient et l'examen.")}`));
   const { data, error } = await supabase.from("imaging_orders").insert({
     clinic_id: staff.clinic_id, patient_id: patient, visit_id: visit, admission_id: str(f.get("admission_id")),
     exam_id: exam!.id, exam_name: exam!.name, modality: exam!.modality, price: exam!.price,
@@ -27,8 +28,8 @@ export async function requestImaging(f: FormData) {
     pregnancy: ["non", "oui", "inconnue"].includes(String(f.get("pregnancy"))) ? String(f.get("pregnancy")) : "na",
     requested_by: staff.id,
   }).select("id").single();
-  if (error) redirect(`${retry}&erreur=${msg(error.message.includes("clinical_info") ? "Renseignements cliniques obligatoires (10 caractères au moins) : ils justifient l'examen." : error.message)}`);
-  redirect(`/imagerie/${data!.id}?ok=demandee`);
+  if (error) redirect(retryUrl(f, patient, `${retry}&erreur=${msg(error.message.includes("clinical_info") ? "Renseignements cliniques obligatoires (10 caractères au moins) : ils justifient l'examen." : error.message)}`));
+  redirect(afterSave(f, patient!, "imagerie", `/imagerie/${data!.id}?ok=demandee`));
 }
 
 export async function scheduleImaging(id: string, f: FormData) {

@@ -8,6 +8,7 @@ import { checkPrescription, currentDrugs, type DrugRef } from "@/lib/drug-safety
 
 import { isAntibiotic } from "@/lib/antibiotics";
 import { CHILD_MAX_MONTHS, checkPediatricDoses, childContext, type DoseRule } from "@/lib/pediatric-dose";
+import { afterSave, retryUrl } from "@/lib/retour";
 
 type Line = { drugId: string; dose: string; route: string; frequency: string; duration: number; quantity: number; instructions?: string; indication?: string };
 const enc = encodeURIComponent;
@@ -16,7 +17,7 @@ export async function createPrescription(f: FormData) {
   const staff = await requireRole(["admin", "medecin"]);
   const supabase = await createClient();
   const patient_id = str(f.get("patient_id"))!;
-  const back = (m: string): never => redirect(`/prescriptions/nouvelle?patient=${patient_id}${f.get("visit_id") ? `&visite=${f.get("visit_id")}` : ""}${f.get("admission_id") ? `&sejour=${f.get("admission_id")}` : ""}&erreur=${enc(m)}`);
+  const back = (m: string): never => redirect(retryUrl(f, patient_id, `/prescriptions/nouvelle?patient=${patient_id}${f.get("visit_id") ? `&visite=${f.get("visit_id")}` : ""}${f.get("admission_id") ? `&sejour=${f.get("admission_id")}` : ""}&erreur=${enc(m)}`));
   let lines: Line[] = [];
   try { lines = JSON.parse(String(f.get("lines") ?? "[]")); } catch { back("Ordonnance illisible."); }
   lines = lines.filter((l) => l.drugId);
@@ -79,7 +80,7 @@ export async function createPrescription(f: FormData) {
     if (e3) redirect(`/prescriptions/${rx!.id}?ok=cree&erreur=${enc(e3.code === "23505" ? `Ordonnance enregistrée, mais un modèle « ${tplName} » existe déjà.` : e3.message)}`);
     redirect(`/prescriptions/${rx!.id}?ok=cree_modele`);
   }
-  redirect(`/prescriptions/${rx!.id}?ok=cree`);
+  redirect(afterSave(f, patient_id, "ordonnance", `/prescriptions/${rx!.id}?ok=cree`));
 }
 
 export async function cancelPrescription(id: string) {

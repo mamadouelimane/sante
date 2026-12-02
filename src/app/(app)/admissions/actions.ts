@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/session";
 import { str } from "@/lib/format";
 import { WARD_ROLES } from "@/lib/types";
+import { afterSave, retryUrl } from "@/lib/retour";
 
 const msg = (m: string) => encodeURIComponent(m);
 function friendly(e: { message: string; code?: string }) {
@@ -20,7 +21,7 @@ export async function admitPatient(f: FormData) {
   const bed_id = str(f.get("bed_id"));
   const ward_id = str(f.get("ward_id"));
   const er_id = str(f.get("er_id"));
-  if (!patient_id || (!bed_id && !ward_id)) redirect(`/admissions/nouvelle?patient=${patient_id ?? ""}&erreur=${msg("Choisissez un patient et un lit (ou au moins une unité).")}`);
+  if (!patient_id || (!bed_id && !ward_id)) redirect(retryUrl(f, patient_id, `/admissions/nouvelle?patient=${patient_id ?? ""}&erreur=${msg("Choisissez un patient et un lit (ou au moins une unité).")}`));
   let ward = ward_id;
   if (bed_id) {
     const { data: b } = await supabase.from("beds").select("ward_id").eq("id", bed_id).maybeSingle();
@@ -32,10 +33,10 @@ export async function admitPatient(f: FormData) {
     reason: str(f.get("reason")), diagnosis: str(f.get("diagnosis")),
     rights_checked: f.get("rights_checked") === "1", companion: f.get("companion") === "1", created_by: staff.id,
   }).select("id").single();
-  if (error) redirect(`/admissions/nouvelle?patient=${patient_id}&erreur=${msg(friendly(error))}`);
+  if (error) redirect(retryUrl(f, patient_id, `/admissions/nouvelle?patient=${patient_id}&erreur=${msg(friendly(error))}`));
   if (er_id) await supabase.from("er_visits").update({ status: "sorti", orientation: "hospitalisation", admission_id: data.id }).eq("id", er_id);
   revalidatePath("/lits");
-  redirect(`/admissions/${data.id}?ok=admis`);
+  redirect(afterSave(f, patient_id!, "admission", `/admissions/${data.id}?ok=admis`));
 }
 
 export async function transferBed(id: string, f: FormData) {

@@ -8,6 +8,7 @@ import { ADM_SOURCE } from "@/lib/labels";
 import { rightsState } from "@/lib/refs";
 import { WARD_ROLES } from "@/lib/types";
 import { admitPatient } from "../actions";
+import { RETOUR_DOSSIER } from "@/lib/retour";
 
 export const metadata = { title: "Nouvelle admission" };
 
@@ -83,6 +84,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           ) : (
             <form action={admitPatient} className="grid gap-4 sm:grid-cols-2">
               <input type="hidden" name="patient_id" value={patient.id} />
+                {sp.retour === RETOUR_DOSSIER && <input type="hidden" name="retour" value={RETOUR_DOSSIER} />}
               {sp.er && <input type="hidden" name="er_id" value={sp.er} />}
               <Field label="Lit *" hint="Seuls les lits libres sont proposés" className="sm:col-span-2">
                 <Select name="bed_id" required defaultValue="">

@@ -13,12 +13,12 @@ const MONEY = ["admin", "caisse", "comptable", "accueil", "direction"] as const;
  * Son contenu dépend du rôle : la caisse voit la couverture et le reste dû, pas le contenu médical.
  * Un dossier hors du périmètre de l'agent n'est pas lu (la base le refuse) : la colonne disparaît alors.
  */
-export default async function PatientLayout({ children, params }: { children: React.ReactNode; params: Promise<{ id: string }> }) {
+export default async function PatientLayout({ children, panneau, params }: { children: React.ReactNode; panneau: React.ReactNode; params: Promise<{ id: string }> }) {
   const { id } = await params;
   const staff = await getStaff();
   const supabase = await createClient();
   const { data: p } = await supabase.from("patients").select("id, first_name, last_name, sex, birth_date, file_number, phone, allergies, conditions, blood_group, coverage_rate, rights_until, deceased_at, payer:payers(name)").eq("id", id).maybeSingle();
-  if (!p) return <>{children}</>;
+  if (!p) return <>{children}{panneau}</>;
   const clinical = can(staff, [...CLIN]), money = can(staff, [...MONEY]);
   const [adm, vit, labs, rx, due] = await Promise.all([
     supabase.from("admissions").select("id, admitted_at, ward:wards(name), bed:beds(number), doctor:profiles!admissions_doctor_id_fkey(full_name)").eq("patient_id", id).eq("status", "en_cours").maybeSingle(),
@@ -75,5 +75,5 @@ export default async function PatientLayout({ children, params }: { children: Re
         </div>
       </aside>
   );
-  return <><TrackPatientTab id={id} name={name} /><PatientFrame id={id} column={column}>{children}</PatientFrame></>;
+  return <><TrackPatientTab id={id} name={name} /><PatientFrame id={id} column={column}>{children}</PatientFrame>{panneau}</>;
 }

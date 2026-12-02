@@ -18,7 +18,7 @@ import { addToQueue } from "../../opd/actions";
 import { ProblemList } from "@/components/diagnoses-panel";
 import { MoreActions } from "@/components/shell/more-actions";
 
-const OK: Record<string, string> = { cree: "Patient enregistré.", modifie: "Dossier mis à jour.", rdv: "Rendez-vous créé.", urgence: "Accès d'urgence ouvert pour 4 heures : il est enregistré et sera revu par l'administration.", diagnostic_maj: "Liste des problèmes mise à jour.", responsable: "Responsable enregistré.", responsable_retire: "Responsable retiré.", fusionne: "Dossiers fusionnés : toutes les données sont maintenant sur ce dossier." };
+const OK: Record<string, string> = { ordonnance: "Ordonnance enregistrée.", imagerie: "Demande d'imagerie envoyée.", admission: "Patient admis.", cree: "Patient enregistré.", modifie: "Dossier mis à jour.", rdv: "Rendez-vous créé.", urgence: "Accès d'urgence ouvert pour 4 heures : il est enregistré et sera revu par l'administration.", diagnostic_maj: "Liste des problèmes mise à jour.", responsable: "Responsable enregistré.", responsable_retire: "Responsable retiré.", fusionne: "Dossiers fusionnés : toutes les données sont maintenant sur ce dossier." };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const { id } = await params;
@@ -156,8 +156,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <div className="mb-4 flex flex-wrap items-center gap-2">
             {can(staff, FRONT) && <form action={queue}><Submit variant="secondary" pendingText="…">Mettre en salle d&apos;attente</Submit></form>}
             {can(staff, FRONT) && <LinkButton variant="secondary" href={`/rendez-vous?nouveau=1&patient=${id}`}>+ Rendez-vous</LinkButton>}
-            {can(staff, ["admin", "medecin"]) && <LinkButton variant="secondary" href={`/prescriptions/nouvelle?patient=${id}`}>Prescrire</LinkButton>}
-            {can(staff, WARD_ROLES) && !current && <LinkButton variant="secondary" href={`/admissions/nouvelle?patient=${id}`}>Hospitaliser</LinkButton>}
+            {can(staff, ["admin", "medecin"]) && <LinkButton variant="secondary" href={`/patients/${id}/nouvelle/prescriptions`}>Prescrire</LinkButton>}
+            {can(staff, WARD_ROLES) && !current && <LinkButton variant="secondary" href={`/patients/${id}/nouvelle/admissions`}>Hospitaliser</LinkButton>}
             {can(staff, BILLING) && <LinkButton href={`/factures/nouvelle?patient=${id}`}>+ Facture</LinkButton>}
             <div className="ml-auto"><MoreActions groups={more} /></div>
           </div>
@@ -246,7 +246,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             </Card>
           )}
           {can(staff, [...IMG_ROLES]) && (
-            <Card title="Imagerie" actions={can(staff, ["admin", "medecin", "infirmier"]) ? <Link className="text-sm font-semibold text-primary" href={`/imagerie/nouvelle?patient=${id}`}>+ Demande</Link> : undefined}>
+            <Card title="Imagerie" actions={can(staff, ["admin", "medecin", "infirmier"]) ? <Link className="text-sm font-semibold text-primary" href={`/patients/${id}/nouvelle/imagerie`}>+ Demande</Link> : undefined}>
               <Table head={["Date", "Examen", "Conclusion", "Statut"]} empty="Aucun examen d'imagerie.">
                 {imgs.map((o) => (
                   <tr key={o.id}>

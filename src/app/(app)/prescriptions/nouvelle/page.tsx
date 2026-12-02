@@ -8,6 +8,7 @@ import { CHILD_MAX_MONTHS, childContext, type DoseRule } from "@/lib/pediatric-d
 import { dateFr } from "@/lib/format";
 import { RxForm, type DrugOpt, type Line, type RxTemplate } from "../rx-form";
 import { createPrescription } from "../actions";
+import { RETOUR_DOSSIER } from "@/lib/retour";
 
 export const metadata = { title: "Nouvelle ordonnance" };
 
@@ -44,6 +45,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const hidden: Record<string, string> = { patient_id: p.id };
   if (sp.visite) hidden.visit_id = sp.visite;
   if (sp.sejour) hidden.admission_id = sp.sejour;
+  if (sp.retour === RETOUR_DOSSIER) hidden.retour = RETOUR_DOSSIER;
 
   return (
     <>
