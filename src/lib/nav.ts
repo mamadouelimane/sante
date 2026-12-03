@@ -36,6 +36,7 @@ export const NAV: { href: string; label: string; icon: string; roles: Role[] }[]
   { href: "/dialyse", label: "Hémodialyse", icon: "≈", roles: ["admin", "medecin", "infirmier", "direction"] },
   { href: "/specialites", label: "Spécialités", icon: "✚", roles: ["admin", "medecin", "infirmier", "direction", "qualite"] },
   { href: "/pediatrie/malnutrition", label: "Malnutrition de l'enfant", icon: "◔", roles: ["admin", "medecin", "infirmier", "direction", "qualite"] },
+  { href: "/pediatrie/vaccination", label: "Rattrapage vaccinal", icon: "◔", roles: ["admin", "medecin", "infirmier", "accueil", "direction"] },
   { href: "/bloc", label: "Bloc opératoire", icon: "✚", roles: ["admin", "medecin", "infirmier", "direction"] },
   { href: "/admissions", label: "Hospitalisations", icon: "▣", roles: ["admin", "medecin", "infirmier", "accueil", "direction"] },
   { href: "/lits", label: "Lits", icon: "▤", roles: ["admin", "medecin", "infirmier", "accueil", "direction"] },
