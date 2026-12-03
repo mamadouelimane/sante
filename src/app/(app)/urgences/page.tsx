@@ -56,7 +56,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <PageHeader title="Urgences" subtitle="Tri à l'arrivée, prise en charge et orientation"
-        actions={<><Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/urgences/tableau">Tableau mural</Link>
+        actions={<><Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/urgences/box">Plan des box</Link><Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/urgences/tableau">Tableau mural</Link>
           <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/urgences/statistiques">Statistiques</Link>
           <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/urgences/indicateurs">Indicateurs</Link>
           <Link className="rounded-lg border border-line-strong bg-surface px-3 py-2 text-sm font-semibold text-danger" href="/urgences/plan-blanc">Plan blanc</Link></>} />
