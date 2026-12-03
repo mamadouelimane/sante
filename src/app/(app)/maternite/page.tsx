@@ -43,7 +43,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <PageHeader title="Mère et enfant" subtitle="Grossesses suivies, 8 contacts prénatals recommandés par l'OMS, accouchements"
-        actions={<><Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/maternite/neonatologie">Néonatologie</Link>
+        actions={<><Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/maternite/salle-naissance">Salle de naissance</Link><Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/maternite/postnatal">Suivi postnatal</Link><Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/maternite/neonatologie">Néonatologie</Link>
           <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/maternite/indicateurs">Robson et indicateurs</Link>
           <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/maternite/revues">Revues des décès</Link>
           <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/maternite/planification">Planification familiale</Link>
