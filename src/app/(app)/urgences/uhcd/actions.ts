@@ -1,0 +1,14 @@
+"use server";
+import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { requireRole } from "@/lib/session";
+import { str } from "@/lib/format";
+
+export async function saveUhcd(f: FormData) {
+  const staff = await requireRole(["admin", "medecin", "direction"]);
+  const n = (k: string) => { const v = str(f.get(k)); return v ? Number(v) : null; };
+  const { error } = await (await createClient()).from("er_settings").upsert({ clinic_id: staff.clinic_id, uhcd_max_hours: n("max_hours"), uhcd_alert_hours: n("alert_hours"), updated_at: new Date().toISOString() });
+  revalidatePath("/urgences/uhcd");
+  redirect(`/urgences/uhcd?${error ? `erreur=${encodeURIComponent("Durées invalides")}` : "ok=reglage"}`);
+}
