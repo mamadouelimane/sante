@@ -34,7 +34,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     patient: { first_name: string; last_name: string; file_number: string }; enr: { dry_weight: number | null; vascular_access: string; isolation: boolean } };
   return (
     <>
-      <PageHeader title="Hémodialyse" subtitle="Patients suivis, planning des séances et paramètres de dialyse" actions={<Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/dialyse/indicateurs">Indicateurs</Link>} />
+      <PageHeader title="Hémodialyse" subtitle="Patients suivis, planning des séances et paramètres de dialyse" actions={<><Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/dialyse/postes">Postes et séances manquées</Link><Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/dialyse/indicateurs">Indicateurs</Link></>} />
       {sp.erreur && <div className="mb-4"><Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice></div>}
       {sp.ok && <div className="mb-4"><Notice tone="ok">{sp.ok === "inscrit" ? "Patient inscrit en dialyse." : sp.ok}</Notice></div>}
       <div className="mb-6 grid gap-3 sm:grid-cols-4">
