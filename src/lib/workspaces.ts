@@ -9,7 +9,7 @@ export type Workspace = { key: WorkspaceKey; label: string; short: string; icon:
 
 export const WORKSPACES: Workspace[] = [
   { key: "accueil", label: "Accueil et admissions", short: "Accueil", icon: "accueil", roles: ["admin", "accueil", "secretariat"],
-    nav: [{ href: "/patients", label: "Patients" }, { href: "/rendez-vous", label: "Rendez-vous" }, { href: "/salle-attente", label: "Salle d'attente" }, { href: "/admissions", label: "Admissions" }, { href: "/lits", label: "Lits libres" }, { href: "/secretariat", label: "Secrétariat" }] },
+    nav: [{ href: "/patients", label: "Patients" }, { href: "/rendez-vous", label: "Rendez-vous" }, { href: "/salle-attente", label: "Salle d'attente" }, { href: "/admissions", label: "Admissions" }, { href: "/lits", label: "Lits libres" }, { href: "/lits/sorties", label: "Sorties prévues" }, { href: "/lits/transferts", label: "Transferts" }, { href: "/secretariat", label: "Secrétariat" }] },
   { key: "urgences", label: "Urgences", short: "Urgences", icon: "soins", roles: ["admin", "medecin", "infirmier"],
     nav: [{ href: "/urgences", label: "Tableau des urgences" }, { href: "/urgences/box", label: "Plan des box" }, { href: "/urgences/tableau", label: "Écran mural" }, { href: "/patients", label: "Patients" }, { href: "/lits", label: "Lits" }, { href: "/urgences/indicateurs", label: "Indicateurs" }] },
   { key: "consultation", label: "Consultation", short: "Consultation", icon: "journee", roles: ["admin", "medecin", "infirmier"],
