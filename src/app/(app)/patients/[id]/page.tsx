@@ -17,6 +17,7 @@ import { PatientFields } from "../patient-form";
 import { addToQueue } from "../../opd/actions";
 import { ProblemList } from "@/components/diagnoses-panel";
 import { MoreActions } from "@/components/shell/more-actions";
+import { PatientSummary } from "./summary";
 
 const OK: Record<string, string> = { ordonnance: "Ordonnance enregistrée.", imagerie: "Demande d'imagerie envoyée.", admission: "Patient admis.", cree: "Patient enregistré.", modifie: "Dossier mis à jour.", rdv: "Rendez-vous créé.", urgence: "Accès d'urgence ouvert pour 4 heures : il est enregistré et sera revu par l'administration.", diagnostic_maj: "Liste des problèmes mise à jour.", responsable: "Responsable enregistré.", responsable_retire: "Responsable retiré.", fusionne: "Dossiers fusionnés : toutes les données sont maintenant sur ce dossier." };
 
@@ -168,6 +169,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
           <div className="flex flex-col gap-6">
             <div id="synthese" className="flex scroll-mt-32 flex-col gap-6">
+              {can(staff, ["admin", "medecin", "infirmier"]) && <PatientSummary id={id} conditions={Array.isArray(p.conditions) ? p.conditions : []} />}
               {lastVisit && (
                 <section className="rounded-[var(--radius-card)] border border-line bg-surface p-5 text-sm">
                   <h2 className="mb-1 text-[17px] font-semibold">Dernier contact</h2>
