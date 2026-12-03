@@ -86,8 +86,25 @@ export async function releaseBody(id: string, f: FormData) {
   await requireRole(["admin", "medecin", "infirmier", "accueil", "technique"]);
   const supabase = await createClient();
   const { error } = await supabase.from("mortuary_stays").update({ released_at: new Date().toISOString(), released_to: str(f.get("released_to")), relationship: str(f.get("relationship")),
-    id_document: str(f.get("id_document")), destination: str(f.get("destination")), notes: str(f.get("notes")) }).eq("id", id).is("released_at", null);
+    id_document: str(f.get("id_document")), destination: str(f.get("destination")), notes: str(f.get("notes")), documents: f.getAll("documents").map(String) }).eq("id", id).is("released_at", null);
   if (error) redirect(`/morgue?erreur=${enc(error.message.includes("check") ? "Nom de la personne qui reçoit le corps et pièce d'identité obligatoires." : error.message)}`);
   revalidatePath("/morgue");
   redirect("/morgue?ok=leve");
+}
+
+export async function addDrawer(f: FormData) {
+  const staff = await requireRole(["admin", "direction"]);
+  const { error } = await (await createClient()).from("mortuary_drawers").insert({ clinic_id: staff.clinic_id, code: (str(f.get("code")) ?? "").toUpperCase() });
+  if (error) redirect(`/morgue?erreur=${enc(error.message.includes("unique") ? "Ce casier existe déjà." : error.message)}`);
+  revalidatePath("/morgue");
+  redirect("/morgue?ok=casier");
+}
+
+export async function saveMortuaryFees(f: FormData) {
+  const staff = await requireRole(["admin", "direction"]);
+  const n = (k: string) => { const v = str(f.get(k)); return v ? Number(v) : null; };
+  const { error } = await (await createClient()).from("mortuary_settings").upsert({ clinic_id: staff.clinic_id, daily_fee: n("daily_fee"), free_days: n("free_days"), updated_at: new Date().toISOString() });
+  if (error) redirect(`/morgue?erreur=${enc("Tarif invalide.")}`);
+  revalidatePath("/morgue");
+  redirect("/morgue?ok=tarif");
 }
