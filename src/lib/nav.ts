@@ -63,6 +63,7 @@ export const NAV: { href: string; label: string; icon: string; roles: Role[] }[]
   { href: "/sterilisation", label: "Stérilisation", icon: "◎", roles: ["admin", "medecin", "infirmier", "technique", "qualite", "direction"] },
   { href: "/restauration", label: "Restauration", icon: "◔", roles: ["admin", "medecin", "infirmier", "technique", "direction"] },
   { href: "/hygiene", label: "Hygiène des locaux", icon: "✧", roles: ["admin", "qualite", "technique", "infirmier", "medecin", "direction"] },
+  { href: "/hygiene/aes", label: "Accident d'exposition au sang", icon: "✧", roles: ["admin", "medecin", "infirmier", "accueil", "labo", "caisse", "pharmacie", "direction", "imagerie", "technique", "comptable", "rh", "achats", "qualite", "secretariat", "communication", "archives"] },
   { href: "/communication", label: "Communication", icon: "✉", roles: ALL_ROLES },
   { href: "/archives", label: "Archives", icon: "▣", roles: ALL_ROLES },
   { href: "/mon-espace", label: "Mon espace", icon: "☻", roles: ALL_ROLES },
