@@ -30,7 +30,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const serve = can(me, ["admin", "infirmier", "technique"]);
   return (
     <>
-      <PageHeader title="Restauration des patients" subtitle="Régimes prescrits, plan de repas par unité et distribution tracée" actions={<PrintButton label="Imprimer le plan de repas" />} />
+      <PageHeader title="Restauration des patients" subtitle="Régimes prescrits, plan de repas par unité et distribution tracée" actions={<><Link className="text-sm font-semibold text-primary" href="/restauration/cuisine">Commande de la cuisine</Link><PrintButton label="Imprimer le plan de repas" /></>} />
       {sp.ok === "regime" && <Notice tone="ok">Régime mis à jour.</Notice>}
       {sp.ok === "servi" && <Notice tone="ok">Repas servi et tracé.</Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
