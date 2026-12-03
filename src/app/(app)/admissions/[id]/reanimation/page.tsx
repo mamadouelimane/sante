@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Badge, Card, Field, Input, Notice, Select, Table, Td } from "@/components/ui";
 import { Submit } from "@/components/submit";
 import { can, requireRole } from "@/lib/session";
@@ -89,6 +90,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </Card>
       )}
 
+      <p className="mt-6 text-sm"><Link className="font-semibold text-primary" href={`/admissions/${id}/reanimation/pancarte`}>Pancarte horaire et bilan des 24 h →</Link> · <Link className="text-primary" href="/soins/reanimation/lits">Tableau de réanimation</Link></p>
       <Card title={`Feuille de surveillance (${obs.length})`} className="mt-6">
         <Table head={["Heure", "Glasgow", "RASS", "TA (PAM)", "FC", "SpO₂", "FR", "T°", "Ventilation", "Glyc.", "Entrées", "Sorties", "Diurèse", "Par"]} empty="Aucune mesure.">
           {obs.map((o) => (

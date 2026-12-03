@@ -17,7 +17,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const n = (k: string) => Number(i[k] ?? 0), m = (k: string) => Number(u[k] ?? 0);
   return (
     <>
-      <PageHeader title="Réanimation et nutrition clinique" subtitle={`Du ${dateFr(from)} au ${dateFr(to)}`} actions={<><LinkButton variant="secondary" href="/pediatrie/malnutrition">Malnutrition de l&apos;enfant</LinkButton><LinkButton variant="secondary" href="/soins/securite">Sécurité des soins</LinkButton></>} />
+      <PageHeader title="Réanimation et nutrition clinique" subtitle={`Du ${dateFr(from)} au ${dateFr(to)}`} actions={<><LinkButton href="/soins/reanimation/lits">Tableau des lits</LinkButton><LinkButton variant="secondary" href="/pediatrie/malnutrition">Malnutrition de l&apos;enfant</LinkButton><LinkButton variant="secondary" href="/soins/securite">Sécurité des soins</LinkButton></>} />
       <form className="mb-6 flex flex-wrap items-end gap-2"><Input type="date" name="du" defaultValue={from} aria-label="Du" className="w-auto" /><Input type="date" name="au" defaultValue={to} aria-label="Au" className="w-auto" /><button className="h-10 rounded-[10px] border border-line-strong bg-surface px-3 text-sm font-semibold">Afficher</button></form>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" data-icu-indicators>
         <Stat label="Journées de réanimation" value={n("days")} hint={`${n("patients")} patient(s) · SOFA moyen ${String(i.sofa_mean ?? "—").replace(".", ",")}`} />
