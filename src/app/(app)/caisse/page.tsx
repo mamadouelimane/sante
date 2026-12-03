@@ -26,11 +26,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   type P = { id: string; amount: number; method: string; reference: string | null; paid_at: string; invoice: { id: string; number: number; patient: { first_name: string; last_name: string } | null } | null };
   const list = (pays ?? []) as unknown as P[];
   const by = (m: string) => list.filter((p) => p.method === m).reduce((s, p) => s + p.amount, 0);
-  const expected = (open?.opening_float ?? 0) + by("especes");
+  const { data: drops } = open ? await supabase.from("cash_drops").select("amount").eq("session_id", open.id) : { data: [] };
+  const dropped = (drops ?? []).reduce((t, d) => t + (d.amount as number), 0);
+  const expected = (open?.opening_float ?? 0) + by("especes") - dropped;
 
   return (
     <>
-      <PageHeader title="Caisse" subtitle={open ? `Caisse ouverte depuis ${timeFr(open.opened_at)}${open.auto_opened ? " (ouverte automatiquement au premier encaissement)" : ""}` : "Ouvrez votre caisse en début de poste, clôturez-la en fin de poste"} actions={<Link className="text-sm font-semibold text-primary" href="/caisse/mobile">Paiements Wave et Orange Money →</Link>} />
+      <PageHeader title="Caisse" subtitle={open ? `Caisse ouverte depuis ${timeFr(open.opened_at)}${open.auto_opened ? " (ouverte automatiquement au premier encaissement)" : ""}` : "Ouvrez votre caisse en début de poste, clôturez-la en fin de poste"} actions={<div className="flex gap-4"><Link className="text-sm font-semibold text-primary" href="/caisse/mobile">Paiements Wave et Orange Money →</Link>{["admin", "direction"].includes(staff.role) && <Link className="text-sm text-primary" href="/caisse/supervision">Supervision des caisses</Link>}</div>} />
       {sp.ok && <Notice tone="ok">Enregistré.</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
 
@@ -50,7 +52,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             <Stat label="Wave" value={fcfa(by("wave"))} />
             <Stat label="Orange Money" value={fcfa(by("orange_money"))} />
             <Stat label="Carte et autres" value={fcfa(by("carte") + by("autre") + by("assurance"))} />
-            <Stat label="Espèces attendues en caisse" value={fcfa(expected)} />
+            <Stat label="Espèces attendues en caisse" value={fcfa(expected)} hint={dropped ? `dont ${fcfa(dropped)} déjà remis au coffre déduits` : undefined} />
           </div>
           <div className="grid gap-6 lg:grid-cols-3">
             <div className="lg:col-span-2">

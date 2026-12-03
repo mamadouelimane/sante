@@ -1,0 +1,76 @@
+import { Badge, Card, Input, Notice, PageHeader, Stat } from "@/components/ui";
+import { Submit } from "@/components/submit";
+import { AutoRefresh } from "@/components/auto-refresh";
+import { requireRole } from "@/lib/session";
+import { createClient } from "@/lib/supabase/server";
+import { dateFr, fcfa, timeFr } from "@/lib/format";
+import { dropCash } from "./actions";
+
+export const dynamic = "force-dynamic";
+const METHOD: Record<string, string> = { especes: "Espèces", wave: "Wave", orange_money: "Orange Money", carte: "Carte", cheque: "Chèque", virement: "Virement", mobile: "Mobile" };
+type Live = { id: string; cashier: string; opened_at: string; opening_float: number; by_method: Record<string, number>; drops: number; expected_cash: number; operations: number; last_at: string | null };
+
+/**
+ * Supervision des caisses : toutes les caisses ouvertes en direct (encaissements par mode, espèces attendues dans le tiroir,
+ * dernière opération), remises au coffre en cours de poste, et clôtures des 7 derniers jours avec leurs écarts.
+ */
+export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
+  await requireRole(["admin", "direction"]);
+  const sp = await searchParams;
+  const supabase = await createClient();
+  const [{ data: live, error }, { data: closed }] = await Promise.all([
+    supabase.rpc("cash_sessions_live"),
+    supabase.from("cash_sessions").select("id, opened_at, closed_at, expected_cash, counted_cash, difference, notes, cashier:profiles(full_name)").not("closed_at", "is", null)
+      .gte("closed_at", new Date(Date.now() - 7 * 86_400_000).toISOString()).order("closed_at", { ascending: false }),
+  ]);
+  const L = (live ?? []) as Live[];
+  type Cl = { id: string; opened_at: string; closed_at: string; expected_cash: number; counted_cash: number; difference: number; notes: string | null; cashier: { full_name: string } | null };
+  const C = (closed ?? []) as unknown as Cl[];
+  const inDrawers = L.reduce((s, x) => s + x.expected_cash, 0);
+  const takings = L.reduce((s, x) => s + Object.values(x.by_method).reduce((a, b) => a + b, 0), 0);
+  const gaps = C.filter((c) => c.difference !== 0);
+  const idle = (d: string | null) => (d ? Math.round((Date.now() - +new Date(d)) / 60_000) : null);
+  return (
+    <>
+      <AutoRefresh seconds={60} />
+      <PageHeader title="Supervision des caisses" subtitle={`${L.length} caisse(s) ouverte(s)`} />
+      {sp.ok === "remise" && <Notice tone="ok">Remise au coffre enregistrée.</Notice>}
+      {(sp.erreur || error) && <Notice tone="danger"><span data-erreur>{sp.erreur ?? error?.message}</span></Notice>}
+      <div className="mb-4 grid gap-3 sm:grid-cols-3" data-kpi>
+        <Stat label="Encaissé dans les caisses ouvertes" value={fcfa(takings)} />
+        <Stat label="Espèces attendues dans les tiroirs" value={fcfa(inDrawers)} />
+        <Stat label="Clôtures avec écart (7 jours)" value={String(gaps.length)} hint={gaps.length ? fcfa(gaps.reduce((s, c) => s + c.difference, 0)) : undefined} />
+      </div>
+      {!L.length ? <Notice tone="info">Aucune caisse ouverte.</Notice> : (
+        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {L.map((x) => {
+            const m = idle(x.last_at);
+            return (
+              <Card key={x.id} title={x.cashier}>
+                <div data-caisse={x.id} className="text-sm">
+                  <p className="text-muted">Ouverte à {timeFr(x.opened_at)}{dateFr(x.opened_at) !== dateFr(new Date().toISOString()) ? ` le ${dateFr(x.opened_at)}` : ""} · fond de caisse {fcfa(x.opening_float)}</p>
+                  <ul className="mt-2" data-modes>{Object.entries(x.by_method).map(([k, v]) => <li key={k}>{METHOD[k] ?? k} : {fcfa(v)}</li>)}{!Object.keys(x.by_method).length && <li className="text-muted">Aucun encaissement</li>}</ul>
+                  {x.drops > 0 && <p className="mt-1">Remis au coffre : {fcfa(x.drops)}</p>}
+                  <p className="mt-2 font-semibold" data-attendu>Espèces attendues dans le tiroir : {fcfa(x.expected_cash)}</p>
+                  <p className="text-xs text-muted">{x.operations} opération(s){m !== null ? ` · dernière il y a ${m < 60 ? `${m} min` : `${Math.floor(m / 60)} h`}` : ""}</p>
+                  {(dateFr(x.opened_at) !== dateFr(new Date().toISOString())) && <Badge tone="warn">non clôturée la veille</Badge>}
+                  <form action={dropCash.bind(null, x.id)} className="mt-3 flex flex-wrap items-end gap-2" data-remise>
+                    <Input name="amount" type="number" min={1} max={x.expected_cash} required placeholder="Montant" className="w-32" />
+                    <Input name="note" placeholder="Note (facultatif)" className="w-40" />
+                    <Submit variant="secondary" className="px-2 py-1" pendingText="…">Remise au coffre</Submit>
+                  </form>
+                </div>
+              </Card>);
+          })}
+        </div>)}
+      <Card title="Clôtures des 7 derniers jours" className="mt-6">
+        {!C.length ? <p className="text-sm text-muted">Aucune clôture.</p> : (
+          <ul className="divide-y divide-line text-sm" data-clotures>{C.map((c) => (
+            <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2" data-cloture={c.id}>
+              <span>{c.cashier?.full_name} · {dateFr(c.closed_at)} {timeFr(c.opened_at)}–{timeFr(c.closed_at)} · attendu {fcfa(c.expected_cash)}, compté {fcfa(c.counted_cash)}{c.notes ? ` · « ${c.notes} »` : ""}</span>
+              {c.difference === 0 ? <Badge tone="ok">juste</Badge> : <Badge tone={c.difference < 0 ? "danger" : "warn"}>{c.difference > 0 ? "excédent" : "manquant"} {fcfa(Math.abs(c.difference))}</Badge>}
+            </li>))}</ul>)}
+      </Card>
+    </>
+  );
+}
