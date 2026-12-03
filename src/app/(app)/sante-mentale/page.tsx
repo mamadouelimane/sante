@@ -27,7 +27,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const late = (fu ?? []).filter((x) => x.next_visit && x.next_visit < today);
   return (
     <>
-      <PageHeader title="Santé mentale" subtitle="Dépistage (PHQ-9, GAD-7, risque suicidaire C-SSRS) et file active des patients suivis · accès réservé aux soignants, consultations tracées" actions={<><LinkButton variant="secondary" href="/sante-mentale/contention">Isolement et contention</LinkButton><LinkButton variant="secondary" href="/sante-mentale/indicateurs">Indicateurs</LinkButton></>} />
+      <PageHeader title="Santé mentale" subtitle="Dépistage (PHQ-9, GAD-7, risque suicidaire C-SSRS) et file active des patients suivis · accès réservé aux soignants, consultations tracées" actions={<><LinkButton variant="secondary" href="/sante-mentale/soins-sans-consentement">Soins sans consentement</LinkButton><LinkButton variant="secondary" href="/sante-mentale/contention">Isolement et contention</LinkButton><LinkButton variant="secondary" href="/sante-mentale/indicateurs">Indicateurs</LinkButton></>} />
       {sp.score && (
         <div data-result={sp.gravite}><Notice tone={sp.risque ? "danger" : Number(sp.score) >= 10 ? "warn" : "ok"}>
           {sp.outil === "gad7" ? "GAD-7" : "PHQ-9"} : score {sp.score}, intensité {SEVERITY[sp.gravite]?.toLowerCase()}.

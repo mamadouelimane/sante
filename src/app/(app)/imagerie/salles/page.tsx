@@ -75,8 +75,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           return (
             <Card key={dv.id} title={`${dv.name}${dv.room ? ` · ${dv.room}` : ""}`} actions={down ? <Badge tone="danger">{down.kind === "panne" ? "En panne" : "En maintenance"}</Badge> : <Badge tone="ok">En service</Badge>}>
               <div data-appareil={dv.name}>
-                {down && <p className="mb-2 text-sm text-danger">{down.kind === "panne" ? "Panne" : "Maintenance"} depuis {timeFr(down.starts_at)}{down.ends_at ? `, jusqu'à ${timeFr(down.ends_at)}` : ""}{down.reason ? ` · ${down.reason}` : ""}
-                  {!down.ends_at && <form action={endDowntime.bind(null, down.id)} className="mt-1"><Submit variant="secondary" className="px-2 py-1" pendingText="…">Remettre en service</Submit></form>}</p>}
+                {down && <div className="mb-2 text-sm text-danger">{down.kind === "panne" ? "Panne" : "Maintenance"} depuis {timeFr(down.starts_at)}{down.ends_at ? `, jusqu'à ${timeFr(down.ends_at)}` : ""}{down.reason ? ` · ${down.reason}` : ""}
+                  {!down.ends_at && <form action={endDowntime.bind(null, down.id)} className="mt-1"><Submit variant="secondary" className="px-2 py-1" pendingText="…">Remettre en service</Submit></form>}</div>}
                 <div className="grid gap-2 text-sm sm:grid-cols-4">
                   <div className={col} data-colonne="attendus"><p className="text-xs font-semibold text-muted">Attendus ({waiting.length})</p><ul>{waiting.map((o) => line(o, <>
                     {o.scheduled_at! < nowIso && <span className="block text-xs font-semibold text-danger">retard {dur(mins(o.scheduled_at!))}</span>}
