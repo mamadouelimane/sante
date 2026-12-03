@@ -59,6 +59,8 @@ export async function stamp(id: string, field: StepKey, backTo?: string) {
   const { data: cur } = await supabase.from("surgeries").select(`status, scheduled_at, duration_min, ${STEPS.map(([k]) => k).join(", ")}`).eq("id", id).maybeSingle();
   const c = cur as unknown as Timed | null;
   const target = backTo ?? `/bloc/${id}`;
+  // la sortie de salle de réveil passe par la SSPI (critères de sortie vérifiés)
+  if (field === "pacu_out_at") redirect(`/bloc/sspi?erreur=${enc("La sortie de salle de réveil se fait depuis la SSPI, après vérification des critères de sortie.")}`);
   // étapes en avant seulement : on peut en sauter une (induction sous anesthésie locale…), jamais revenir en arrière
   if (!c || c.status === "annulee" || STEPS.findIndex(([k]) => k === field) <= stepIndex(c)) redirect(`${target}${target.includes("?") ? "&" : "?"}erreur=${enc("Étape déjà enregistrée ou hors de l'ordre : rechargez la page.")}`);
   const now = new Date().toISOString();

@@ -30,3 +30,23 @@ export function delay(s: Timed, now = Date.now()): { kind: "entree" | "duree"; m
   if (!s.out_room_at && s.duration_min) { const m = Math.round((now - +new Date(s.in_room_at) - s.duration_min * 60_000) / 60_000); return m > 15 ? { kind: "duree", minutes: m } : null; }
   return null;
 }
+
+/** Score d'Aldrete modifié : 5 critères notés de 0 à 2. */
+export const ALDRETE = [
+  ["activity", "Motricité", ["Aucun membre", "Deux membres", "Quatre membres"]],
+  ["respiration", "Respiration", ["Apnée", "Dyspnée ou respiration limitée", "Respire et tousse librement"]],
+  ["circulation", "Pression artérielle", ["Écart > 50 % du préopératoire", "Écart 20 à 50 %", "Écart < 20 %"]],
+  ["consciousness", "Conscience", ["Ne répond pas", "Réveillable à l'appel", "Complètement réveillé"]],
+  ["saturation", "SpO₂", ["< 90 % malgré l'oxygène", "Oxygène nécessaire pour > 90 %", "> 92 % à l'air ambiant"]],
+] as const;
+export type PacuObs = { at: string; aldrete: number; activity: number; respiration: number; circulation: number; consciousness: number; saturation: number; pain: number | null; nausea: number | null };
+/** Critères de sortie de SSPI (vérifiés aussi en base) : Aldrete ≥ 9 sans critère à 0, EVA ≤ 3, nausées ≤ 1, évaluation de moins de 30 min. */
+export function pacuReady(o: PacuObs | null | undefined, now = Date.now()): string[] {
+  if (!o) return ["aucune surveillance"];
+  const why: string[] = [];
+  if (o.aldrete < 9 || Math.min(o.activity, o.respiration, o.circulation, o.consciousness, o.saturation) === 0) why.push(`Aldrete ${o.aldrete}/10`);
+  if ((o.pain ?? 0) > 3) why.push(`douleur EVA ${o.pain}`);
+  if ((o.nausea ?? 0) > 1) why.push("nausées");
+  if (now - +new Date(o.at) > 30 * 60_000) why.push("dernière évaluation de plus de 30 min");
+  return why;
+}

@@ -71,7 +71,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                         <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
                           <span data-step>{last ? `${last[1]} à ${hm(s[last[0]]!)}` : "Pas encore au bloc"}</span>
                           {d && <Badge tone="danger">{d.kind === "entree" ? `retard ${d.minutes} min` : `dépassement ${d.minutes} min`}</Badge>}
-                          {nx && (s.status !== "terminee" || nx.startsWith("pacu")) && <form action={stamp.bind(null, s.id, nx, back)} className="ml-auto"><Submit variant="secondary" className="h-8 px-2 py-0 text-xs" pendingText="…">{LABEL[nx]}</Submit></form>}
+                          {nx === "pacu_out_at" ? <Link className="ml-auto text-sm font-semibold text-primary" href="/bloc/sspi">Sortie de SSPI →</Link>
+                            : nx && (s.status !== "terminee" || nx.startsWith("pacu")) && <form action={stamp.bind(null, s.id, nx, back)} className="ml-auto"><Submit variant="secondary" className="h-8 px-2 py-0 text-xs" pendingText="…">{LABEL[nx]}</Submit></form>}
                         </div>
                       </li>);
                   })}

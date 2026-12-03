@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge, Card, Field, Input, LinkButton, Notice, PageHeader, Textarea } from "@/components/ui";
 import { Submit } from "@/components/submit";
@@ -80,7 +81,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           {s.tracking_code && <p className="mb-2 text-sm" data-tracking>Code de suivi à remettre à la famille : <b className="font-mono text-base tracking-widest">{s.tracking_code}</b> <span className="text-xs text-muted">(écran des familles, sans nom)</span></p>}
           <ul className="grid grid-cols-2 gap-2 text-sm" data-times>
             {STEPS.map(([k, l], j) => (
-              <li key={k} className="flex items-center gap-2">{l} : {s[k] ? <b>{dateTimeFr(s[k])}</b> : (live || k.startsWith("pacu")) && s.status !== "annulee" && j > stepIndex(s) ? <form action={stamp.bind(null, id, k, undefined)}><Submit variant="ghost" className="h-7 px-2 py-0 text-xs">Maintenant</Submit></form> : "—"}</li>))}
+              <li key={k} className="flex items-center gap-2">{l} : {s[k] ? <b>{dateTimeFr(s[k])}</b> : k === "pacu_out_at" && s.pacu_in_at ? <Link className="text-xs text-primary" href="/bloc/sspi">depuis la SSPI</Link> : k !== "pacu_out_at" && (live || k.startsWith("pacu")) && s.status !== "annulee" && j > stepIndex(s) ? <form action={stamp.bind(null, id, k, undefined)}><Submit variant="ghost" className="h-7 px-2 py-0 text-xs">Maintenant</Submit></form> : "—"}</li>))}
           </ul>
           {ap !== null && <p className="mt-3 text-sm" data-apgar={ap}>Score d&apos;Apgar chirurgical : <Badge tone={apgarReading(ap)!.tone}>{ap}/10</Badge> <span className="text-xs text-muted">{apgarReading(ap)!.text}</span></p>}
           {ssi && <p className="mt-2 text-xs" data-ssi>Surveillance de l&apos;infection du site opératoire prévue le {dateTimeFr(ssi.due_on)}{ssi.contacted_on ? ` · faite : ${ssi.infection ? `infection ${ssi.depth}` : "pas d'infection"}` : ""}</p>}
