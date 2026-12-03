@@ -19,7 +19,7 @@ import { ProblemList } from "@/components/diagnoses-panel";
 import { MoreActions } from "@/components/shell/more-actions";
 import { PatientSummary } from "./summary";
 
-const OK: Record<string, string> = { ordonnance: "Ordonnance enregistrée.", imagerie: "Demande d'imagerie envoyée.", admission: "Patient admis.", cree: "Patient enregistré.", modifie: "Dossier mis à jour.", rdv: "Rendez-vous créé.", urgence: "Accès d'urgence ouvert pour 4 heures : il est enregistré et sera revu par l'administration.", diagnostic_maj: "Liste des problèmes mise à jour.", responsable: "Responsable enregistré.", responsable_retire: "Responsable retiré.", fusionne: "Dossiers fusionnés : toutes les données sont maintenant sur ce dossier." };
+const OK: Record<string, string> = { examens: "Examens demandés.", examens_bilan: "Examens demandés ; bilan type enregistré.", examens_sans_bilan: "Examens demandés ; le bilan type n'a pas été enregistré (nom déjà utilisé ?).", ordonnance: "Ordonnance enregistrée.", imagerie: "Demande d'imagerie envoyée.", admission: "Patient admis.", cree: "Patient enregistré.", modifie: "Dossier mis à jour.", rdv: "Rendez-vous créé.", urgence: "Accès d'urgence ouvert pour 4 heures : il est enregistré et sera revu par l'administration.", diagnostic_maj: "Liste des problèmes mise à jour.", responsable: "Responsable enregistré.", responsable_retire: "Responsable retiré.", fusionne: "Dossiers fusionnés : toutes les données sont maintenant sur ce dossier." };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const { id } = await params;
@@ -158,6 +158,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             {can(staff, FRONT) && <form action={queue}><Submit variant="secondary" pendingText="…">Mettre en salle d&apos;attente</Submit></form>}
             {can(staff, FRONT) && <LinkButton variant="secondary" href={`/rendez-vous?nouveau=1&patient=${id}`}>+ Rendez-vous</LinkButton>}
             {can(staff, ["admin", "medecin"]) && <LinkButton variant="secondary" href={`/patients/${id}/nouvelle/prescriptions`}>Prescrire</LinkButton>}
+            {can(staff, ["admin", "medecin", "infirmier"]) && <LinkButton variant="secondary" href={`/patients/${id}/nouvelle/examens`}>Examens</LinkButton>}
             {can(staff, WARD_ROLES) && !current && <LinkButton variant="secondary" href={`/patients/${id}/nouvelle/admissions`}>Hospitaliser</LinkButton>}
             {can(staff, BILLING) && <LinkButton href={`/factures/nouvelle?patient=${id}`}>+ Facture</LinkButton>}
             <div className="ml-auto"><MoreActions groups={more} /></div>

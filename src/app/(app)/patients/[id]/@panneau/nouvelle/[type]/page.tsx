@@ -3,12 +3,14 @@ import { SidePanel } from "@/components/shell/side-panel";
 import Ordonnance from "@/app/(app)/prescriptions/nouvelle/page";
 import Imagerie from "@/app/(app)/imagerie/nouvelle/page";
 import Admission from "@/app/(app)/admissions/nouvelle/page";
+import Examens from "@/app/(app)/examens/nouvelle/page";
 
 // Saisie ouverte depuis le dossier : la page habituelle, affichée dans le panneau latéral, le dossier restant dessous.
 const SAISIES = {
   prescriptions: { title: "Nouvelle ordonnance", Page: Ordonnance },
   imagerie: { title: "Demande d'imagerie", Page: Imagerie },
   admissions: { title: "Nouvelle admission", Page: Admission },
+  examens: { title: "Demande d'examens", Page: Examens },
 } as const;
 
 export const dynamic = "force-dynamic";
