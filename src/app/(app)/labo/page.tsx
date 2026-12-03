@@ -32,6 +32,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           <LinkButton variant="secondary" href="/labo/tournee">Tournée de prélèvements</LinkButton>
           {can(staff, ["admin", "labo"]) && <LinkButton variant="secondary" href="/labo/reception">Réception des tubes</LinkButton>}
           {can(staff, ["admin", "labo"]) && <LinkButton variant="secondary" href="/labo/paillasse">Paillasse</LinkButton>}
+          {can(staff, ["admin", "labo"]) && <LinkButton variant="secondary" href="/labo/sous-traitance">Sous-traitance</LinkButton>}
+          {can(staff, ["admin", "labo"]) && <LinkButton variant="secondary" href="/labo/serotheque">Sérothèque</LinkButton>}
           <LinkButton variant="secondary" href="/labo/anapath">Anatomie pathologique</LinkButton>
           {can(staff, ["admin", "labo"]) && <LinkButton variant="secondary" href="/labo/indicateurs">Indicateurs</LinkButton>}</div> : undefined} />
       <div className="mb-4 flex gap-1 border-b border-line">

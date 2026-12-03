@@ -4,7 +4,8 @@ import { Badge, Card, Field, LinkButton, Notice, PageHeader, Textarea, cx } from
 import { Submit } from "@/components/submit";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
-import { dateTimeFr, fullName } from "@/lib/format";
+import { dateFr, dateTimeFr, fullName } from "@/lib/format";
+import { sendReferral } from "../sous-traitance/actions";
 import { LAB_STATUS } from "@/lib/labels";
 import { critical, flag, paramsOf, range } from "@/lib/lab";
 import { BILLING, LAB_ROLES } from "@/lib/types";
@@ -14,7 +15,7 @@ import { Input, Select } from "@/components/ui";
 
 const OK: Record<string, string> = { enregistre: "Résultats enregistrés.", valide: "Résultats validés. Le compte-rendu peut être imprimé.", technique: "Validation technique enregistrée : en attente de la validation biologique.",
   auto: "Résultats validés automatiquement (toutes les valeurs normales, sans écart avec l'antérieur).", tube_preleve: "Prélèvement tracé.", tube_recu: "Tube réceptionné.",
-  tube_rejete: "Tube refusé : un nouveau prélèvement est demandé et le service est prévenu.", tube_conserve: "Tube rangé en conservation.", tube_detruit: "Tube éliminé.",
+  retour_sous_traitance: "Résultat du laboratoire de référence reçu : saisissez-le ci-dessous puis validez.", tube_rejete: "Tube refusé : un nouveau prélèvement est demandé et le service est prévenu.", tube_conserve: "Tube rangé en conservation.", tube_detruit: "Tube éliminé.",
   appel: "Transmission de la valeur critique tracée.", ajout_meme_tube: "Examen ajouté sur le tube déjà reçu.", ajout_nouveau_tube: "Examen ajouté : un nouveau tube est à prélever.", urgence: "Demande mise à jour." };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
@@ -34,6 +35,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     supabase.from("lab_critical_calls").select("id, detail, detected_at, status, called_at, recipient, recipient_role, read_back, note, escalated_at").eq("order_id", id).order("detected_at"),
     supabase.from("lab_tests").select("id, name").eq("active", true).order("name"),
     supabase.from("lab_orders").select("urgency, pregnant").eq("id", id).single(),
+  ]);
+  const [{ data: partners }, { data: referrals }] = await Promise.all([
+    supabase.from("lab_partners").select("id, name, tat_days").eq("active", true).order("name"),
+    supabase.from("lab_referrals").select("id, bordereau, status, expected_at, item_ids, partner:lab_partners(name)").eq("order_id", id).order("sent_at"),
   ]);
   const valOf = (item: string, p: string) => (vals ?? []).find((v) => v.item_id === item && v.parameter === p);
   const techDone = (vals ?? []).length > 0 && (vals ?? []).every((v) => v.status !== "saisi");
@@ -164,6 +169,19 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               <form action={addTest.bind(null, id)} className="flex gap-2" data-add-test><Select name="test_id" defaultValue="" aria-label="Examen"><option value="">—</option>{(catalog ?? []).filter((t) => !items.some((i) => i.test_id === t.id)).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</Select><Submit variant="secondary">Ajouter</Submit></form>
               <p className="mt-1 text-xs text-muted">Sur un tube reçu depuis moins de 24 h, l&apos;examen est fait sur le même tube.</p>
             </Card>)}
+          {canEnter && o.status !== "validee" && (
+            <section id="sous-traitance"><Card title="Sous-traitance">
+              {((referrals ?? []) as unknown as { id: string; bordereau: string; status: string; expected_at: string; item_ids: string[]; partner: { name: string } | null }[]).map((r) => (
+                <p key={r.id} className="mb-1 text-sm" data-order-referral={r.bordereau}><Link href={`/labo/sous-traitance/${r.id}`} className="font-mono">{r.bordereau}</Link> · {r.partner?.name} · {items.filter((i) => r.item_ids.includes(i.id)).map((i) => i.test_name).join(", ")} · {r.status === "envoye" ? `retour attendu le ${dateFr(r.expected_at)}` : r.status === "resultat_recu" ? "résultat reçu" : "annulé"}</p>))}
+              {!(partners ?? []).length ? <p className="text-sm text-muted">Aucun laboratoire de référence : ajoutez-en dans <Link className="text-primary" href="/labo/sous-traitance">Sous-traitance</Link>.</p> : (
+                <form action={sendReferral.bind(null, id)} className="flex flex-col gap-2" data-referral-form>
+                  <Field label="Laboratoire de référence"><Select name="partner_id" required defaultValue=""><option value="" disabled>Choisir…</option>{(partners ?? []).map((p) => <option key={p.id} value={p.id}>{p.name} ({p.tat_days} j)</option>)}</Select></Field>
+                  <fieldset><legend className="text-xs font-semibold text-muted">Analyses à envoyer</legend>
+                    {items.map((i) => <label key={i.id} className="flex items-center gap-2 text-sm"><input type="checkbox" name="item" value={i.id} />{i.test_name}</label>)}</fieldset>
+                  <Field label="Renseignements pour le laboratoire"><Input name="note" /></Field>
+                  <Submit variant="secondary" pendingText="Envoi…">Envoyer et imprimer le bordereau</Submit>
+                </form>)}
+            </Card></section>)}
           {canEnter && o.status !== "validee" && o.status !== "annulee" && (
             <Card title="Priorité et contexte">
               <form action={setUrgency.bind(null, id)} className="flex flex-wrap items-end gap-3" data-urgency>
