@@ -8,6 +8,7 @@ import { parseGs1 } from "@/lib/gs1";
 import { COUNT_ITEMS } from "@/lib/theatre";
 
 const CARE = ["admin", "medecin", "infirmier"] as const;
+import { STEPS, stepIndex, type StepKey, type Timed } from "@/lib/theatre-steps";
 const enc = encodeURIComponent;
 const int = (v: FormDataEntryValue | null) => { const s = String(v ?? "").trim(); return s ? Math.round(Number(s)) : null; };
 function back(path: string, error: { message: string } | null, ok: string): never {
@@ -52,9 +53,21 @@ export async function addImplant(id: string, patient: string, f: FormData) {
     manufacturer: str(f.get("manufacturer")), gtin: g.gtin, lot: g.lot, serial: g.serial, expiry: g.expiry, site: str(f.get("site")), implanted_by: staff.id });
   back(`/bloc/${id}`, error, "implant");
 }
-export async function stamp(id: string, field: "in_room_at" | "incision_at" | "closure_at" | "out_room_at") {
+export async function stamp(id: string, field: StepKey, backTo?: string) {
   await requireRole([...CARE]);
-  const { error } = await (await createClient()).from("surgeries").update({ [field]: new Date().toISOString() }).eq("id", id);
+  const supabase = await createClient();
+  const { data: cur } = await supabase.from("surgeries").select(`status, scheduled_at, duration_min, ${STEPS.map(([k]) => k).join(", ")}`).eq("id", id).maybeSingle();
+  const c = cur as unknown as Timed | null;
+  const target = backTo ?? `/bloc/${id}`;
+  // étapes en avant seulement : on peut en sauter une (induction sous anesthésie locale…), jamais revenir en arrière
+  if (!c || c.status === "annulee" || STEPS.findIndex(([k]) => k === field) <= stepIndex(c)) redirect(`${target}${target.includes("?") ? "&" : "?"}erreur=${enc("Étape déjà enregistrée ou hors de l'ordre : rechargez la page.")}`);
+  const now = new Date().toISOString();
+  const patch: Record<string, string> = { [field]: now };
+  // passage « en cours » à l'incision : la check-list OMS (avant l'anesthésie, avant l'incision) et le consentement sont alors exigés en base
+  if (field === "incision_at" && c!.status === "programmee") { patch.status = "en_cours"; patch.started_at = now; }
+  if (field === "out_room_at") patch.ended_at = now;
+  const { error } = await supabase.from("surgeries").update(patch).eq("id", id);
+  if (backTo) { revalidatePath("/bloc/temps-reel"); redirect(error ? `${backTo}${backTo.includes("?") ? "&" : "?"}erreur=${enc(error.message)}` : backTo); }
   back(`/bloc/${id}`, error, "heure");
 }
 export async function startEras(id: string, f: FormData) {

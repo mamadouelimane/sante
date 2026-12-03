@@ -9,6 +9,7 @@ import { ANESTHESIA, CHECKLIST, SURGERY_STATUS, type Phase } from "@/lib/checkli
 import { checkPhase, setSurgeryPrice, setSurgeryStatus } from "../actions";
 import { addImplant, cancelSurgery, saveCounts, saveEras, signConsent, stamp, startEras } from "../safety-actions";
 import { CANCEL_CATEGORY, COUNT_ITEMS, SIDE, apgarReading } from "@/lib/theatre";
+import { STEPS, stepIndex } from "@/lib/theatre-steps";
 import { Select, Table, Td } from "@/components/ui";
 
 export const metadata = { title: "Intervention" };
@@ -76,9 +77,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           ) : <p className="text-sm text-muted">{s.urgency === "urgente" ? "Urgence : consentement recueilli si possible." : "Non recueilli."}</p>}
         </Card>
         <Card title="Temps opératoires">
+          {s.tracking_code && <p className="mb-2 text-sm" data-tracking>Code de suivi à remettre à la famille : <b className="font-mono text-base tracking-widest">{s.tracking_code}</b> <span className="text-xs text-muted">(écran des familles, sans nom)</span></p>}
           <ul className="grid grid-cols-2 gap-2 text-sm" data-times>
-            {([["in_room_at", "Entrée en salle"], ["incision_at", "Incision"], ["closure_at", "Fermeture"], ["out_room_at", "Sortie de salle"]] as const).map(([k, l]) => (
-              <li key={k} className="flex items-center gap-2">{l} : {s[k] ? <b>{dateTimeFr(s[k])}</b> : live ? <form action={stamp.bind(null, id, k)}><Submit variant="ghost" className="h-7 px-2 py-0 text-xs">Maintenant</Submit></form> : "—"}</li>))}
+            {STEPS.map(([k, l], j) => (
+              <li key={k} className="flex items-center gap-2">{l} : {s[k] ? <b>{dateTimeFr(s[k])}</b> : (live || k.startsWith("pacu")) && s.status !== "annulee" && j > stepIndex(s) ? <form action={stamp.bind(null, id, k, undefined)}><Submit variant="ghost" className="h-7 px-2 py-0 text-xs">Maintenant</Submit></form> : "—"}</li>))}
           </ul>
           {ap !== null && <p className="mt-3 text-sm" data-apgar={ap}>Score d&apos;Apgar chirurgical : <Badge tone={apgarReading(ap)!.tone}>{ap}/10</Badge> <span className="text-xs text-muted">{apgarReading(ap)!.text}</span></p>}
           {ssi && <p className="mt-2 text-xs" data-ssi>Surveillance de l&apos;infection du site opératoire prévue le {dateTimeFr(ssi.due_on)}{ssi.contacted_on ? ` · faite : ${ssi.infection ? `infection ${ssi.depth}` : "pas d'infection"}` : ""}</p>}
