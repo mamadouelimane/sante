@@ -23,7 +23,7 @@ export const WORKSPACES: Workspace[] = [
   { key: "imagerie", label: "Imagerie", short: "Imagerie", icon: "plateau", roles: ["admin", "imagerie"],
     nav: [{ href: "/imagerie", label: "Demandes et examens" }, { href: "/imagerie/planning", label: "Planning" }, { href: "/patients", label: "Patients" }] },
   { key: "pharmacie", label: "Pharmacie", short: "Pharmacie", icon: "plateau", roles: ["admin", "pharmacie"],
-    nav: [{ href: "/pharmacie", label: "Ordonnances et stock" }, { href: "/pharmacie/validation", label: "Validation pharmaceutique" }, { href: "/pharmacie/comptoir", label: "Comptoir" }, { href: "/pharmacie/inventaire", label: "Inventaire" }, { href: "/pharmacie/stupefiants", label: "Stupéfiants" }, { href: "/pharmacie/vigilance", label: "Vigilance" }] },
+    nav: [{ href: "/pharmacie", label: "Ordonnances et stock" }, { href: "/pharmacie/validation", label: "Validation pharmaceutique" }, { href: "/pharmacie/journaliere", label: "Dispensation journalière" }, { href: "/pharmacie/comptoir", label: "Comptoir" }, { href: "/pharmacie/inventaire", label: "Inventaire" }, { href: "/pharmacie/stupefiants", label: "Stupéfiants" }, { href: "/pharmacie/vigilance", label: "Vigilance" }] },
   { key: "caisse", label: "Caisse et facturation", short: "Caisse", icon: "finances", roles: ["admin", "caisse", "accueil"],
     nav: [{ href: "/caisse", label: "Caisse du jour" }, { href: "/factures/a-facturer", label: "À facturer" }, { href: "/factures", label: "Factures" }, { href: "/devis", label: "Devis" }, { href: "/tiers-payant", label: "Tiers payant" }, { href: "/patients", label: "Patients" }] },
   { key: "finances", label: "Comptabilité et finances", short: "Finances", icon: "finances", roles: ["admin", "comptable", "direction"],

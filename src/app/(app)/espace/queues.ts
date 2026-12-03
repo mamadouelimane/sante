@@ -120,7 +120,7 @@ export async function loadQueue(db: SupabaseClient, staff: Staff, key: Workspace
           { key: "ordonnances", title: "Ordonnances à servir", href: "/pharmacie", empty: "Aucune ordonnance en attente.", rows: (rx.data ?? []).map((r) => ({ href: `/prescriptions/${r.id}`, primary: nm(r.patient as unknown as P), secondary: `Ordonnance n° ${r.number}`, meta: `depuis ${since(r.created_at)}`, badge: r.status === "partielle" ? "Partielle" : undefined, tone: r.status === "partielle" ? "warn" : undefined })) },
           { key: "peremptions", title: "Péremptions proches", href: "/pharmacie/inventaire", empty: "Aucune péremption dans les 60 jours.", rows: (lots.data ?? []).map((l) => { const d = l.drug as unknown as { dci: string; form: string; strength: string | null } | null; return { href: "/pharmacie/inventaire", primary: `${d?.dci ?? ""} ${d?.strength ?? ""}`.trim(), secondary: `Lot ${l.lot_number} · ${l.quantity} unités`, meta: new Date(l.expiry).toLocaleDateString("fr-FR"), tone: "danger" as Tone }; }) },
         ],
-        actions: [{ label: "Comptoir", href: "/pharmacie/comptoir" }, { label: "Validation pharmaceutique", href: "/pharmacie/validation" }],
+        actions: [{ label: "Dispensation journalière", href: "/pharmacie/journaliere" }, { label: "Comptoir", href: "/pharmacie/comptoir" }, { label: "Validation pharmaceutique", href: "/pharmacie/validation" }],
       };
     }
     case "caisse": {

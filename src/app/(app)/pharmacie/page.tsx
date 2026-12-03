@@ -46,6 +46,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           {can(staff, ["admin", "pharmacie", "direction"]) && <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/pharmacie/inventaire">Inventaire</Link>}
           {can(staff, ["admin", "pharmacie", "direction"]) && <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/pharmacie/catalogue-national">Catalogue national</Link>}
           {can(staff, ["admin", "pharmacie"]) && <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/pharmacie/validation">Analyse pharmaceutique</Link>}
+          {can(staff, ["admin", "pharmacie"]) && <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/pharmacie/journaliere">Dispensation journalière</Link>}
           <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/pharmacie/antibiotiques">Antibiotiques à réévaluer</Link>
           {can(staff, ["admin", "pharmacie", "direction"]) && <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/pharmacie/stupefiants">Stupéfiants</Link>}
           <Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/pharmacie/indicateurs">Pharmacie clinique</Link>
