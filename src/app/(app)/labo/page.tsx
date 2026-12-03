@@ -29,7 +29,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         actions={can(staff, ["admin", "labo", "medecin"]) ? <div className="flex gap-2">
           {can(staff, ["admin", "labo"]) && <LinkButton variant="secondary" href="/labo/automates">Automates</LinkButton>}<LinkButton variant="secondary" href="/labo/microbiologie">Microbiologie</LinkButton><LinkButton variant="secondary" href="/labo/antibiogramme">Antibiogramme</LinkButton>
           <LinkButton variant="secondary" href="/labo/qualite">Contrôle qualité</LinkButton>
+          <LinkButton variant="secondary" href="/labo/tournee">Tournée de prélèvements</LinkButton>
           {can(staff, ["admin", "labo"]) && <LinkButton variant="secondary" href="/labo/reception">Réception des tubes</LinkButton>}
+          {can(staff, ["admin", "labo"]) && <LinkButton variant="secondary" href="/labo/paillasse">Paillasse</LinkButton>}
           <LinkButton variant="secondary" href="/labo/anapath">Anatomie pathologique</LinkButton>
           {can(staff, ["admin", "labo"]) && <LinkButton variant="secondary" href="/labo/indicateurs">Indicateurs</LinkButton>}</div> : undefined} />
       <div className="mb-4 flex gap-1 border-b border-line">
