@@ -3,7 +3,7 @@ import { Badge, Card, Input, Notice, PageHeader } from "@/components/ui";
 import { Submit } from "@/components/submit";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
-import { dateFr, fullName } from "@/lib/format";
+import { fullName } from "@/lib/format";
 import { WARD_ROLES } from "@/lib/types";
 import { saveChecklist, setExpected, toLounge } from "./actions";
 
