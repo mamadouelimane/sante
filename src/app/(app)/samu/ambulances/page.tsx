@@ -17,7 +17,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const { data } = await supabase.from("ambulances").select("*").order("active", { ascending: false }).order("call_sign");
   return (
     <>
-      <PageHeader title="Ambulances" subtitle="Flotte, équipages, disponibilité et position" actions={<Link href="/samu" className="text-sm text-primary">← Régulation</Link>} />
+      <PageHeader title="Ambulances" subtitle="Flotte, équipages, disponibilité et position" actions={<><Link href="/samu/disponibilite" className="text-sm font-semibold text-primary">Disponibilité et délais</Link><Link href="/samu" className="text-sm text-primary">← Régulation</Link></>} />
       {sp.ok === "1" && <Notice tone="ok">Ambulance enregistrée.</Notice>}
       {sp.ok === "position" && <Notice tone="ok">Position mise à jour.</Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
