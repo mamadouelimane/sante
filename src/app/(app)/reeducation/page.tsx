@@ -16,7 +16,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const { data: plans } = await supabase.from("rehab_plans").select("id, condition, impairment, devices, status, started_on, equal_opportunity_card, patient:patients(first_name, last_name, file_number), ev:rehab_assessments(barthel, assessed_at)").order("started_on", { ascending: false }).limit(200);
   return (
     <>
-      <PageHeader title="Rééducation et handicap" subtitle="Plans de rééducation, autonomie (indice de Barthel), aides techniques et carte d’égalité des chances" />
+      <PageHeader title="Rééducation et handicap" subtitle="Plans de rééducation, autonomie (indice de Barthel), aides techniques et carte d’égalité des chances" actions={<Link className="text-sm font-semibold text-primary" href="/reeducation/seances">Séances et agenda</Link>} />
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
