@@ -33,6 +33,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <>
       <PageHeader title="Imagerie médicale" subtitle="Demandes, rendez-vous, réalisation, compte rendu et validation"
         actions={<>
+          <LinkButton href="/imagerie/salles">Salles en temps réel</LinkButton>
           {can(staff, ["admin"]) && <LinkButton variant="secondary" href="/imagerie/catalogue">Catalogue et tarifs</LinkButton>}
           {can(staff, ["admin", "imagerie"]) && <LinkButton variant="secondary" href="/imagerie/pacs">PACS / DICOM</LinkButton>}
           <LinkButton variant="secondary" href="/imagerie/planning">Planning</LinkButton>
