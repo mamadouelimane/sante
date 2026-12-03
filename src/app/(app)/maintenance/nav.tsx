@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { cx } from "@/components/ui";
 
-const TABS = [["/maintenance", "Tableau de bord"], ["/maintenance/equipements", "Équipements"], ["/maintenance/contrats", "Contrats"], ["/maintenance/pieces", "Pièces détachées"], ["/maintenance/signaler", "Signaler une panne"]] as const;
+const TABS = [["/maintenance", "Tableau de bord"], ["/maintenance/equipements", "Équipements"], ["/maintenance/echeancier", "Échéancier préventif"], ["/maintenance/contrats", "Contrats"], ["/maintenance/pieces", "Pièces détachées"], ["/maintenance/signaler", "Signaler une panne"]] as const;
 
 export function MaintenanceNav({ current }: { current: string }) {
   return (
