@@ -29,7 +29,7 @@ export default async function Page() {
   }).sort((a, b) => Number(b.n.neonatal_unit) - Number(a.n.neonatal_unit) || Number(b.risk) - Number(a.risk) || b.n.delivery.delivered_at.localeCompare(a.n.delivery.delivered_at));
   return (
     <>
-      <PageHeader title="Néonatologie" subtitle="Nouveau-nés des 28 derniers jours : unité de néonatologie, petits poids, ictère, signes de danger" actions={<LinkButton variant="secondary" href="/maternite">Mère et enfant</LinkButton>} />
+      <PageHeader title="Néonatologie" subtitle="Nouveau-nés des 28 derniers jours : unité de néonatologie, petits poids, ictère, signes de danger" actions={<><LinkButton href="/maternite/kangourou">Méthode kangourou</LinkButton><LinkButton variant="secondary" href="/maternite">Mère et enfant</LinkButton></>} />
       <div className="mb-6 grid gap-4 sm:grid-cols-4">
         <Stat label="En néonatologie" value={rows.filter((r) => r.n.neonatal_unit).length} />
         <Stat label="Faible poids (< 2 500 g)" value={rows.filter((r) => (r.n.weight_g ?? 9999) < 2500).length} />
