@@ -25,7 +25,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   type R = { id: string; number: number; product: string; quantity: number; urgency: string; status: string; requested_at: string; patient: { first_name: string; last_name: string; file_number: string } | null };
   return (
     <>
-      <PageHeader title="Banque de sang" subtitle="Stock de produits sanguins, demandes, délivrance et hémovigilance" actions={<><Link className="mr-3 text-sm font-semibold text-primary" href="/banque-de-sang/stock">Stock, seuils et commandes</Link><Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/banque-de-sang/indicateurs">Hémovigilance</Link></>} />
+      <PageHeader title="Banque de sang" subtitle="Stock de produits sanguins, demandes, délivrance et hémovigilance" actions={<><Link className="mr-3 text-sm font-semibold text-primary" href="/banque-de-sang/stock">Stock, seuils et commandes</Link><Link className="mr-3 text-sm font-semibold text-primary" href="/banque-de-sang/donneurs">Donneurs et collectes</Link><Link className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold" href="/banque-de-sang/indicateurs">Hémovigilance</Link></>} />
       {sp.erreur && <div className="mb-4"><Notice tone="danger">{sp.erreur}</Notice></div>}
       {sp.ok && <div className="mb-4"><Notice tone="ok">{sp.ok === "recue" ? "Poche enregistrée." : "Poche retirée du stock."}</Notice></div>}
       <div className="mb-6 grid gap-3 sm:grid-cols-4">
