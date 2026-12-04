@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { dischargeDraft } from "@/lib/discharge-draft";
 import { notFound } from "next/navigation";
 import { Badge, Card, Field, Input, LinkButton, Notice, PageHeader, Select, Textarea } from "@/components/ui";
 import { Submit } from "@/components/submit";
@@ -24,8 +25,10 @@ const OK: Record<string, string> = { admis: "Patient admis : le lit est maintena
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const { id } = await params;
   const sp = await searchParams;
+  const draftWanted = sp.brouillon === "1";
   const staff = await requireRole([...WARD_ROLES, "direction"]);
   const supabase = await createClient();
+  const draft = draftWanted ? await dischargeDraft(supabase, id) : "";
   const dictee = aiOn(await getAi(supabase), "dictee");
   const { data: a } = await supabase.from("admissions")
     .select("*, patient:patients(id, first_name, last_name, file_number, birth_date, sex, phone, allergies, conditions, blood_group, payer_id, coverage_rate, rights_until, payer:payers(name)), ward:wards(id, name, daily_rate), bed:beds(id, number, room), doctor:profiles!admissions_doctor_id_fkey(id, full_name)")
@@ -127,7 +130,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             </>
           )}
           {open && writable && (
-            <Card title="Sortie du patient">
+            <Card title="Sortie du patient"><span id="sortie" />
               <form action={dischargePatient.bind(null, id)} className="grid gap-4 sm:grid-cols-2">
                 <Field label="Mode de sortie">
                   <Select name="status" defaultValue="sortie">
@@ -138,7 +141,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 </Field>
                 <Field label="Diagnostic de sortie en clair" hint="Le diagnostic principal codé CIM-10 est obligatoire (cadre ci-dessus)."><Input name="diagnosis" defaultValue={a.diagnosis ?? ""} /></Field>
                 <Field label="Compte rendu de sortie *" className="sm:col-span-2">
-                  <Textarea name="discharge_summary" required placeholder="Évolution, traitement de sortie, rendez-vous de contrôle…" />
+                  <Textarea name="discharge_summary" required placeholder="Évolution, traitement de sortie, rendez-vous de contrôle…" defaultValue={draft} rows={draft ? 10 : undefined} data-cr-sortie />
+                  <p className="mt-1 text-xs">{draft ? <span className="text-warn" data-brouillon>Brouillon assemblé à partir du séjour : relisez, corrigez et complétez les parties « à compléter » avant d&apos;enregistrer.</span>
+                    : <Link className="text-primary" href={`/admissions/${id}?brouillon=1#sortie`} data-preparer-brouillon>Préparer un brouillon à partir du séjour</Link>}</p>
                   {dictee && <Dictation target="discharge_summary" label="compte rendu de sortie" />}
                 </Field>
                 <div className="sm:col-span-2"><Submit variant="danger">Enregistrer la sortie</Submit></div>
