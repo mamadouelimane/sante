@@ -23,7 +23,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     const { data: past } = await supabase.from("mci_events").select("id, code, title, declared_at, ended_at, summary").order("declared_at", { ascending: false }).limit(10);
     return (
       <>
-        <PageHeader title="Plan blanc" subtitle="Afflux massif de victimes" actions={<Link className="text-sm text-primary" href="/urgences">Urgences</Link>} />
+        <PageHeader title="Plan blanc" subtitle="Afflux massif de victimes" actions={<><Link className="text-sm text-primary" href="/urgences/crise">Gestion de crise</Link><Link className="text-sm text-primary" href="/urgences">Urgences</Link></>} />
         {sp.ok && <Notice tone="ok">{OK[sp.ok]}</Notice>}
         {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
         {canLead ? (
