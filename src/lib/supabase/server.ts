@@ -12,7 +12,7 @@ export async function createClient() {
         try {
           list.forEach(({ name, value, options }) => cookieStore.set(name, value, options));
         } catch {
-          // appelé depuis un Server Component : le middleware rafraîchit la session
+          // appelé depuis un Server Component : le proxy (src/proxy.ts) rafraîchit la session
         }
       },
     },

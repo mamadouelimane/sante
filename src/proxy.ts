@@ -6,7 +6,7 @@ const DEVICE_COOKIE = "gs_device";
 
 const PUBLIC = ["/connexion", "/compte/activation", "/inscription", "/configuration", "/api/fhir", "/hors-ligne", "/api/paiements", "/payer", "/api/demo/creation", "/verifier", "/etat", "/api/sante", "/api/erreurs", "/api/rappels", "/avis", "/visio", "/portail", "/langue", "/api/ussd", "/api/automates", "/api/dicom", "/asc", "/api/asc", "/bienvenue", "/modules", "/acces", "/api/hie", "/api/dhis2", "/api/whatsapp", "/api/registre", "/api/sauvegarde", "/api/reunions/purge", "/entreprise/"];
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
   // Clés Supabase absentes : page d'explication au lieu d'une erreur 500
   if (!supabaseConfigured) {

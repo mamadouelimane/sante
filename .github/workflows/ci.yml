@@ -20,7 +20,7 @@ jobs:
       - name: Types
         run: npx tsc --noEmit
       - name: Lint (erreurs bloquantes, comme sur Vercel)
-        run: npx next lint --quiet
+        run: npx eslint . --quiet
       - name: Construction
         run: npx next build
   migrations:
