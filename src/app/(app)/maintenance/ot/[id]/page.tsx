@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Badge, Card, Field, Input, Notice, PageHeader, Select, Table, Td, Textarea } from "@/components/ui";
+import { Badge, Card, Field, Input, LinkButton, Notice, PageHeader, Select, Table, Td, Textarea } from "@/components/ui";
+import { acceptOrder } from "../../planning-actions";
 import { Submit } from "@/components/submit";
 import { can, getStaff } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
@@ -9,7 +10,7 @@ import { CRITICALITY, EQ_STATUS, WO_KIND, WO_PRIORITY, WO_STATUS } from "@/lib/l
 import { addPartToOrder, updateWorkOrder } from "../../actions";
 
 export const metadata = { title: "Ordre de travail" };
-const OK: Record<string, string> = {
+const OK: Record<string, string> = { recu: "Réception enregistrée : travaux acceptés.", reprise: "Réception enregistrée avec réserves : un ordre de reprise a été ouvert.",
   signale: "Panne signalée : l'équipe technique est prévenue.", pris_en_charge: "Intervention prise en charge.", attente_piece: "En attente de pièce.",
   termine: "Intervention terminée.", cloture: "Ordre de travail clôturé.", annule: "Ordre de travail annulé.", piece: "Pièce sortie du stock.",
 };
@@ -32,13 +33,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const e = w.equipment as { id: string; name: string; inventory_number: string; location: string | null; criticality: number; status: string; brand: string | null; model: string | null } | null;
   const who = (x: unknown) => (x as { full_name: string } | null)?.full_name ?? "—";
   const open = ["ouvert", "pris_en_charge", "attente_piece"].includes(w.status);
+  const { data: accRow } = await supabase.from("work_order_acceptances").select("signer_name, satisfied, comment, accepted_at, rework:work_orders!work_order_acceptances_rework_order_id_fkey(id, number)").eq("work_order_id", id).maybeSingle();
+  const acceptance = accRow as unknown as { signer_name: string; satisfied: boolean; comment: string | null; accepted_at: string; rework: { id: string; number: string } | null } | null;
   const act = updateWorkOrder.bind(null, id);
   const hours = w.finished_at ? (new Date(w.finished_at).getTime() - new Date(w.reported_at).getTime()) / 3_600_000 : null;
 
   return (
     <>
       <PageHeader title={`${w.number} · ${w.title}`} subtitle={`${WO_KIND[w.kind]} · signalé par ${who(w.reporter)} le ${dateTimeFr(w.reported_at)}`}
-        actions={<Link className="text-sm text-primary" href="/maintenance">← Maintenance</Link>} />
+        actions={<><LinkButton variant="secondary" href={`/maintenance/ot/${id}/bon`}>Bon de travail</LinkButton><Link className="text-sm text-primary" href="/maintenance">← Maintenance</Link></>} />
       {sp.ok && OK[sp.ok] && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <div className="grid gap-6 lg:grid-cols-3">
@@ -130,6 +133,18 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <form action={act}><input type="hidden" name="status" value="cloture" /><Submit>Clôturer</Submit></form>
           </Card>
         )}
+        {(w.status === "termine" || w.status === "cloture") && (
+          acceptance ? (
+            <Card title="Réception par le service"><p className="text-sm" data-reception>{acceptance.signer_name} le {dateTimeFr(acceptance.accepted_at)} : {acceptance.satisfied ? "travaux acceptés." : `réserves — ${acceptance.comment}`}{acceptance.rework && <> · reprise <Link className="text-primary underline" href={`/maintenance/ot/${acceptance.rework.id}`}>{acceptance.rework.number}</Link></>}</p></Card>
+          ) : (tech || w.reported_by === staff.id) ? (
+            <Card title="Réception par le service">
+              <form action={acceptOrder.bind(null, id)} className="flex flex-col gap-2" data-form-reception>
+                <Field label="Nom de la personne qui réceptionne"><Input name="signer_name" defaultValue={w.reported_by === staff.id ? staff.full_name : ""} required /></Field>
+                <Field label="Travaux"><Select name="satisfied" defaultValue="oui"><option value="oui">Acceptés</option><option value="non">Non satisfaisants</option></Select></Field>
+                <Field label="Commentaire (obligatoire si non satisfaisants)"><Input name="comment" /></Field>
+                <Submit variant="secondary">Enregistrer la réception</Submit>
+              </form>
+            </Card>) : null)}
         {e && <p className="text-xs text-muted lg:col-span-3">Criticité de l&apos;équipement : {CRITICALITY[e.criticality]} · état actuel : {EQ_STATUS[e.status]?.label}</p>}
       </div>
     </>
