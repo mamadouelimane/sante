@@ -41,6 +41,7 @@ export const NAV: { href: string; label: string; icon: string; roles: Role[] }[]
   { href: "/pediatrie/vaccination", label: "Rattrapage vaccinal", icon: "◔", roles: ["admin", "medecin", "infirmier", "accueil", "direction"] },
   { href: "/pediatrie/hospitalises", label: "Enfants hospitalisés", icon: "◔", roles: ["admin", "medecin", "infirmier", "direction"] },
   { href: "/bloc", label: "Bloc opératoire", icon: "✚", roles: ["admin", "medecin", "infirmier", "direction"] },
+  { href: "/accompagnants", label: "Accompagnants et visiteurs", icon: "☺", roles: ["admin", "accueil", "infirmier", "medecin", "direction", "caisse"] },
   { href: "/admissions", label: "Hospitalisations", icon: "▣", roles: ["admin", "medecin", "infirmier", "accueil", "direction"] },
   { href: "/lits", label: "Lits", icon: "▤", roles: ["admin", "medecin", "infirmier", "accueil", "direction"] },
   { href: "/lits/capacite", label: "Capacité de l'établissement", icon: "▤", roles: ["admin", "medecin", "infirmier", "accueil", "direction"] },
