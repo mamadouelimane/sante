@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { dischargeDraft } from "@/lib/discharge-draft";
+import { addContact, removeContact } from "./proches-actions";
 import { notFound } from "next/navigation";
 import { Badge, Card, Field, Input, LinkButton, Notice, PageHeader, Select, Textarea } from "@/components/ui";
 import { Submit } from "@/components/submit";
@@ -20,7 +21,7 @@ import { Dictation } from "@/components/dictation";
 import { aiOn, getAi } from "@/lib/ai-settings";
 
 export const metadata = { title: "Séjour" };
-const OK: Record<string, string> = { admis: "Patient admis : le lit est maintenant occupé.", transfere: "Transfert effectué : l'ancien lit passe en nettoyage.", sorti: "Sortie enregistrée : le lit passe en nettoyage.", modifie: "Séjour mis à jour.", diagnostic: "Diagnostic ajouté.", diagnostic_maj: "Diagnostic mis à jour.", suggestion_ecartee: "Suggestion écartée : elle ne sera plus proposée pour ce séjour.", acte: "Acte tracé.", acte_annule: "Acte annulé.", avis_synthese: "Merci, votre avis sur la synthèse est enregistré.", mdo: "Diagnostic ajouté. Maladie à déclaration obligatoire : une fiche de notification est ouverte dans Surveillance et la direction est alertée." };
+const OK: Record<string, string> = { proche: "Proche ajouté : il reçoit un premier SMS.", proche_retire: "Ce proche ne sera plus informé.", admis: "Patient admis : le lit est maintenant occupé.", transfere: "Transfert effectué : l'ancien lit passe en nettoyage.", sorti: "Sortie enregistrée : le lit passe en nettoyage.", modifie: "Séjour mis à jour.", diagnostic: "Diagnostic ajouté.", diagnostic_maj: "Diagnostic mis à jour.", suggestion_ecartee: "Suggestion écartée : elle ne sera plus proposée pour ce séjour.", acte: "Acte tracé.", acte_annule: "Acte annulé.", avis_synthese: "Merci, votre avis sur la synthèse est enregistré.", mdo: "Diagnostic ajouté. Maladie à déclaration obligatoire : une fiche de notification est ouverte dans Surveillance et la direction est alertée." };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const { id } = await params;
@@ -29,6 +30,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const staff = await requireRole([...WARD_ROLES, "direction"]);
   const supabase = await createClient();
   const draft = draftWanted ? await dischargeDraft(supabase, id) : "";
+  const { data: contactsRaw } = await supabase.from("admission_contacts").select("id, name, relationship, phone").eq("admission_id", id).is("removed_at", null).order("created_at");
+  const contacts = contactsRaw ?? [];
   const dictee = aiOn(await getAi(supabase), "dictee");
   const { data: a } = await supabase.from("admissions")
     .select("*, patient:patients(id, first_name, last_name, file_number, birth_date, sex, phone, allergies, conditions, blood_group, payer_id, coverage_rate, rights_until, payer:payers(name)), ward:wards(id, name, daily_rate), bed:beds(id, number, room), doctor:profiles!admissions_doctor_id_fkey(id, full_name)")
@@ -74,7 +77,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </>}
       />
       {sp.ok && <Notice tone="ok">{OK[sp.ok] ?? "Enregistré."}</Notice>}
-      {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
+      {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
       {(p.allergies ?? []).length > 0 && <Notice tone="danger"><b>Allergies :</b> {p.allergies.join(", ")}</Notice>}
       {open && !a.rights_checked && rights !== "aucun" && <Notice tone="warn">Les droits de prise en charge n&apos;ont pas encore été vérifiés pour ce séjour.</Notice>}
 
@@ -128,6 +131,20 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               {can(staff, ["admin", "medecin", "infirmier"]) && <ClinicalAssistant patientId={p.id} admissionId={id} back={`/admissions/${id}`} editable={open}
                 text={[a.reason, a.diagnosis, a.discharge_summary].filter(Boolean).join(". ")} />}
             </>
+          )}
+          {open && can(staff, ["admin", "medecin", "infirmier", "accueil"]) && (
+            <Card title="Proches à informer">
+              <span id="proches" />
+              <p className="mb-2 text-sm text-muted">Avec l&apos;accord du patient, le proche reçoit par SMS les nouvelles non médicales du séjour : service, changement de service, sortie prévue, sortie. Jamais de diagnostic ni de résultat.</p>
+              {contacts.length > 0 && <ul className="mb-3 divide-y divide-line text-sm" data-proches>{contacts.map((c) => (
+                <li key={c.id} className="flex items-center justify-between gap-2 py-1.5"><span>{c.name}{c.relationship ? ` (${c.relationship})` : ""} · {c.phone}</span>
+                  <form action={removeContact.bind(null, id, c.id)}><Submit variant="ghost" className="px-2 py-0.5 text-xs" pendingText="…">Ne plus informer</Submit></form></li>))}</ul>}
+              <form action={addContact.bind(null, id)} className="grid gap-2 sm:grid-cols-3" data-form-proche>
+                <Input name="name" placeholder="Nom du proche" required /><Input name="relationship" placeholder="Lien (fils, épouse…)" /><Input name="phone" placeholder="Téléphone" required />
+                <label className="flex items-center gap-2 text-sm sm:col-span-3"><input type="checkbox" name="consent" /> Le patient a donné son accord pour que ce proche soit informé</label>
+                <div className="sm:col-span-3"><Submit variant="secondary">Ajouter le proche</Submit></div>
+              </form>
+            </Card>
           )}
           {open && writable && (
             <Card title="Sortie du patient"><span id="sortie" />
