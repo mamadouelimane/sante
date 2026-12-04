@@ -6,17 +6,17 @@ import { PrintButton } from "@/components/print-button";
 type Step = [href: string, title: string, show: string, minutes?: number];
 const TOURS: { key: string; title: string; who: string; steps: Step[] }[] = [
   { key: "ministere", title: "Présentation au ministère (30 minutes)", who: "demo@ (administrateur) ; changer de profil depuis le menu quand c'est indiqué", steps: [
-    ["/urgences/box", "1. Un patient arrive aux urgences", "Tri, box, attente en direct. Ouvrir un patient : constantes, examens demandés, décision d'hospitaliser.", 3],
-    ["/lits/capacite", "2. Trouver un lit", "Lits libres par service, sorties prévues, demandes en attente ; puis Tension hospitalière et transfert vers un autre hôpital si besoin.", 2],
-    ["/bloc/temps-reel", "3. Le bloc opératoire", "Étapes de l'intervention, check-list de sécurité, salle de réveil, écran pour les familles.", 3],
-    ["/chevet", "4. Les soins au lit du patient", "Plan de soins, administration des médicaments tracée, surveillance ; le dossier se remplit en marchant.", 3],
-    ["/factures", "5. Facturer sans perte", "Facture issue des actes réalisés, part de l'organisme payeur, paiement Wave ou Orange Money, rejets suivis.", 3],
-    ["/portail", "6. Ce que voit le patient", "Espace patient installable : rendez-vous, résultats, ordonnances, paiement, préférences SMS ou WhatsApp.", 2],
-    ["/tableaux-de-bord/direction-generale", "7. Le directeur pilote", "Activité, occupation, recettes, recouvrement, comparés aux objectifs ; puis les contrats d'objectifs des services.", 4],
-    ["/qualite/certification", "8. Qualité et sécurité", "Événements indésirables, auto-évaluation de certification, satisfaction par service, gestion de crise.", 3],
-    ["/pilotage/national", "9. Remontées nationales", "Indicateurs partagés, rapport mensuel DHIS2, surveillance des maladies à déclaration obligatoire.", 3],
-    ["/securite/conformite/dossier", "10. Confiance et conformité", "Traçabilité des accès aux dossiers, registre d'intégrité scellé, dossier pour la CDP.", 2],
-    ["/patrimoine", "11. Toute la gestion de l'hôpital", "En une minute : RH et pointage, maintenance, parc automobile, patrimoine, sûreté, comptabilité complète.", 2],
+    ["/urgences/box", "Un patient arrive aux urgences", "Tri, box, attente en direct. Ouvrir un patient : constantes, examens demandés, décision d'hospitaliser.", 3],
+    ["/lits/capacite", "Trouver un lit", "Lits libres par service, sorties prévues, demandes en attente ; puis Tension hospitalière et transfert vers un autre hôpital si besoin.", 2],
+    ["/bloc/temps-reel", "Le bloc opératoire", "Étapes de l'intervention, check-list de sécurité, salle de réveil, écran pour les familles.", 3],
+    ["/chevet", "Les soins au lit du patient", "Plan de soins, administration des médicaments tracée, surveillance ; le dossier se remplit en marchant.", 3],
+    ["/factures", "Facturer sans perte", "Facture issue des actes réalisés, part de l'organisme payeur, paiement Wave ou Orange Money, rejets suivis.", 3],
+    ["/portail", "Ce que voit le patient", "Espace patient installable : rendez-vous, résultats, ordonnances, paiement, préférences SMS ou WhatsApp.", 2],
+    ["/tableaux-de-bord/direction-generale", "Le directeur pilote", "Activité, occupation, recettes, recouvrement, comparés aux objectifs ; puis les contrats d'objectifs des services.", 4],
+    ["/qualite/certification", "Qualité et sécurité", "Événements indésirables, auto-évaluation de certification, satisfaction par service, gestion de crise.", 3],
+    ["/pilotage/national", "Remontées nationales", "Indicateurs partagés, rapport mensuel DHIS2, surveillance des maladies à déclaration obligatoire.", 3],
+    ["/securite/conformite/dossier", "Confiance et conformité", "Traçabilité des accès aux dossiers, registre d'intégrité scellé, dossier pour la CDP.", 2],
+    ["/patrimoine", "Toute la gestion de l'hôpital", "En une minute : RH et pointage, maintenance, parc automobile, patrimoine, sûreté, comptabilité complète.", 2],
   ] },
   { key: "direction", title: "Direction et ministère", who: "demo@ ou demo.direction@", steps: [
     ["/lits/capacite", "Capacité de l'établissement", "Lits libres, occupation, sorties prévues et solde prévisionnel par service : la réunion des lits en une page."],
