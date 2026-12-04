@@ -1,0 +1,6 @@
+export const CONDITION: Record<string, [string, "ok" | "info" | "warn" | "danger"]> = { bon: ["Bon", "ok"], moyen: ["Moyen", "info"], degrade: ["Dégradé", "warn"], vetuste: ["Vétuste", "danger"] };
+export const PREMISE_KIND: Record<string, string> = { soins: "Soins", hebergement: "Hébergement", bloc: "Bloc opératoire", plateau_technique: "Plateau technique", consultation: "Consultation", bureau: "Bureaux", technique: "Locaux techniques", stockage: "Stockage", circulation: "Circulations", sanitaire: "Sanitaires", autre: "Autre" };
+export const PREMISE_STATUS: Record<string, [string, "ok" | "warn" | "neutral" | "info"]> = { en_service: ["En service", "ok"], en_travaux: ["En travaux", "warn"], ferme: ["Fermé", "neutral"], vacant: ["Vacant", "info"] };
+export const WORK_KIND: Record<string, string> = { construction: "Construction", extension: "Extension", rehabilitation: "Réhabilitation", mise_aux_normes: "Mise aux normes", entretien: "Entretien", amenagement: "Aménagement" };
+export const WORK_STATUS: Record<string, [string, "neutral" | "info" | "warn" | "ok" | "danger"]> = { projet: ["Projet", "neutral"], en_cours: ["En cours", "info"], suspendu: ["Suspendu", "warn"], receptionne: ["Réceptionné", "ok"], abandonne: ["Abandonné", "danger"] };
+export const m2 = (n: number) => `${Math.round(n).toLocaleString("fr-FR")} m²`;
