@@ -6,7 +6,7 @@ export const JOURNALS: Record<string, string> = {
 
 export const SOURCE: Record<string, string> = {
   facture: "Facture", annulation: "Annulation de facture", paiement: "Encaissement", reglement_organisme: "Règlement d'organisme",
-  depense: "Facture fournisseur", paiement_depense: "Paiement fournisseur", manuel: "Saisie manuelle",
+  depense: "Facture fournisseur", paiement_depense: "Paiement fournisseur", manuel: "Saisie manuelle", import: "Import",
 };
 
 export const CLASSES: Record<string, string> = {
