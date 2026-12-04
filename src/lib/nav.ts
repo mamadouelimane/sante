@@ -64,6 +64,7 @@ export const NAV: { href: string; label: string; icon: string; roles: Role[] }[]
   { href: "/comptabilite", label: "Comptabilité", icon: "∑", roles: ["admin", "comptable", "direction"] },
   { href: "/maintenance", label: "Maintenance", icon: "⚒", roles: ALL_ROLES },
   { href: "/sterilisation", label: "Stérilisation", icon: "◎", roles: ["admin", "medecin", "infirmier", "technique", "qualite", "direction"] },
+  { href: "/blanchisserie", label: "Blanchisserie", icon: "◫", roles: ["admin", "technique", "achats", "direction", "qualite", "infirmier"] },
   { href: "/restauration", label: "Restauration", icon: "◔", roles: ["admin", "medecin", "infirmier", "technique", "direction"] },
   { href: "/hygiene", label: "Hygiène des locaux", icon: "✧", roles: ["admin", "qualite", "technique", "infirmier", "medecin", "direction"] },
   { href: "/hygiene/aes", label: "Accident d'exposition au sang", icon: "✧", roles: ["admin", "medecin", "infirmier", "accueil", "labo", "caisse", "pharmacie", "direction", "imagerie", "technique", "comptable", "rh", "achats", "qualite", "secretariat", "communication", "archives"] },
@@ -89,7 +90,7 @@ export const SPACES: { key: SpaceKey; label: string; en: string; hrefs: string[]
   { key: "finances", label: "Facturation et caisse", en: "Billing", hrefs: ["/factures", "/devis", "/caisse", "/tiers-payant"] },
   { key: "sante_publique", label: "Santé publique", en: "Public health", hrefs: ["/programmes", "/suivi-communautaire", "/surveillance", "/etat-civil", "/essais-cliniques"] },
   { key: "pilotage", label: "Pilotage", en: "Management", hrefs: ["/validations", "/tableaux-de-bord", "/controle-interne", "/pilotage", "/previsions", "/qualite", "/process", "/rapports", "/ergonomie", "/editions", "/recherche"] },
-  { key: "logistique", label: "Logistique et RH", en: "Operations and HR", hrefs: ["/logistique", "/achats", "/maintenance", "/restauration", "/hygiene", "/rh", "/comptabilite", "/formation-continue", "/archives"] },
+  { key: "logistique", label: "Logistique et RH", en: "Operations and HR", hrefs: ["/logistique", "/achats", "/maintenance", "/restauration", "/blanchisserie", "/hygiene", "/rh", "/comptabilite", "/formation-continue", "/archives"] },
   { key: "administration", label: "Administration", en: "Administration", hrefs: ["/parametres", "/securite", "/formation", "/support", "/modules"] },
 ];
 /** Entrées communes en tête du menu. */
