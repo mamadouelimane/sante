@@ -1,0 +1,2 @@
+export const CRED_KIND: Record<string, string> = { diplome: "Diplôme", ordre: "Inscription à un Ordre", habilitation: "Habilitation", competence: "Compétence", vaccination: "Vaccination", permis: "Permis", autre: "Autre" };
+export const credState = (expires: string | null, today: string, soon: string) => (!expires ? "permanent" : expires < today ? "expire" : expires <= soon ? "bientot" : "valide");
