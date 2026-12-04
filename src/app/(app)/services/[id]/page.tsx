@@ -8,10 +8,11 @@ import { dateTimeFr, fcfa, fullName } from "@/lib/format";
 import { EQ_STATUS, OPD_STATUS, ROLE_LABEL } from "@/lib/labels";
 import { DEPT_KIND, monthRange, type Act, type Fin } from "@/lib/departments";
 import type { Role } from "@/lib/types";
-import { addAct, updateAct, updateDepartment } from "../actions";
+import { addAct, addBeds, assignStaff, createWard, detachStaff, setWardRate, updateAct, updateDepartment } from "../actions";
 
 export const metadata = { title: "Service" };
-const OK: Record<string, string> = { maj: "Service mis à jour.", acte: "Catalogue des actes mis à jour." };
+const OK: Record<string, string> = { maj: "Service mis à jour.", acte: "Catalogue des actes mis à jour.", unite: "Unité d'hospitalisation créée avec ses lits.", lits: "Lits ajoutés.", tarif: "Prix de journée mis à jour.", equipe: "Agent rattaché au service.", retire: "Agent retiré du service." };
+const WARD_KIND: Record<string, string> = { medecine: "Médecine", chirurgie: "Chirurgie", maternite: "Maternité", pediatrie: "Pédiatrie", reanimation: "Réanimation", urgences: "Urgences", autre: "Autre" };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const staff = await requireRole(["admin", "direction", "medecin", "infirmier", "accueil", "caisse", "technique"]);
@@ -25,6 +26,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const isHead = (d.head as { id: string } | null)?.id === staff.id;
   const seeMoney = can(staff, ["admin", "direction", "caisse"]) || isHead;
   const admin = can(staff, ["admin"]);
+  // paramétrage par ceux qui dirigent le service : unités par le chef de service et les médecins du service, équipe par le chef de service
+  const manage = admin || isHead || (staff.role === "medecin" && staff.department_id === id);
   const [{ data: wards }, { data: team }, { data: acts }, { data: act }, { data: finM }, { data: finY }, { data: visits }, { data: eqs }, { data: people }] = await Promise.all([
     supabase.from("wards").select("id, name, daily_rate, active, beds(status)").eq("department_id", id).order("name"),
     supabase.from("profiles").select("id, full_name, role, active").eq("department_id", id).order("role").order("full_name"),
@@ -34,7 +37,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     seeMoney ? supabase.rpc("department_finance", { p_from: yearFrom, p_to: m.au }) : Promise.resolve({ data: [] }),
     can(staff, ["admin", "medecin", "infirmier", "accueil"]) ? supabase.from("opd_visits").select("id, status, created_at, patient:patients(first_name, last_name), doctor:profiles(full_name)").eq("department_id", id).order("created_at", { ascending: false }).limit(10) : Promise.resolve({ data: [] }),
     supabase.from("equipment").select("id, name, inventory_number, status").eq("department_id", id).neq("status", "reforme").order("name"),
-    admin ? supabase.from("profiles").select("id, full_name, role").eq("active", true).order("full_name") : Promise.resolve({ data: [] }),
+    admin || isHead ? supabase.from("profiles").select("id, full_name, role, department_id").eq("active", true).order("full_name") : Promise.resolve({ data: [] }),
   ]);
   const a = ((act ?? []) as Act[]).find((x) => x.department_id === id);
   const fm = ((finM ?? []) as Fin[]).find((x) => x.department_id === id);
@@ -69,13 +72,25 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             </Card>
           )}
           <Card title="Unités d'hospitalisation">
+            <span id="unites" />
             {((wards ?? []) as unknown as W[]).length === 0 ? <p className="text-sm text-muted">Service sans lits (consultations, actes ou plateau technique).</p> : (
-              <Table head={["Unité", "Lits", "Occupés", "Prix de la journée"]}>
+              <Table head={["Unité", "Lits", "Occupés", "Prix de la journée", ...(manage ? [""] : [])]}>
                 {((wards ?? []) as unknown as W[]).map((w) => (
-                  <tr key={w.id}><Td><Link className="text-primary" href="/lits">{w.name}</Link></Td><Td>{w.beds.length}</Td><Td>{w.beds.filter((b) => b.status === "occupe").length}</Td><Td>{fcfa(w.daily_rate)}</Td></tr>
+                  <tr key={w.id} data-unite={w.name}><Td><Link className="text-primary" href="/lits">{w.name}</Link></Td><Td>{w.beds.length}</Td><Td>{w.beds.filter((b) => b.status === "occupe").length}</Td>
+                    <Td>{admin ? <form action={setWardRate.bind(null, id, w.id)} className="flex items-center gap-1"><Input name="daily_rate" type="number" min={0} defaultValue={w.daily_rate} className="w-28" aria-label="Prix de la journée" /><Submit variant="ghost">OK</Submit></form> : w.daily_rate ? fcfa(w.daily_rate) : <Badge tone="warn">À fixer par l&apos;administrateur</Badge>}</Td>
+                    {manage && <Td><form action={addBeds.bind(null, id, w.id)} className="flex items-center gap-1"><Input name="count" type="number" min={1} max={40} defaultValue={1} className="w-16" aria-label="Lits à ajouter" /><Submit variant="ghost">+ lits</Submit></form></Td>}</tr>
                 ))}
               </Table>
             )}
+            {manage && (
+              <form action={createWard.bind(null, id)} className="mt-4 grid gap-2 border-t border-line pt-3 sm:grid-cols-[2fr_1fr_6rem_6rem_8rem_auto] sm:items-end" data-form-unite>
+                <Field label="Nouvelle unité"><Input name="name" required placeholder="ex. Hospitalisation d'ophtalmologie" /></Field>
+                <Field label="Type"><Select name="kind" defaultValue="medecine">{Object.entries(WARD_KIND).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
+                <Field label="Lits"><Input name="beds" type="number" min={1} max={80} defaultValue={4} /></Field>
+                <Field label="Préfixe"><Input name="room" placeholder={d.code ?? ""} maxLength={4} /></Field>
+                {admin ? <Field label="Prix de journée"><Input name="daily_rate" type="number" min={0} defaultValue={0} /></Field> : <span className="text-xs text-muted">Prix de journée fixé ensuite par l&apos;administrateur</span>}
+                <Submit variant="secondary">Créer</Submit>
+              </form>)}
           </Card>
           <Card title="Actes et tarifs du service">
             <Table head={["Acte", "Tarif", ...(admin ? [""] : [])]} empty="Aucun acte au catalogue.">
@@ -123,9 +138,18 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             </dl>
           </Card>
           <Card title={`Équipe (${(team ?? []).length})`}>
-            {(team ?? []).length === 0 ? <p className="text-sm text-muted">Aucun agent rattaché. Affectez le personnel dans Paramètres › Personnel.</p> : (
-              <ul className="flex flex-col gap-1 text-sm">{(team ?? []).map((p) => <li key={p.id} className="flex justify-between gap-2"><span>{p.full_name}</span><span className="text-muted">{ROLE_LABEL[p.role as Role]}</span></li>)}</ul>
+            <span id="equipe" />
+            {(team ?? []).length === 0 ? <p className="text-sm text-muted">Aucun agent rattaché.</p> : (
+              <ul className="flex flex-col gap-1 text-sm" data-equipe>{(team ?? []).map((p) => <li key={p.id} className="flex items-center justify-between gap-2"><span>{p.full_name}</span><span className="flex items-center gap-2 text-muted">{ROLE_LABEL[p.role as Role]}{(admin || isHead) && <form action={detachStaff.bind(null, id, p.id)}><button className="text-xs text-danger underline">Retirer</button></form>}</span></li>)}</ul>
             )}
+            {(admin || isHead) && (
+              <form action={assignStaff.bind(null, id)} className="mt-3 flex flex-wrap items-end gap-2 border-t border-line pt-3" data-form-equipe>
+                <Field label={admin ? "Rattacher un agent" : "Rattacher un agent sans service"}>
+                  <Select name="profile_id" defaultValue=""><option value="">Choisir…</option>
+                    {((people ?? []) as { id: string; full_name: string; role: string; department_id: string | null }[]).filter((p) => p.department_id !== id && (admin || !p.department_id)).map((p) => <option key={p.id} value={p.id}>{p.full_name} — {ROLE_LABEL[p.role as Role]}{p.department_id ? " (déjà dans un autre service)" : ""}</option>)}
+                  </Select></Field>
+                <Submit variant="secondary">Rattacher</Submit>
+              </form>)}
           </Card>
           <Card title="Équipements">
             {(eqs ?? []).length === 0 ? <p className="text-sm text-muted">Aucun équipement rattaché.</p> : (

@@ -17,7 +17,7 @@ export default async function Page({ params }: { params: Promise<{ code: string 
   const staff = await requireRole(SERVICE_ROLES);
   const { code } = await params;
   const supabase = await createClient();
-  const { data: d } = await supabase.from("departments").select("id, code, name, pole, location, phone, head:profiles!departments_head_id_fkey(full_name), nurse:profiles!departments_nurse_manager_id_fkey(full_name)").eq("code", code.toUpperCase()).maybeSingle();
+  const { data: d } = await supabase.from("departments").select("id, code, name, pole, location, phone, head:profiles!departments_head_id_fkey(id, full_name), nurse:profiles!departments_nurse_manager_id_fkey(full_name)").eq("code", code.toUpperCase()).maybeSingle();
   if (!d) notFound();
   const space = SPACES[d.code] ?? { specialties: [], tools: [] };
   const today = todayISO();
@@ -50,7 +50,7 @@ export default async function Page({ params }: { params: Promise<{ code: string 
       <PageHeader title={d.name} subtitle={[d.pole, d.location, d.phone, (d.head as unknown as { full_name: string } | null)?.full_name ? `Chef de service : ${(d.head as unknown as { full_name: string }).full_name}` : null].filter(Boolean).join(" · ")}
         actions={<>
           {can(staff, ["admin", "medecin", "infirmier", "accueil"]) && <LinkButton href={`/opd?service=${d.id}`}>Ajouter un patient en consultation</LinkButton>}
-          {can(staff, ["admin", "direction"]) && <LinkButton variant="secondary" href={`/services/${d.id}`}>Gestion du service</LinkButton>}
+          {(can(staff, ["admin", "direction"]) || (d.head as unknown as { id: string } | null)?.id === staff.id || (staff.role === "medecin" && staff.department_id === d.id)) && <LinkButton variant="secondary" href={`/services/${d.id}`}>Paramétrer le service</LinkButton>}
           <Link className="text-sm text-primary" href="/services-cliniques">← Services</Link>
         </>} />
       <div className="mb-6 grid gap-4 sm:grid-cols-3 xl:grid-cols-6" data-service-stats>
@@ -110,7 +110,7 @@ export default async function Page({ params }: { params: Promise<{ code: string 
           </ul>
         </Card>
         <Card title="Équipe du service">
-          {(team ?? []).length === 0 ? <p className="text-sm text-muted">Aucun agent rattaché à ce service. L&apos;administrateur rattache les agents depuis la gestion du personnel.</p> : (
+          {(team ?? []).length === 0 ? <p className="text-sm text-muted">Aucun agent rattaché à ce service. L&apos;administrateur ou le chef de service rattache les agents depuis « Paramétrer le service ».</p> : (
             <ul className="grid gap-1 text-sm sm:grid-cols-2" data-equipe>{(team ?? []).map((t) => <li key={t.id}>{t.full_name} <span className="text-xs text-muted">({t.role})</span></li>)}</ul>)}
           <p className="mt-3 text-xs text-muted">{acts ?? 0} acte(s) au catalogue du service{can(staff, ["admin", "direction"]) ? " — tarifs dans la gestion du service" : ""}.</p>
         </Card>

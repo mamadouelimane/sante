@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Badge, PageHeader } from "@/components/ui";
+import { Badge, Button, Card, Notice, PageHeader } from "@/components/ui";
+import { fillDemoServices } from "./demo-actions";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { todayISO } from "@/lib/format";
@@ -27,10 +28,21 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   for (const a of (adms ?? []) as unknown as { ward: { department_id: string | null } }[]) if (a.ward.department_id) hosp.set(a.ward.department_id, (hosp.get(a.ward.department_id) ?? 0) + 1);
   const poles = [...POLES, ...new Set(list.map((d) => d.pole ?? "Autres").filter((p) => !(POLES as readonly string[]).includes(p)))];
   const mine = list.find((d) => d.id === staff.department_id);
+  const demoAdmin = staff.role === "admin" && staff.clinic?.is_demo;
+  const { data: doctors } = demoAdmin ? await supabase.from("profiles").select("department_id").eq("active", true).in("role", ["medecin", "infirmier"]) : { data: [] };
+  const staffed = new Set((doctors ?? []).map((x) => x.department_id));
+  const empty = care.filter((d) => !staffed.has(d.id)).length;
   return (
     <>
       <PageHeader title="Services cliniques" subtitle={`${care.length} services de soins : chacun a son espace de travail — patients du jour, consultation, hospitalisés, bloc, examens de spécialité, équipe`} />
       <form className="mb-4 flex gap-2"><input name="q" defaultValue={sp.q ?? ""} placeholder="Chercher un service (ex. ophtalmologie, ORL)" className="w-80 rounded-lg border border-line px-3 py-2 text-sm" /><button className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white">Chercher</button></form>
+      {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
+      {sp.demo && <Notice tone="ok">{sp.demo} agent(s) de démonstration rattaché(s) à leur service.{Number(sp.reste) > 0 ? ` Il en reste ${sp.reste} à créer : relancez.` : " Tous les services de soins ont leur équipe."}</Notice>}
+      {demoAdmin && (empty > 0 || Number(sp.reste) > 0) && (
+        <Card title="Démonstration : équipes, unités et tarifs" className="mb-6">
+          <p className="mb-3 text-sm">{empty} service(s) de soins n&apos;ont encore aucun agent. Ce bouton crée des agents fictifs rattachés à leur service (un médecin, chef de service s&apos;il n&apos;y en a pas, et un(e) infirmier(e) pour les services qui hospitalisent), ainsi que les unités et des tarifs indicatifs pour les nouveaux services. Ces agents ne se connectent pas.</p>
+          <form action={fillDemoServices}><Button data-demo-equipes>Constituer les équipes de démonstration</Button></form>
+        </Card>)}
       {mine && <p className="mb-4 text-sm">Votre service : <Link className="font-semibold text-primary underline" href={`/services-cliniques/${mine.code}`}>{mine.name}</Link></p>}
       {poles.map((pole) => {
         const ds = list.filter((d) => (d.pole ?? "Autres") === pole);
