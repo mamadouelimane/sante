@@ -40,7 +40,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   ];
   return (
     <>
-      <PageHeader title="Protection des données personnelles" subtitle="Obligations de l'établissement au titre de la loi n° 2008-12 : registre, droits des personnes, violations" />
+      <PageHeader title="Protection des données personnelles" subtitle="Obligations de l'établissement au titre de la loi n° 2008-12 : registre, droits des personnes, violations"  actions={<a className="text-sm font-semibold text-primary" href="/securite/conformite/dossier">Dossier de conformité imprimable</a>} />
       {sp.ok && OK[sp.ok] && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <nav className="mb-6 flex flex-wrap gap-2 border-b border-line">{TABS.map(([k, l]) => <Link key={k} href={`?vue=${k}`} className={`-mb-px border-b-2 px-3 py-2 text-sm ${vue === k ? "border-primary font-semibold text-primary" : "border-transparent text-muted"}`}>{l}</Link>)}</nav>
