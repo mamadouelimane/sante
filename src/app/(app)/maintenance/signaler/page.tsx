@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Card, Field, Input, Notice, PageHeader, Select, Textarea } from "@/components/ui";
 import { Submit } from "@/components/submit";
 import { getStaff } from "@/lib/session";
@@ -19,6 +20,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <>
       <PageHeader title="Signaler une panne" subtitle="Un équipement, un local, l'électricité, l'eau, la climatisation… L'équipe technique est prévenue tout de suite." />
       {tech && <MaintenanceNav current="/maintenance/signaler" />}
+      <p className="mb-4 text-sm">Un dispositif médical a causé ou failli causer un incident pour un patient ? <Link className="font-semibold text-primary underline" href="/maintenance/materiovigilance/declarer">Déclarez-le en matériovigilance</Link>.</p>
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <Card className="max-w-2xl">
         <form action={reportIssue} className="flex flex-col gap-4">
