@@ -4,7 +4,7 @@ import { cx } from "@/components/ui";
 /** Navigation en rubriques, comme dans un logiciel de comptabilité : chaque rubrique ouvre ses écrans. */
 const GROUPS: { label: string; tabs: [string, string][] }[] = [
   { label: "Saisie", tabs: [["/comptabilite", "Tableau de bord"], ["/comptabilite/saisie", "Saisie par journal"], ["/comptabilite/ecritures", "Écritures"], ["/comptabilite/depenses", "Dépenses"]] },
-  { label: "Tiers", tabs: [["/comptabilite/lettrage", "Lettrage"], ["/comptabilite/recouvrement", "Recouvrement"], ["/comptabilite/depreciations", "Créances douteuses"]] },
+  { label: "Tiers", tabs: [["/comptabilite/tiers", "Comptes de tiers"], ["/comptabilite/lettrage", "Lettrage"], ["/comptabilite/recouvrement", "Recouvrement"], ["/comptabilite/depreciations", "Créances douteuses"]] },
   { label: "Éditions", tabs: [["/comptabilite/balance", "Balance"], ["/comptabilite/grand-livre", "Grand livre"]] },
   { label: "États financiers", tabs: [["/comptabilite/etats", "Bilan et flux"], ["/comptabilite/resultat", "Compte de résultat"], ["/comptabilite/couts", "Coût par séjour"], ["/comptabilite/consolidation", "Groupe"]] },
   { label: "Trésorerie", tabs: [["/comptabilite/tresorerie", "Trésorerie"], ["/comptabilite/previsions", "Prévision 13 semaines"], ["/comptabilite/rapprochement", "Rapprochement"]] },

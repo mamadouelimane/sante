@@ -51,7 +51,10 @@ export async function addDraftEntry(f: FormData) {
   if (!label) back(`erreur=${msg("Indiquez le libellé de l'écriture.")}`);
   const { data: j } = await supabase.from("account_journals").select("code, counterpart_account").eq("code", journal).eq("active", true).maybeSingle();
   if (!j) back(`erreur=${msg("Journal inconnu ou fermé.")}`);
-  const lines: { account: string; debit: number; credit: number; label: string | null; department_id: string | null }[] = [];
+  const lines: { account: string; debit: number; credit: number; label: string | null; department_id: string | null; third_party_id?: string | null; partner?: string | null }[] = [];
+  const codes = [...new Set(Array.from({ length: 10 }, (_, i) => str(f.get(`tiers_${i}`))?.split(" ")[0]).filter(Boolean))] as string[];
+  const { data: tiers } = codes.length ? await supabase.from("third_parties").select("id, code, name").in("code", codes) : { data: [] };
+  const tmap = new Map((tiers ?? []).map((t) => [t.code, t]));
   for (let i = 0; i < 10; i++) {
     const account = str(f.get(`account_${i}`))?.split(" ")[0] ?? null;
     const debit = Math.max(0, toInt(f.get(`debit_${i}`)));
@@ -59,7 +62,11 @@ export async function addDraftEntry(f: FormData) {
     if (!account && !debit && !credit) continue;
     if (!account) back(`erreur=${msg(`Ligne ${i + 1} : choisissez un compte.`)}`);
     if ((debit > 0) === (credit > 0)) back(`erreur=${msg(`Ligne ${i + 1} : saisissez soit un débit, soit un crédit.`)}`);
-    lines.push({ account: account!, debit, credit, label: str(f.get(`line_label_${i}`)), department_id: str(f.get(`department_${i}`)) });
+    const tc = str(f.get(`tiers_${i}`))?.split(" ")[0] ?? null;
+    const tp = tc ? tmap.get(tc) : null;
+    if (tc && !tp) back(`erreur=${msg(`Ligne ${i + 1} : tiers ${tc} inconnu.`)}`);
+    if (tp && !account!.startsWith("4")) back(`erreur=${msg(`Ligne ${i + 1} : un tiers ne se rattache qu'à un compte de la classe 4.`)}`);
+    lines.push({ account: account!, debit, credit, label: str(f.get(`line_label_${i}`)), department_id: str(f.get(`department_${i}`)), third_party_id: tp?.id ?? null, partner: tp?.name ?? null });
   }
   const sd = lines.reduce((s, l) => s + l.debit, 0), sc = lines.reduce((s, l) => s + l.credit, 0);
   // Journal de trésorerie : la contrepartie (caisse, banque) est équilibrée automatiquement.

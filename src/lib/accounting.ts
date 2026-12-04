@@ -65,3 +65,7 @@ export async function loadJournals(supabase: any, all = false): Promise<JournalD
   const rows = (data ?? []) as JournalDef[];
   return rows.length ? rows : Object.entries(JOURNALS).map(([code, label]) => ({ code, label, kind: "od", counterpart_account: null, active: true }));
 }
+
+export const TIERS_KIND: Record<string, string> = {
+  patient: "Patients", organisme: "Organismes et assurances", etat: "État et gratuités", fournisseur: "Fournisseurs", personnel: "Personnel", autre: "Autres tiers",
+};

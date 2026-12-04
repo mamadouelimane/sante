@@ -29,6 +29,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     supabase.from("departments").select("id, code, name").order("sort").order("name"),
     supabase.from("fiscal_periods").select("closed_at").eq("month", start).maybeSingle(),
   ]);
+  const { data: tiers } = await supabase.from("third_parties").select("code, name").eq("active", true).neq("kind", "patient").order("name").limit(2000);
   const entries = (data ?? []) as unknown as Entry[];
   const sum = (es: Entry[], k: "debit" | "credit") => es.reduce((s, e) => s + e.entry_lines.reduce((t, l) => t + Number(l[k]), 0), 0);
   const drafts = entries.filter((e) => e.status === "brouillon");
@@ -77,6 +78,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <Card title={`Nouvelle écriture — journal ${journal.code}`}>
           <span id="saisie" />
           <datalist id="accounts">{(accs ?? []).map((a) => <option key={a.number} value={`${a.number} ${a.label}`} />)}</datalist>
+          <datalist id="tiers">{(tiers ?? []).map((t) => <option key={t.code} value={`${t.code} ${t.name}`} />)}</datalist>
           <form action={addDraftEntry} data-form-saisie>
             <input type="hidden" name="journal" value={journal.code} /><input type="hidden" name="mois" value={mois} />
             <div className="grid gap-3 sm:grid-cols-[10rem_10rem_1fr]">
@@ -84,10 +86,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               <Field label="N° de pièce"><Input name="piece" placeholder="FAC-1024" /></Field>
               <Field label="Libellé"><Input name="label" required placeholder="Ex. Loyer de décembre" /></Field>
             </div>
-            <div className="mt-3 hidden gap-2 text-xs font-semibold text-muted sm:grid sm:grid-cols-[2fr_2fr_2fr_1fr_1fr]"><span>Compte</span><span>Libellé de la ligne</span><span>Service (analytique)</span><span>Débit</span><span>Crédit</span></div>
+            <div className="mt-3 hidden gap-2 text-xs font-semibold text-muted sm:grid sm:grid-cols-[2fr_2fr_2fr_2fr_1fr_1fr]"><span>Compte</span><span>Tiers (classe 4)</span><span>Libellé de la ligne</span><span>Service (analytique)</span><span>Débit</span><span>Crédit</span></div>
             {Array.from({ length: ROWS }, (_, i) => (
-              <div key={i} className="mt-2 grid gap-2 sm:grid-cols-[2fr_2fr_2fr_1fr_1fr]">
+              <div key={i} className="mt-2 grid gap-2 sm:grid-cols-[2fr_2fr_2fr_2fr_1fr_1fr]">
                 <Input name={`account_${i}`} list="accounts" placeholder="Compte" aria-label={`Compte ligne ${i + 1}`} />
+                <Input name={`tiers_${i}`} list="tiers" placeholder="Tiers" aria-label={`Tiers ligne ${i + 1}`} />
                 <Input name={`line_label_${i}`} aria-label={`Libellé ligne ${i + 1}`} />
                 <Select name={`department_${i}`} aria-label={`Service ligne ${i + 1}`} defaultValue=""><option value="">—</option>{(deps ?? []).map((d) => <option key={d.id} value={d.id}>{d.code ? `${d.code} — ` : ""}{d.name}</option>)}</Select>
                 <Input name={`debit_${i}`} inputMode="numeric" placeholder="0" aria-label={`Débit ligne ${i + 1}`} />
