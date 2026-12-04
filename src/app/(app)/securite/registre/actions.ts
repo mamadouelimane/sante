@@ -20,3 +20,14 @@ export async function verifyNow() {
   const { error } = await supabase.rpc("verify_ledger", {});
   redirect(`/securite/registre?${error ? `erreur=${encodeURIComponent(error.message)}` : "verifie=1"}`);
 }
+
+/** Re-scellement des documents dont l'empreinte ne correspond plus (nouvelle entrée ajoutée, rien n'est réécrit). */
+export async function resealLedger(f: FormData) {
+  await requireRole(["admin"]);
+  if (String(f.get("confirm") ?? "").trim().toUpperCase() !== "RESCELLER") redirect(`/securite/registre?erreur=${encodeURIComponent("Tapez RESCELLER pour confirmer.")}`);
+  const supabase = await createClient();
+  const { data, error } = await supabase.rpc("ledger_reseal", { p_reason: String(f.get("reason") ?? "") });
+  if (error) redirect(`/securite/registre?erreur=${encodeURIComponent(error.message)}`);
+  await supabase.rpc("verify_ledger", {});
+  redirect(`/securite/registre?rescelle=${data ?? 0}`);
+}

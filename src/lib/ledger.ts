@@ -68,4 +68,4 @@ export function merkleProof(hashes: string[], index: number) {
   return { root: lvl[0]?.toString("hex") ?? "", path };
 }
 
-export const OP_LABEL: Record<string, string> = { creation: "Création", modification: "Modification", inventaire: "Inventaire initial", suppression: "Suppression" };
+export const OP_LABEL: Record<string, string> = { creation: "Création", modification: "Modification", inventaire: "Inventaire initial", suppression: "Suppression", rescellement: "Re-scellement" };

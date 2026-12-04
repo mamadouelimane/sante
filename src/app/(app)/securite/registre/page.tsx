@@ -1,11 +1,11 @@
 import Link from "next/link";
-import { Badge, Card, Notice, PageHeader, Stat, Table, Td } from "@/components/ui";
+import { Badge, Card, Input, Notice, PageHeader, Stat, Table, Td } from "@/components/ui";
 import { Submit } from "@/components/submit";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr } from "@/lib/format";
 import { OP_LABEL } from "@/lib/ledger";
-import { sealAndAnchor, verifyNow } from "./actions";
+import { resealLedger, sealAndAnchor, verifyNow } from "./actions";
 
 export const metadata = { title: "Registre d'intégrité des dossiers" };
 
@@ -24,6 +24,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     supabase.from("ledger_entries").select("seq, at, kind, record_table, record_id, op, entry_hash, block_id").order("seq", { ascending: false }).limit(15),
     supabase.from("ledger_sources").select("record_table, label, kind").order("label"),
   ]);
+  const { data: reseals } = await supabase.from("ledger_reseals").select("id, at, reason, records, actor:profiles(full_name)").order("at", { ascending: false }).limit(10);
   const B = (blocks ?? []) as B[], v = ver as V | null;
   const label = new Map((sources ?? []).map((s) => [s.record_table, s.label]));
   const anchored = B.filter((b) => b.anchor_status === "soumis").length;
@@ -41,6 +42,20 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           {v.records_altered > 0 && <p>{v.records_altered} document(s) modifié(s) en dehors de l&apos;application :</p>}
           <ul className="mt-1 list-disc pl-5">{(v.details.documents ?? []).map((d) => <li key={d.table + d.id}>{d.libelle} · <Link className="underline" href={`/securite/registre/document?table=${d.table}&id=${d.id}`}>{d.id.slice(0, 8)}</Link> — {d.raison}</li>)}</ul>
         </div>))}
+      {sp.rescelle && <Notice tone="ok">{sp.rescelle} document(s) re-scellé(s) : une entrée « rescellement » a été ajoutée à la chaîne pour chacun.</Notice>}
+      {v && !v.ok && v.records_altered > 0 && !v.first_bad_seq && !v.first_bad_block && can(staff, ["admin"]) && (
+        <Card title="Re-sceller les documents signalés" className="mb-6">
+          <p className="text-sm">Si l&apos;écart vient d&apos;une évolution connue de l&apos;application (par exemple une colonne ajoutée à une table protégée) et non d&apos;une falsification, vous pouvez enregistrer l&apos;état actuel de ces documents. Rien n&apos;est effacé : chaque document reçoit une nouvelle entrée « rescellement » dans la chaîne, et l&apos;opération est tracée avec votre nom et le motif. Vérifiez d&apos;abord quelques documents de la liste.</p>
+          <form action={resealLedger} className="mt-3 flex flex-wrap items-end gap-2" data-form-rescellement>
+            <Input name="reason" placeholder="Motif (ex. ajout de colonnes au lot 154)" className="w-96" required />
+            <Input name="confirm" placeholder="Tapez RESCELLER" className="w-40" required />
+            <Submit variant="secondary">Re-sceller {v.records_altered} document(s)</Submit>
+          </form>
+        </Card>)}
+      {(reseals ?? []).length > 0 && (
+        <Card title="Re-scellements effectués" className="mb-6">
+          <ul className="text-sm" data-rescellements>{((reseals ?? []) as unknown as { id: string; at: string; reason: string; records: number; actor: { full_name: string } | null }[]).map((r) => <li key={r.id}>{dateTimeFr(r.at)} · {r.actor?.full_name} · {r.records} document(s) · {r.reason}</li>)}</ul>
+        </Card>)}
       <div className="mb-6 grid gap-4 sm:grid-cols-4" data-ledger-stats>
         <Stat label="Entrées dans la chaîne" value={(count ?? 0).toLocaleString("fr-FR")} hint={`${pending ?? 0} en attente du prochain bloc`} />
         <Stat label="Blocs scellés" value={B.length ? B[0].height : 0} hint={B[0] ? `dernier : ${dateTimeFr(B[0].created_at)}` : "aucun"} />
