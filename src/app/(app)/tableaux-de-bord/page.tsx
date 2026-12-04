@@ -39,6 +39,12 @@ export default async function Page() {
             <p className="mt-1 text-sm text-muted">Les cibles de l&apos;établissement et les objectifs de recettes de chaque service, qui servent de repère dans tous les tableaux de bord.</p>
           </Link>
         )}
+        {(dir || list.length > 0) && (
+          <Link href="/tableaux-de-bord/contrats" className="rounded-[var(--radius-card)] border border-line bg-surface p-5 transition hover:border-primary" data-board="contrats">
+            <div className="text-lg font-semibold">Contrats d&apos;objectifs des services</div>
+            <p className="mt-1 text-sm text-muted">Objectifs pondérés et moyens accordés à chaque service, double signature, relevés trimestriels et évaluation annuelle.</p>
+          </Link>
+        )}
       </div>
       <Card title={dir ? "Tableau de bord d'un service" : "Mes services"}>
         {list.length === 0 ? (

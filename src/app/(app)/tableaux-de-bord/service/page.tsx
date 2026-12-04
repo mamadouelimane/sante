@@ -48,7 +48,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <>
       <AutoRefresh seconds={120} />
       <PageHeader title={s.name} subtitle={`${s.pole ?? ""} · chef de service : ${s.head ?? "non désigné"} · major : ${s.major ?? "non désigné"}`}
-        actions={<>{can(staff, ["admin", "direction"]) && <LinkButton variant="secondary" href="/tableaux-de-bord/direction-generale">Direction générale</LinkButton>}<LinkButton variant="secondary" href={`/services/${s.id}`}>Fiche du service</LinkButton></>} />
+        actions={<>{can(staff, ["admin", "direction"]) && <LinkButton variant="secondary" href="/tableaux-de-bord/direction-generale">Direction générale</LinkButton>}<LinkButton variant="secondary" href={`/services/${s.id}`}>Fiche du service</LinkButton><LinkButton variant="secondary" href="/tableaux-de-bord/contrats">Contrat d&apos;objectifs</LinkButton></>} />
 
       <h2 className="mb-2 text-sm font-semibold text-muted">Aujourd&apos;hui</h2>
       <LiveStrip>
