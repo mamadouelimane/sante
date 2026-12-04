@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { clockMe } from "../rh/pointage/actions";
 import { Badge, Button, Card, Field, Input, LinkButton, Notice, PageHeader, Select, Stat, Table, Td } from "@/components/ui";
 import { getStaff } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
@@ -28,7 +29,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const list = ((slips ?? []) as unknown as { id: string; net: number; run: { month: string } }[]).sort((x, y) => y.run.month.localeCompare(x.run.month));
   return (
     <>
-      <PageHeader title="Mon espace" subtitle={`${staff.full_name} · ${e.matricule} · ${e.job_title}`} actions={<LinkButton variant="secondary" href="/mon-espace/signature">Ma signature électronique</LinkButton>} />
+      <PageHeader title="Mon espace" subtitle={`${staff.full_name} · ${e.matricule} · ${e.job_title}`} actions={<><form action={clockMe}><Button data-pointer>Pointer (arrivée / départ)</Button></form><LinkButton variant="secondary" href="/mon-espace/signature">Ma signature électronique</LinkButton></>} />
+      {sp.pointage && <Notice tone="ok"><span data-pointage-fait>{sp.pointage === "arrivee" ? "Arrivée pointée." : "Départ pointé."}</span></Notice>}
       {sp.ok && <Notice tone="ok">{OK[sp.ok] ?? "Enregistré."}</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <div className="mb-6 grid gap-4 sm:grid-cols-3">

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { cx } from "@/components/ui";
 
-const TABS = [["/rh", "Tableau de bord"], ["/rh/personnel", "Personnel"], ["/rh/planning", "Planning et gardes"], ["/rh/remplacements", "Remplacements"], ["/rh/conges", "Congés et absences"], ["/rh/paie", "Paie"], ["/rh/registre", "Registre des professionnels"], ["/rh/habilitations", "Habilitations"], ["/formation-continue?vue=conformite", "Formation continue"], ["/rh/parametres", "Paramètres de paie"]] as const;
+const TABS = [["/rh", "Tableau de bord"], ["/rh/personnel", "Personnel"], ["/rh/planning", "Planning et gardes"], ["/rh/pointage", "Pointage"], ["/rh/remplacements", "Remplacements"], ["/rh/conges", "Congés et absences"], ["/rh/paie", "Paie"], ["/rh/registre", "Registre des professionnels"], ["/rh/habilitations", "Habilitations"], ["/formation-continue?vue=conformite", "Formation continue"], ["/rh/parametres", "Paramètres de paie"]] as const;
 
 export function HrNav({ current }: { current: string }) {
   return (
