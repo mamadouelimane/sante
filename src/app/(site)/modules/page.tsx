@@ -3,8 +3,8 @@ import { PoleMark } from "@/components/site/chrome";
 import { CONNECTED, HOSPITAL, POLES, MODULES, NEXT, PATHS, PATH_COUNT, poleOf } from "@/lib/ecosystem";
 
 export const metadata = {
-  title: { absolute: "Écosystème numérique — Hôpital Ndamatou" },
-  description: "Les 12 applications métier de l'Hôpital Ndamatou et les parcours de chaque profession, sur la plateforme Gravity Santé.",
+  title: { absolute: "Écosystème numérique — Hôpital Excellence" },
+  description: "Les 12 applications métier de l'Hôpital Excellence et les parcours de chaque profession, sur la plateforme Gravity Santé.",
 };
 
 const SPACES = [

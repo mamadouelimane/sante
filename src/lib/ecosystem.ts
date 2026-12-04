@@ -1,6 +1,6 @@
-// Hôpital Ndamatou : pôles (signalétique), applications métier et parcours, pour la page d'accueil et /modules.
+// Hôpital Excellence : pôles (signalétique), applications métier et parcours, pour la page d'accueil et /modules.
 
-export const HOSPITAL = { name: "Hôpital Ndamatou", tagline: "Établissement de démonstration de la plateforme Gravity Santé" };
+export const HOSPITAL = { name: "Hôpital Excellence", tagline: "Établissement de démonstration de la plateforme Gravity Santé" };
 
 /** Pôles : une couleur et une lettre par pôle, comme sur les panneaux d'orientation. */
 export const POLES = [
@@ -65,7 +65,7 @@ export const MODULES: Module[] = [
   { code: "M11", pole: "admin", title: "Pilotage", subtitle: "Décider avec des chiffres à jour", href: "/pilotage",
     text: "Tableau de bord de la direction, prévisions d'affluence, de ruptures et d'épidémies, rapport DHIS2, indicateurs CSU, vue nationale.",
     parts: [["/pilotage", "Pilotage"], ["/previsions", "Prévisions"], ["/recherche", "Recherche en langage courant"], ["/rapports", "Rapports"], ["/pilotage/national", "Vue nationale"], ["/editions", "Éditions"]] },
-  { code: "M12", pole: "soutien", title: "Académie Ndamatou", subtitle: "Se former sur place", href: "/formation",
+  { code: "M12", pole: "soutien", title: "Académie Excellence", subtitle: "Se former sur place", href: "/formation",
     text: "Formations obligatoires par métier, sessions et attestations vérifiables, suivi des recyclages, aide sur chaque écran.",
     parts: [["/formation-continue", "Formation continue"], ["/formation", "Formation à l'outil"]] },
 ];

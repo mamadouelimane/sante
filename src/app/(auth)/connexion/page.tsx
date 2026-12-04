@@ -18,7 +18,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <Card>
       <ClearDeviceData />
-      <Link href="/bienvenue" className="mb-3 inline-block text-sm text-primary">← Hôpital Ndamatou</Link>
+      <Link href="/bienvenue" className="mb-3 inline-block text-sm text-primary">← Hôpital Excellence</Link>
       <h1 className="mb-4 text-lg font-bold">Connexion du personnel</h1>
       {sp.erreur && <Notice tone="danger">{sp.erreur === "bloque" ? `Trop de tentatives échouées : ce compte est bloqué pendant ${sp.min ?? 15} minute(s).` : ERR[sp.erreur] ?? sp.erreur}</Notice>}
       {sp.info === "confirmez-email" && <Notice tone="info">Compte créé. Confirmez votre email puis connectez-vous.</Notice>}

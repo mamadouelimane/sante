@@ -16,7 +16,7 @@ export function Logo() {
         <path d="M16 8h8v8h8v8h-8v8h-8v-8H8v-8h8z" fill="#fff" />
         <circle cx="20" cy="20" r="3.2" fill="#D3362B" />
       </svg>
-      <span><b>Hôpital Ndamatou</b><small>Gravity Santé</small></span>
+      <span><b>Hôpital Excellence</b><small>Gravity Santé</small></span>
     </Link>
   );
 }

@@ -3,8 +3,8 @@ import { PoleMark } from "@/components/site/chrome";
 import { HOSPITAL, JOURNEY, MODULES, POLES } from "@/lib/ecosystem";
 
 export const metadata = {
-  title: { absolute: "Hôpital Ndamatou — Soigner chaque patient, de l'accueil au retour chez soi" },
-  description: "Hôpital Ndamatou : 60 services en 8 pôles, un dossier unique par patient, rendez-vous en ligne, paiement mobile et suivi à domicile. Établissement de démonstration de Gravity Santé.",
+  title: { absolute: "Hôpital Excellence — Soigner chaque patient, de l'accueil au retour chez soi" },
+  description: "Hôpital Excellence : 60 services en 8 pôles, un dossier unique par patient, rendez-vous en ligne, paiement mobile et suivi à domicile. Établissement de démonstration de Gravity Santé.",
 };
 
 // Flèches du panneau d'orientation (rotation en degrés : 0 = tout droit)
@@ -44,7 +44,7 @@ export default function Page() {
       <section className="hero">
         <div className="site-wrap hero-grid">
           <div>
-            <h1>Bienvenue à l&apos;Hôpital Ndamatou</h1>
+            <h1>Bienvenue à l&apos;Hôpital Excellence</h1>
             <p className="hero-lead">Nous soignons chaque patient du premier rendez-vous jusqu&apos;au retour chez soi, avec un dossier unique partagé par toute l&apos;équipe.</p>
             <div className="hero-actions">
               <Link href="/portail" className="btn btn-ink">Prendre rendez-vous</Link>

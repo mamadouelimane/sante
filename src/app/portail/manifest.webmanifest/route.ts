@@ -2,7 +2,7 @@
 export const dynamic = "force-static";
 export function GET() {
   return Response.json({
-    name: "Mon espace santé — Hôpital Ndamatou",
+    name: "Mon espace santé — Hôpital Excellence",
     short_name: "Ma santé",
     description: "Résultats, ordonnances, rendez-vous, factures et messages avec votre équipe soignante.",
     id: "/portail/",

@@ -4,7 +4,7 @@ import { DOOR, DOOR_GROUPS, DOORS } from "@/lib/service-doors";
 import { WS } from "@/lib/workspaces";
 
 export const metadata = {
-  title: { absolute: "Accès du personnel — Hôpital Ndamatou" },
+  title: { absolute: "Accès du personnel — Hôpital Excellence" },
   description: "Choisissez votre service et connectez-vous : chaque agent arrive sur sa file de travail et ne voit que ce qui concerne son service.",
 };
 

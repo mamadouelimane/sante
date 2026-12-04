@@ -6,7 +6,7 @@ import "@fontsource/barlow-condensed/700.css";
 import "./site.css";
 import { SiteFooter, SiteHeader } from "@/components/site/chrome";
 
-/** Site public de l'Hôpital Ndamatou : page d'accueil et écosystème des modules. */
+/** Site public de l'Hôpital Excellence : page d'accueil et écosystème des modules. */
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="site">
