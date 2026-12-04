@@ -3,7 +3,7 @@ import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { todayISO } from "@/lib/format";
 import { ACCOUNTING } from "@/lib/types";
-import { JOURNALS } from "@/lib/accounting";
+import { loadJournals } from "@/lib/accounting";
 import { AccountingNav } from "../../nav";
 import { createEntry } from "../../actions";
 
@@ -14,9 +14,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   await requireRole(ACCOUNTING);
   const sp = await searchParams;
   const supabase = await createClient();
-  const [{ data: accs }, { data: deps }] = await Promise.all([
+  const [{ data: accs }, { data: deps }, journals] = await Promise.all([
     supabase.from("accounts").select("number, label").eq("active", true).order("number"),
     supabase.from("departments").select("id, code, name").order("sort").order("name"),
+    loadJournals(supabase),
   ]);
   return (
     <>
@@ -27,7 +28,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       <form action={createEntry}>
         <Card className="mb-4">
           <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="Journal"><Select name="journal" defaultValue="OD">{Object.entries(JOURNALS).map(([k, v]) => <option key={k} value={k}>{k} — {v}</option>)}</Select></Field>
+            <Field label="Journal"><Select name="journal" defaultValue="OD">{journals.map((j) => <option key={j.code} value={j.code}>{j.code} — {j.label}</option>)}</Select></Field>
             <Field label="Date"><Input type="date" name="entry_date" defaultValue={todayISO()} required /></Field>
             <Field label="Libellé"><Input name="label" required placeholder="Ex. Salaires d'octobre" /></Field>
           </div>

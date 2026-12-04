@@ -33,7 +33,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const link = e.source_id && SOURCE_LINK[e.source_type]?.(e.source_id);
   return (
     <>
-      <PageHeader title={`Écriture ${e.number ?? "(brouillon)"}`} subtitle={`${JOURNALS[e.journal]} · ${dateFr(e.entry_date)}`} />
+      <PageHeader title={`Écriture ${e.number ?? "(brouillon)"}`} subtitle={`${(JOURNALS[e.journal] ?? `Journal ${e.journal}`)} · ${dateFr(e.entry_date)}`} />
       <AccountingNav current="/comptabilite/ecritures" />
       {sp.ok && <Notice tone="ok">{sp.ok === "contrepassee" ? "Contre-passation enregistrée et validée." : "Écriture enregistrée et validée."}</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}

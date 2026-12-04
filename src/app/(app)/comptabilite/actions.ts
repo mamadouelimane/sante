@@ -44,7 +44,7 @@ export async function createEntry(f: FormData) {
   const journal = String(f.get("journal") ?? "OD");
   const back = (e: string) => redirect(`/comptabilite/ecritures/nouvelle?erreur=${msg(e)}`);
   if (!label || !d) back("Indiquez la date et le libellé de l'écriture.");
-  if (!["OD", "CA", "BQ", "MM", "AC", "VT"].includes(journal)) back("Journal inconnu.");
+  if (!/^[A-Z0-9]{2,4}$/.test(journal)) back("Journal inconnu.");
   const lines: { account: string; debit: number; credit: number; label: string | null; department_id: string | null }[] = [];
   for (let i = 0; i < 12; i++) {
     const account = str(f.get(`account_${i}`))?.split(" ")[0] ?? null;

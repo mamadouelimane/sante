@@ -1,16 +1,32 @@
 import Link from "next/link";
 import { cx } from "@/components/ui";
 
-const TABS = [["/comptabilite", "Tableau de bord"], ["/comptabilite/ecritures", "Écritures"], ["/comptabilite/depenses", "Dépenses"], ["/comptabilite/balance", "Balance"],
-  ["/comptabilite/grand-livre", "Grand livre"], ["/comptabilite/resultat", "Compte de résultat"], ["/comptabilite/etats", "États financiers"], ["/comptabilite/budget", "Budget"], ["/comptabilite/depense-publique", "Dépense publique"], ["/comptabilite/tresorerie", "Trésorerie"], ["/comptabilite/previsions", "Prévision 13 semaines"], ["/comptabilite/recouvrement", "Recouvrement"], ["/comptabilite/rapprochement", "Rapprochement"], ["/comptabilite/lettrage", "Lettrage"], ["/comptabilite/depreciations", "Créances douteuses"], ["/comptabilite/immobilisations", "Immobilisations"], ["/comptabilite/stocks", "Stocks"], ["/comptabilite/couts", "Coût par séjour"], ["/comptabilite/periodes", "Clôtures"], ["/comptabilite/exercices", "Exercices"], ["/comptabilite/consolidation", "Groupe"], ["/comptabilite/plan", "Plan comptable"]] as const;
+/** Navigation en rubriques, comme dans un logiciel de comptabilité : chaque rubrique ouvre ses écrans. */
+const GROUPS: { label: string; tabs: [string, string][] }[] = [
+  { label: "Saisie", tabs: [["/comptabilite", "Tableau de bord"], ["/comptabilite/saisie", "Saisie par journal"], ["/comptabilite/ecritures", "Écritures"], ["/comptabilite/depenses", "Dépenses"]] },
+  { label: "Tiers", tabs: [["/comptabilite/lettrage", "Lettrage"], ["/comptabilite/recouvrement", "Recouvrement"], ["/comptabilite/depreciations", "Créances douteuses"]] },
+  { label: "Éditions", tabs: [["/comptabilite/balance", "Balance"], ["/comptabilite/grand-livre", "Grand livre"]] },
+  { label: "États financiers", tabs: [["/comptabilite/etats", "Bilan et flux"], ["/comptabilite/resultat", "Compte de résultat"], ["/comptabilite/couts", "Coût par séjour"], ["/comptabilite/consolidation", "Groupe"]] },
+  { label: "Trésorerie", tabs: [["/comptabilite/tresorerie", "Trésorerie"], ["/comptabilite/previsions", "Prévision 13 semaines"], ["/comptabilite/rapprochement", "Rapprochement"]] },
+  { label: "Budget et patrimoine", tabs: [["/comptabilite/budget", "Budget"], ["/comptabilite/depense-publique", "Dépense publique"], ["/comptabilite/immobilisations", "Immobilisations"], ["/comptabilite/stocks", "Stocks"]] },
+  { label: "Clôture et paramètres", tabs: [["/comptabilite/periodes", "Clôtures"], ["/comptabilite/exercices", "Exercices"], ["/comptabilite/journaux", "Journaux"], ["/comptabilite/plan", "Plan comptable"]] },
+];
 
 export function AccountingNav({ current }: { current: string }) {
+  const group = GROUPS.find((g) => g.tabs.some(([h]) => h === current)) ?? GROUPS[0];
   return (
-    <div className="mb-6 flex gap-1 overflow-x-auto border-b border-line">
-      {TABS.map(([href, label]) => (
-        <Link key={href} href={href} className={cx("whitespace-nowrap border-b-2 px-4 py-2 text-sm font-semibold", href === current ? "border-primary text-primary" : "border-transparent text-muted hover:text-ink")}>{label}</Link>
-      ))}
-    </div>
+    <nav className="mb-6 print:hidden" data-compta-nav>
+      <div className="flex gap-1 overflow-x-auto rounded-lg bg-primary-soft p-1">
+        {GROUPS.map((g) => (
+          <Link key={g.label} href={g.tabs[0][0]} className={cx("whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-semibold", g === group ? "bg-surface text-primary shadow-sm" : "text-muted hover:text-ink")}>{g.label}</Link>
+        ))}
+      </div>
+      <div className="mt-2 flex gap-1 overflow-x-auto border-b border-line">
+        {group.tabs.map(([href, label]) => (
+          <Link key={href} href={href} className={cx("whitespace-nowrap border-b-2 px-4 py-2 text-sm font-semibold", href === current ? "border-primary text-primary" : "border-transparent text-muted hover:text-ink")}>{label}</Link>
+        ))}
+      </div>
+    </nav>
   );
 }
 

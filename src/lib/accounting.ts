@@ -51,3 +51,17 @@ export function period(sp: { du?: string; au?: string }) {
 export function monthLabel(m: string) {
   return new Date(m + "T12:00:00Z").toLocaleDateString("fr-FR", { month: "long", year: "numeric", timeZone: "UTC" });
 }
+
+export type JournalDef = { code: string; label: string; kind: string; counterpart_account: string | null; active: boolean };
+export const JOURNAL_KIND: Record<string, string> = {
+  ventes: "Ventes", achats: "Achats", tresorerie: "Trésorerie", od: "Opérations diverses", a_nouveaux: "À-nouveaux", situation: "Situation (extra-comptable)",
+};
+/** Journaux paramétrés de l'établissement (les journaux historiques servent de repli). */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export async function loadJournals(supabase: any, all = false): Promise<JournalDef[]> {
+  let q = supabase.from("account_journals").select("code, label, kind, counterpart_account, active").order("sort").order("code");
+  if (!all) q = q.eq("active", true);
+  const { data } = await q;
+  const rows = (data ?? []) as JournalDef[];
+  return rows.length ? rows : Object.entries(JOURNALS).map(([code, label]) => ({ code, label, kind: "od", counterpart_account: null, active: true }));
+}
