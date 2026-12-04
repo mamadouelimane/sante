@@ -17,6 +17,7 @@ export async function saveMessaging(f: FormData) {
     mode: String(f.get("mode") ?? "simulation"), channel: String(f.get("channel") ?? "sms"), endpoint: str(f.get("endpoint")),
     sender: str(f.get("sender")), hours_before: toInt(f.get("hours_before"), 36), template,
     satisfaction_enabled: f.get("satisfaction_enabled") === "1",
+    patient_channel_choice: f.get("patient_channel_choice") === "1",
     care_kinds: f.getAll("care_kinds").map(String).filter((k) => ["vaccin", "cpn", "suivi", "resultat"].includes(k)),
     send_from: toInt(f.get("send_from"), 8), send_until: toInt(f.get("send_until"), 20),
     turn_notice: f.get("turn_notice") === "1", turn_rank: Math.min(10, Math.max(1, toInt(f.get("turn_rank"), 2))),
