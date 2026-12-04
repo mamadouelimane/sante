@@ -1,0 +1,4 @@
+export const STAGE: Record<string, [string, "neutral" | "info" | "warn" | "ok" | "danger"]> = { recue: ["Reçue", "neutral"], preselection: ["Présélection", "info"], entretien: ["Entretien", "warn"], retenue: ["Retenue", "ok"], refusee: ["Refusée", "danger"] };
+export const RATING: Record<string, string> = { insuffisant: "Insuffisant", a_ameliorer: "À améliorer", satisfaisant: "Satisfaisant", tres_bien: "Très bien", excellent: "Excellent" };
+export const TRAINEE: Record<string, string> = { interne: "Interne", resident: "Médecin en spécialisation (DES)", externe: "Externe", etudiant_infirmier: "Étudiant(e) infirmier(e)", etudiant_sage_femme: "Étudiante sage-femme", stagiaire: "Stagiaire" };
+export const CONTRACT: Record<string, string> = { cdi: "CDI", cdd: "CDD", vacation: "Vacation", stage: "Stage" };
