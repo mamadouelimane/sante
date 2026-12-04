@@ -1,4 +1,4 @@
-export const POLES = ["Urgences et soins critiques", "Médecine", "Chirurgie", "Mère et enfant", "Plateau médico-technique", "Santé publique", "Soutien et logistique", "Administration"] as const;
+export const POLES = ["Urgences et soins critiques", "Médecine", "Chirurgie", "Mère et enfant", "Plateau médico-technique", "Rééducation et soins de support", "Santé publique", "Soutien et logistique", "Administration"] as const;
 export const DEPT_KIND: Record<string, string> = {
   clinique: "Service clinique", chirurgie: "Service chirurgical", mere_enfant: "Mère et enfant", critique: "Soins critiques",
   medico_technique: "Médico-technique", ambulatoire: "Ambulatoire", soutien: "Soutien", administration: "Administration",
