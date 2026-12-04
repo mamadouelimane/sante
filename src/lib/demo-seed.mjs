@@ -574,7 +574,7 @@ export async function seedDemo(opts) {
   log(`équipe fictive : ${await q(db.rpc("seed_demo_staff", { p_clinic: clinic }), "équipe fictive")}`);
   log(`modules des lots 158 à 182 : ${await q(db.rpc("seed_demo_recent", { p_clinic: clinic }), "modules récents (2)")}`);
   await q(db.rpc("seed_demo_services", { p_clinic: clinic }), "tarifs et unités des nouveaux services");
-  for (const f of ["seed_demo_maintenance", "seed_demo_regulatory", "seed_demo_energy", "seed_demo_rounds", "seed_demo_vigilance"]) await q(db.rpc(f, { p_clinic: clinic }), `services techniques (${f})`);
+  for (const f of ["seed_demo_maintenance", "seed_demo_regulatory", "seed_demo_energy", "seed_demo_rounds", "seed_demo_vigilance", "seed_demo_laundry", "seed_demo_kitchen", "seed_demo_waste", "seed_demo_porter"]) await q(db.rpc(f, { p_clinic: clinic }), `services techniques (${f})`);
   const teams = await seedDemoTeams(db, clinic, { limit: 500, domain: DOMAIN });
   log(`équipes des services : ${teams.created} agent(s) de démonstration`);
   log(`Établissement de démonstration prêt : ${NAME}`);
