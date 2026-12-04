@@ -31,6 +31,7 @@ export const NAV: { href: string; label: string; icon: string; roles: Role[] }[]
   { href: "/sante-mentale", label: "Santé mentale", icon: "☁", roles: ["admin", "medecin", "infirmier"] },
   { href: "/reeducation", label: "Rééducation", icon: "♿", roles: ["admin", "medecin", "infirmier", "direction", "qualite"] },
   { href: "/chevet", label: "Chevet (mobile)", icon: "▣", roles: ["admin", "medecin", "infirmier"] },
+  { href: "/visite-guidee", label: "Visite guidée", icon: "➜", roles: ["admin", "medecin", "infirmier", "accueil", "labo", "caisse", "pharmacie", "direction", "imagerie", "technique", "comptable", "rh", "achats", "qualite", "secretariat", "communication", "archives"] },
   { href: "/maternite", label: "Mère et enfant", icon: "♀", roles: ["admin", "medecin", "infirmier", "direction"] },
   { href: "/banque-de-sang", label: "Banque de sang", icon: "◉", roles: ["admin", "labo", "medecin", "infirmier", "direction"] },
   { href: "/dialyse", label: "Hémodialyse", icon: "≈", roles: ["admin", "medecin", "infirmier", "direction"] },

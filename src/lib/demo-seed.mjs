@@ -571,6 +571,7 @@ export async function seedDemo(opts) {
   log(`modules récents : ${await q(db.rpc("seed_demo_modules", { p_clinic: clinic }), "modules récents")}`);
   log(`tableaux de bord : ${await q(db.rpc("seed_demo_dashboards", { p_clinic: clinic }), "tableaux de bord")}`);
   log(`équipe fictive : ${await q(db.rpc("seed_demo_staff", { p_clinic: clinic }), "équipe fictive")}`);
+  log(`modules des lots 158 à 182 : ${await q(db.rpc("seed_demo_recent", { p_clinic: clinic }), "modules récents (2)")}`);
   log(`Établissement de démonstration prêt : ${NAME}`);
   log(`Connexion : demo@${DOMAIN}, puis « Voir l'application en tant que » pour changer de rôle. Autres comptes (même mot de passe) : demo.<rôle>@${DOMAIN}.`);
   return { clinic, login: `demo@${DOMAIN}` };
