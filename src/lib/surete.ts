@@ -1,0 +1,3 @@
+export const SEC_KIND: Record<string, string> = { agression_physique: "Agression physique", agression_verbale: "Agression verbale ou menaces", vol: "Vol", intrusion: "Intrusion", degradation: "Dégradation", fugue: "Fugue d'un patient", objet_suspect: "Objet ou colis suspect", incendie: "Départ de feu", autre: "Autre" };
+export const SEVERITY: Record<string, [string, "neutral" | "warn" | "danger"]> = { mineur: ["Mineur", "neutral"], serieux: ["Sérieux", "warn"], grave: ["Grave", "danger"] };
+export const HOLDER: Record<string, string> = { personnel: "Personnel", prestataire: "Prestataire", stagiaire: "Stagiaire", visiteur: "Visiteur" };
