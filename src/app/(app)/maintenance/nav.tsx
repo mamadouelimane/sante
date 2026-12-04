@@ -10,7 +10,7 @@ const GROUPS: { label: string; tabs: [string, string][] }[] = [
   { label: "Pilotage", tabs: [["/maintenance/indicateurs", "Indicateurs"], ["/maintenance/contrats", "Contrats"], ["/maintenance/pieces", "Pièces détachées"]] },
 ];
 /** Écrans livrés (les autres rubriques apparaissent au fur et à mesure des lots). */
-const READY = new Set(["/maintenance", "/maintenance/signaler", "/maintenance/equipements", "/maintenance/echeancier", "/maintenance/contrats", "/maintenance/pieces", "/maintenance/indicateurs", "/maintenance/renouvellement"]);
+const READY = new Set(["/maintenance", "/maintenance/signaler", "/maintenance/equipements", "/maintenance/echeancier", "/maintenance/contrats", "/maintenance/pieces", "/maintenance/indicateurs", "/maintenance/renouvellement", "/maintenance/controles"]);
 const built = (href: string) => READY.has(href);
 
 export function MaintenanceNav({ current }: { current: string }) {
