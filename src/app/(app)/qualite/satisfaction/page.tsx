@@ -21,7 +21,7 @@ export default async function Page() {
   type C = { id: string; answered_at: string; score: number; recommend: boolean | null; comment: string | null };
   return (
     <>
-      <PageHeader title="Satisfaction des patients" subtitle="Questionnaire envoyé par SMS après chaque consultation · 90 derniers jours" />
+      <PageHeader title="Satisfaction des patients" subtitle="Questionnaire envoyé par SMS après chaque consultation · 90 derniers jours" actions={<><Link className="text-sm text-primary" href="/qualite/satisfaction/services">Papier et borne, par service</Link><Link className="text-sm text-primary" href="/qualite/satisfaction/saisie">Saisir un questionnaire</Link></>} />
       <QualityNav current="/qualite/satisfaction" full />
       {!settings?.satisfaction_enabled && <Notice tone="info">L&apos;envoi du questionnaire n&apos;est pas activé. <Link className="text-primary" href="/parametres/messages">Paramètres › Rappels SMS</Link></Notice>}
       <div className="mb-6 grid gap-4 sm:grid-cols-4" data-stats>
