@@ -82,7 +82,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           </Card>))}</div>
       ) : (
         <>
-        {tour.steps.some((x) => x[3]) && <p className="mb-3 text-sm" data-duree>Durée prévue : {tour.steps.reduce((t, x) => t + (x[3] ?? 0), 0)} minutes, questions comprises à la fin. Cette page s&apos;imprime comme aide-mémoire.</p>}
+        {tour.steps.some((x) => x[3]) && <p className="mb-3 text-sm" data-duree>Durée prévue : {tour.steps.reduce((t, x) => t + (x[3] ?? 0), 0)} minutes, puis les questions. Cette page s&apos;imprime comme aide-mémoire.</p>}
         <ol className="grid gap-3" data-etapes>{tour.steps.map(([href, title, show, minutes], i) => (
           <li key={href} className="flex gap-3 rounded-[var(--radius-card)] border border-line bg-surface p-4">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-white">{i + 1}</span>
