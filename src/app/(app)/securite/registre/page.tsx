@@ -17,7 +17,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const sp = await searchParams;
   const supabase = await createClient();
   const [{ count }, { count: pending }, { data: blocks }, { data: ver }, { data: recent }, { data: sources }] = await Promise.all([
-    supabase.from("ledger_entries").select("id", { count: "exact", head: true }),
+    supabase.from("ledger_entries").select("id", { count: "estimated", head: true }),
     supabase.from("ledger_entries").select("id", { count: "exact", head: true }).is("block_id", null),
     supabase.from("ledger_blocks").select("*").order("height", { ascending: false }).limit(30),
     supabase.from("ledger_verifications").select("*").order("at", { ascending: false }).limit(1).maybeSingle(),

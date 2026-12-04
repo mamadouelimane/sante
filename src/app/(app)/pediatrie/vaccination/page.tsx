@@ -24,11 +24,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const { data: kidsRaw } = await supabase.from("patients").select("id, first_name, last_name, file_number, birth_date, sex, phone")
     .is("deceased_at", null).or(`birth_date.gte.${born5},and(sex.eq.F,birth_date.gte.${born14},birth_date.lte.${born9})`).limit(3000);
   const kids = (kidsRaw ?? []) as K[];
-  const given: (Given & { patient_id: string })[] = [];
-  for (let i = 0; i < kids.length; i += 150) {
-    const { data } = await supabase.from("vaccinations").select("patient_id, vaccine, dose, given_on").in("patient_id", kids.slice(i, i + 150).map((k) => k.id));
-    given.push(...((data ?? []) as typeof given));
-  }
+  // lots de 150 enfants lus en parallèle (et non l'un après l'autre)
+  const chunks = Array.from({ length: Math.ceil(kids.length / 150) }, (_, i) => kids.slice(i * 150, i * 150 + 150).map((k) => k.id));
+  const given = (await Promise.all(chunks.map((ids) => supabase.from("vaccinations").select("patient_id, vaccine, dose, given_on").in("patient_id", ids))))
+    .flatMap((r) => (r.data ?? []) as (Given & { patient_id: string })[]);
   // date de la dernière relance seulement (le contenu des messages reste réservé à l'accueil et à la direction)
   const { data: sent } = await createServiceClient().from("outbound_messages").select("patient_id, created_at").eq("clinic_id", staff.clinic_id).eq("kind", "rappel_vaccin").gte("created_at", new Date(Date.now() - 30 * 86_400_000).toISOString()).order("created_at", { ascending: false });
   const lastSent = new Map<string, string>(); for (const s of sent ?? []) if (!lastSent.has(s.patient_id as string)) lastSent.set(s.patient_id as string, s.created_at as string);
