@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Button, Card, Field, Input, Notice, PageHeader, Select, Table, Td } from "@/components/ui";
+import { Button, Card, Field, Input, LinkButton, Notice, PageHeader, Select, Table, Td } from "@/components/ui";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { fcfa } from "@/lib/format";
@@ -25,7 +25,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const tot = (k: keyof Row) => rows.reduce((s, r) => s + Number(r[k]), 0);
   return (
     <>
-      <PageHeader title="Comptes de tiers" subtitle="Comptes auxiliaires des patients, organismes, fournisseurs et personnel : balance des tiers et extrait de compte de chacun" />
+      <PageHeader title="Comptes de tiers" subtitle="Comptes auxiliaires des patients, organismes, fournisseurs et personnel : balance des tiers et extrait de compte de chacun"
+        actions={<LinkButton variant="secondary" href={`/comptabilite/editions?edition=balance_tiers&type=${kind}&du=${du}&au=${au}`}>Imprimer ou exporter</LinkButton>} />
       <AccountingNav current="/comptabilite/tiers" />
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <div className="mb-3 flex flex-wrap gap-1 print:hidden" data-tiers-types>
