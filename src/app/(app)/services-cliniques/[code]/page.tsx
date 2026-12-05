@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { dateFr, fullName, timeFr, todayISO } from "@/lib/format";
 import { SPECIALTIES } from "@/lib/specialty-forms";
 import { SERVICE_ROLES, SPACES } from "@/lib/service-spaces";
+import { KIND_LABEL, PROGRAMS, SERVICE_PROGRAMS } from "@/lib/care-programs";
 import { callPatient } from "../../opd/actions";
 
 export const metadata = { title: "Espace du service" };
@@ -99,6 +100,16 @@ export default async function Page({ params }: { params: Promise<{ code: string 
               <ul className="text-sm" data-suivis>{late.slice(0, 10).map((x, i) => <li key={i}><Link className="text-primary" href={`/patients/${x.patient_id}`}>{x.first_name} {x.last_name}</Link> <span className="text-muted">· {SPECIALTIES[x.specialty]?.forms.find((f) => f.key === x.form)?.label ?? x.form} · {x.days_late} j de retard</span></li>)}</ul>
             </>)}
           </Card>)}
+        {(SERVICE_PROGRAMS[d.code] ?? []).length > 0 && (
+          <Card title="Programmes de soins du service">
+            <ul className="flex flex-col gap-2 text-sm" data-programmes>
+              {(SERVICE_PROGRAMS[d.code] ?? []).map((k) => PROGRAMS[k]).filter(Boolean).map((p) => (
+                <li key={p.key}><Badge tone={p.kind === "suivi" ? "info" : p.kind === "parcours" ? "warn" : "ok"}>{KIND_LABEL[p.kind]}</Badge>{" "}
+                  <Link className="font-semibold text-primary" href={`/services-cliniques/${d.code}/programmes/${p.key}`}>{p.title}</Link> <span className="text-xs text-muted">· {p.summary}</span></li>
+              ))}
+            </ul>
+          </Card>
+        )}
         <Card title="Outils du service">
           <ul className="grid gap-2 text-sm sm:grid-cols-2" data-outils>
             {space.tools.map((t) => <li key={t.href}><Link className="text-primary underline" href={t.href}>{t.label}</Link></li>)}
