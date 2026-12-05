@@ -6,7 +6,8 @@ import { createClient } from "@/lib/supabase/server";
 import { dateFr, fullName, timeFr, todayISO } from "@/lib/format";
 import { SPECIALTIES } from "@/lib/specialty-forms";
 import { SERVICE_ROLES, SPACES } from "@/lib/service-spaces";
-import { KIND_LABEL, PROGRAMS, SERVICE_PROGRAMS } from "@/lib/care-programs";
+import { KIND_LABEL } from "@/lib/care-programs";
+import { loadPrograms } from "@/lib/care-programs-store";
 import { callPatient } from "../../opd/actions";
 
 export const metadata = { title: "Espace du service" };
@@ -21,6 +22,7 @@ export default async function Page({ params }: { params: Promise<{ code: string 
   const { data: d } = await supabase.from("departments").select("id, code, name, pole, location, phone, head:profiles!departments_head_id_fkey(id, full_name), nurse:profiles!departments_nurse_manager_id_fkey(full_name)").eq("code", code.toUpperCase()).maybeSingle();
   if (!d) notFound();
   const space = SPACES[d.code] ?? { specialties: [], tools: [] };
+  const programs = (await loadPrograms(supabase)).forService(d.code);
   const today = todayISO();
   const since = new Date(Date.now() - 30 * 864e5).toISOString();
   const in7 = new Date(Date.now() + 7 * 864e5).toISOString();
@@ -100,10 +102,11 @@ export default async function Page({ params }: { params: Promise<{ code: string 
               <ul className="text-sm" data-suivis>{late.slice(0, 10).map((x, i) => <li key={i}><Link className="text-primary" href={`/patients/${x.patient_id}`}>{x.first_name} {x.last_name}</Link> <span className="text-muted">· {SPECIALTIES[x.specialty]?.forms.find((f) => f.key === x.form)?.label ?? x.form} · {x.days_late} j de retard</span></li>)}</ul>
             </>)}
           </Card>)}
-        {(SERVICE_PROGRAMS[d.code] ?? []).length > 0 && (
-          <Card title="Programmes de soins du service">
+        {(programs.length > 0 || can(staff, ["admin", "medecin"])) && (
+          <Card title="Programmes de soins du service" actions={can(staff, ["admin", "medecin"]) ? <Link className="text-sm font-semibold text-primary" href={`/services-cliniques/${d.code}/programmes/parametrer`} data-parametrer>Paramétrer</Link> : undefined}>
             <ul className="flex flex-col gap-2 text-sm" data-programmes>
-              {(SERVICE_PROGRAMS[d.code] ?? []).map((k) => PROGRAMS[k]).filter(Boolean).map((p) => (
+              {programs.length === 0 && <li className="text-muted">Aucun programme : créez le premier depuis « Paramétrer ».</li>}
+              {programs.map((p) => (
                 <li key={p.key}><Badge tone={p.kind === "suivi" ? "info" : p.kind === "parcours" ? "warn" : "ok"}>{KIND_LABEL[p.kind]}</Badge>{" "}
                   <Link className="font-semibold text-primary" href={`/services-cliniques/${d.code}/programmes/${p.key}`}>{p.title}</Link> <span className="text-xs text-muted">· {p.summary}</span></li>
               ))}

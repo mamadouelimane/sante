@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/session";
 import { str } from "@/lib/format";
-import { PROGRAMS, type Followup, type Pathway } from "@/lib/care-programs";
+import type { Followup, Pathway } from "@/lib/care-programs";
+import { loadPrograms } from "@/lib/care-programs-store";
 
 const dec = (v: FormDataEntryValue | null) => { const s = String(v ?? "").trim().replace(",", "."); if (s === "") return null; const n = Number(s); return Number.isFinite(n) ? n : NaN; };
 const go = (path: string, error: { message: string } | null, ok: string): never => {
@@ -12,10 +13,10 @@ const go = (path: string, error: { message: string } | null, ok: string): never 
   revalidatePath(path); redirect(`${path}?ok=${ok}`);
 };
 const pathOf = (code: string, key: string) => `/services-cliniques/${code}/programmes/${key}`;
-function program<T extends "suivi" | "parcours">(key: string, kind: T) {
-  const p = PROGRAMS[key];
+async function program<T extends "suivi" | "parcours">(key: string, kind: T) {
+  const p = (await loadPrograms(await createClient())).all[key];
   if (!p || p.kind !== kind) throw new Error("Programme inconnu");
-  return p as T extends "suivi" ? Followup : Pathway;
+  return p as unknown as T extends "suivi" ? Followup : Pathway;
 }
 async function patientId(f: FormData, path: string) {
   const file = str(f.get("file_number"));
@@ -27,7 +28,7 @@ async function patientId(f: FormData, path: string) {
 /** Mettre un patient sous suivi, avec ses cibles. */
 export async function startFollowup(code: string, key: string, f: FormData) {
   await requireRole(["admin", "medecin"]);
-  const p = program(key, "suivi"); const path = pathOf(code, key);
+  const p = await program(key, "suivi"); const path = pathOf(code, key);
   const pid = await patientId(f, path);
   const targets: Record<string, number> = {};
   for (const m of p.metrics) { const v = dec(f.get(`t_${m.key}`)); if (Number.isNaN(v)) go(path, { message: `Cible « ${m.label} » illisible.` }, ""); if (v != null) targets[m.key] = v!; }
@@ -38,7 +39,7 @@ export async function startFollowup(code: string, key: string, f: FormData) {
 
 export async function addMeasure(code: string, key: string, followupId: string, f: FormData) {
   await requireRole(["admin", "medecin", "infirmier"]);
-  const p = program(key, "suivi"); const path = pathOf(code, key);
+  const p = await program(key, "suivi"); const path = pathOf(code, key);
   const values: Record<string, number> = {};
   for (const m of p.metrics) { const v = dec(f.get(`m_${m.key}`)); if (Number.isNaN(v)) go(path, { message: `Valeur « ${m.label} » illisible.` }, ""); if (v != null) values[m.key] = v!; }
   if (!Object.keys(values).length) go(path, { message: "Saisissez au moins une mesure." }, "");
@@ -55,7 +56,7 @@ export async function closeFollowup(code: string, key: string, followupId: strin
 /** Parcours : inscription, intervention, résultat. */
 export async function addProcedure(code: string, key: string, f: FormData) {
   await requireRole(["admin", "medecin"]);
-  const p = program(key, "parcours"); const path = pathOf(code, key);
+  const p = await program(key, "parcours"); const path = pathOf(code, key);
   const pid = await patientId(f, path);
   const pre = dec(f.get("pre_value"));
   if (Number.isNaN(pre)) go(path, { message: "Valeur avant l'intervention illisible." }, "");
@@ -67,7 +68,7 @@ export async function addProcedure(code: string, key: string, f: FormData) {
 
 export async function recordProcedure(code: string, key: string, id: string, f: FormData) {
   const staff = await requireRole(["admin", "medecin"]);
-  const p = program(key, "parcours"); const path = pathOf(code, key);
+  const p = await program(key, "parcours"); const path = pathOf(code, key);
   const supabase = await createClient();
   const step = String(f.get("step") ?? "");
   if (step === "annuler") { const { error } = await supabase.from("care_procedures").update({ status: "annule" }).eq("id", id); go(path, error, "annule"); }

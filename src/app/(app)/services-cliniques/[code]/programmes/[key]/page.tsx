@@ -5,7 +5,8 @@ import { Submit } from "@/components/submit";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateFr, fullName, todayISO } from "@/lib/format";
-import { KIND_LABEL, PROGRAMS, SERVICE_PROGRAMS, band, fmt, readPath, type Followup, type Pathway, type Screening } from "@/lib/care-programs";
+import { KIND_LABEL, band, fmt, readPath, type Followup, type Pathway, type Screening } from "@/lib/care-programs";
+import { loadPrograms } from "@/lib/care-programs-store";
 import { addMeasure, addProcedure, closeFollowup, recordProcedure, startFollowup } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -15,17 +16,16 @@ const OK: Record<string, string> = {
 type Pt = { id: string; first_name: string; last_name: string; file_number: string; phone?: string | null };
 const pc = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)} %` : "—");
 
-export async function generateMetadata({ params }: { params: Promise<{ key: string }> }) {
-  return { title: PROGRAMS[(await params).key]?.title ?? "Programme de soins" };
-}
+export const metadata = { title: "Programme de soins" };
 
 /** Programme de soins d'une spécialité : suivi chronique, parcours d'intervention ou dépistage. */
 export default async function Page({ params, searchParams }: { params: Promise<{ code: string; key: string }>; searchParams: Promise<Record<string, string>> }) {
   const staff = await requireRole(["admin", "medecin", "infirmier", "direction"]);
   const { code, key } = await params; const sp = await searchParams;
-  const p = PROGRAMS[key];
-  if (!p || !(SERVICE_PROGRAMS[code] ?? []).includes(key)) notFound();
-  const back = <Link className="text-sm text-primary" href={`/services-cliniques/${code}`}>← Espace du service</Link>;
+  const p = (await loadPrograms(await createClient())).all[key];
+  if (!p || !p.active || !p.services.includes(code)) notFound();
+  const editor = can(staff, ["admin", "medecin"]);
+  const back = <><Link className="text-sm text-primary" href={`/services-cliniques/${code}`}>← Espace du service</Link>{editor && <Link className="ml-4 text-sm font-semibold text-primary" href={`/services-cliniques/${code}/programmes/parametrer?programme=${key}`}>Modifier ce programme</Link>}</>;
   return (
     <>
       <PageHeader title={p.title} subtitle={`${KIND_LABEL[p.kind]} · ${p.summary}`} actions={back} />
