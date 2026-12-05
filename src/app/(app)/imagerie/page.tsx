@@ -39,6 +39,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           <LinkButton variant="secondary" href="/imagerie/planning">Planning</LinkButton>
           {can(staff, ["admin", "medecin", "imagerie", "direction"]) && <LinkButton variant="secondary" href="/imagerie/suivis">Suivis</LinkButton>}
           <LinkButton variant="secondary" href="/imagerie/doses">Doses</LinkButton>
+          {can(staff, ["admin", "medecin", "imagerie"]) && <LinkButton variant="secondary" href="/imagerie/irm">Sécurité IRM</LinkButton>}
+          <LinkButton variant="secondary" href="/imagerie/qualite">Qualité des clichés</LinkButton>
           <LinkButton variant="secondary" href="/imagerie/indicateurs">Indicateurs</LinkButton>
           {can(staff, ["admin", "medecin", "infirmier"]) && <LinkButton href="/imagerie/nouvelle">+ Demande d&apos;examen</LinkButton>}
         </>} />
