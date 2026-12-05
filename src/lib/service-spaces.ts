@@ -9,7 +9,7 @@ const REEDUC: Tool[] = [{ href: "/reeducation", label: "Prises en charge de ré�
 const MENTAL: Tool[] = [{ href: "/sante-mentale", label: "Santé mentale" }];
 const URG: Tool[] = [{ href: "/urgences", label: "Tableau des urgences" }, { href: "/lits", label: "Lits disponibles" }];
 const ONCO: Tool[] = [{ href: "/oncologie", label: "Dossiers d'oncologie" }, { href: "/oncologie/hopital-de-jour", label: "Hôpital de jour" }];
-const MATER: Tool[] = [{ href: "/maternite", label: "Grossesses suivies" }, { href: "/maternite/salle-naissance", label: "Salle de naissance" }, { href: "/maternite/postnatal", label: "Suites de couches" }];
+const MATER: Tool[] = [{ href: "/maternite", label: "Grossesses suivies" }, { href: "/maternite/salle-naissance", label: "Salle de naissance" }, { href: "/maternite/postnatal", label: "Suites de couches" }, { href: "/maternite/echographies", label: "Échographies obstétricales" }];
 
 export const SPACES: Record<string, Space> = {
   // Médecine
@@ -49,7 +49,7 @@ export const SPACES: Record<string, Space> = {
   CVA: { specialties: ["chirurgie_vasculaire"], tools: BLOC },
   NCH: { specialties: ["neurochirurgie"], tools: BLOC },
   ORL: { specialties: ["orl"], tools: [{ href: "/services-cliniques/ORL/audiogrammes", label: "Audiogrammes" }, ...BLOC] },
-  OPH: { specialties: ["ophtalmologie"], tools: [{ href: "/services-cliniques/OPH/lunettes", label: "Ordonnances de lunettes" }, ...BLOC] },
+  OPH: { specialties: ["ophtalmologie"], tools: [{ href: "/services-cliniques/OPH/lunettes", label: "Ordonnances de lunettes" }, { href: "/services-cliniques/OPH/glaucome", label: "Suivi des glaucomes" }, { href: "/services-cliniques/OPH/cataracte", label: "Chirurgie de la cataracte" }, { href: "/services-cliniques/OPH/retinopathie", label: "Dépistage de la rétinopathie diabétique" }, ...BLOC] },
   ODO: { specialties: ["odontologie"], tools: [{ href: "/services-cliniques/ODO/odontogramme", label: "Schéma dentaire" }] },
   SMF: { specialties: ["maxillo_faciale", "odontologie"], tools: [{ href: "/services-cliniques/SMF/odontogramme", label: "Schéma dentaire" }, ...BLOC] },
   URO: { specialties: ["urologie"], tools: BLOC },
