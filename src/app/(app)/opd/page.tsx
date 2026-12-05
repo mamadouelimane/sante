@@ -82,7 +82,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       </form>
       <Table head={["N°", "Patient", "Arrivée", "Motif", "Médecin", "Statut", ""]} empty="Personne en salle d'attente pour l'instant.">
         {visits.map((v) => (
-          <tr key={v.id} className={v.status === "terminee" ? "opacity-60" : ""}>
+          <tr key={v.id} data-terminee={v.status === "terminee" ? "" : undefined}>
             <Td className="text-lg font-bold tabular-nums">{v.queue_number}</Td>
             <Td>{v.patient ? <Link className="font-semibold text-primary" href={`/patients/${v.patient.id}`}>{fullName(v.patient)}</Link> : "—"}<div className="text-xs text-muted">{v.patient?.file_number}</div></Td>
             <Td className="tabular-nums">{timeFr(v.created_at)}</Td>

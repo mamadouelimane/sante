@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Card, Notice, PageHeader } from "@/components/ui";
 import { getStaff } from "@/lib/session";
 import { PrintButton } from "@/components/print-button";
+import { prepareDemo } from "./actions";
 
 type Step = [href: string, title: string, show: string, minutes?: number];
 const TOURS: { key: string; title: string; who: string; steps: Step[] }[] = [
@@ -73,6 +74,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <>
       <PageHeader title="Visite guidée" subtitle={tour ? `${tour.title} · ${tour.steps.length} étapes` : "Parcours de démonstration par profil"} actions={tour ? <><PrintButton /><Link className="text-sm text-primary print:hidden" href="/visite-guidee">Tous les parcours</Link></> : undefined} />
       {demo && <Notice tone="info">Établissement de démonstration : toutes les données sont fictives. Pour changer de profil, utilisez « Voir l&apos;application en tant que » dans le menu.</Notice>}
+      {sp.prete && <Notice tone="ok">Démonstration prête : {sp.prete} éléments du jour créés, la veille est close et les anciennes alertes sont soldées.</Notice>}
+      {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
+      {demo && staff.role === "admin" && !tour && (
+        <div className="mb-4"><Card title="Avant une présentation">
+          <p className="text-sm text-muted">Chaque matin la démonstration reçoit automatiquement une journée fraîche (urgences, consultations, rendez-vous, bloc, laboratoire). Ce bouton la refait tout de suite : il clôt les dossiers restés ouverts de la veille, solde les alertes de plus de deux heures et les doublons, puis ajoute l&apos;activité du moment.</p>
+          <form action={prepareDemo} className="mt-3"><button className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white" data-preparer>Préparer la démonstration</button></form>
+          <p className="mt-2 text-xs text-muted">Pensez aussi à re-sceller le registre d&apos;intégrité (Sécurité › Registre) si un contrôle l&apos;a signalé.</p>
+        </Card></div>
+      )}
       {!tour ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3" data-parcours>{TOURS.map((t) => (
           <Card key={t.key} title={t.title}>
