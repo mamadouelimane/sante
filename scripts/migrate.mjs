@@ -11,6 +11,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { join } from "node:path";
 import pg from "pg";
+import { migrationConnection } from "./migration-connection.mjs";
 
 const BASELINE = process.env.MIGRATE_BASELINE || "0129";
 const DIR = join(process.cwd(), "supabase", "migrations");
@@ -26,15 +27,10 @@ if (!raw) {
   console.error("[migrations] URL PostgreSQL manquante : déploiement interrompu");
   process.exit(1);
 }
-const url = new URL(raw);
-url.searchParams.delete("sslmode");
-url.searchParams.delete("supa");
-const local = ["localhost", "127.0.0.1"].includes(url.hostname) || url.searchParams.has("host");
-
 const files = readdirSync(DIR).filter((f) => /^\d{4}_.+\.sql$/.test(f)).sort();
 const sum = (s) => createHash("sha256").update(s).digest("hex").slice(0, 16);
 
-const client = new pg.Client({ connectionString: url.toString(), ssl: local ? false : { rejectUnauthorized: false }, statement_timeout: 600000 });
+const client = new pg.Client({ ...migrationConnection(raw, process.env.MIGRATE_DATABASE_CA_PEM), statement_timeout: 600000 });
 await client.connect();
 try {
   await client.query("select pg_advisory_lock($1)", [LOCK]);

@@ -38,6 +38,7 @@ export function AutoBackupTool({ clinic, fingerprint, keySetAt, archives }: { cl
     const r = await backupNow();
     setBusy(false);
     if (r.ok) setMsg(`Sauvegarde automatique faite : ${r.enregistrements?.toLocaleString("fr-FR")} enregistrements, ${Math.round((r.taille ?? 0) / 1024)} Ko, chiffrée avec votre clé.`);
+    if (r.ok && r.storage === "base") setErr("Archive chiffrée conservée dans la base. La copie séparée est indisponible.");
     else { setMsg(""); setErr(`Échec : ${r.raison}`); }
   }
 
@@ -70,7 +71,7 @@ export function AutoBackupTool({ clinic, fingerprint, keySetAt, archives }: { cl
   return (
     <section className="rounded-xl border border-line bg-white p-5" data-auto-backup>
       <h2 className="mb-1 font-bold">Sauvegardes automatiques chaque nuit</h2>
-      <p className="mb-4 text-sm text-muted">La plateforme fait chaque nuit une copie complète de l&apos;établissement, rangée à part de la base et conservée 14 jours. Elle est chiffrée avec la clé publique de l&apos;établissement : <b>ni la plateforme ni l&apos;hébergeur ne peuvent la lire</b>, seuls vous et votre fichier de clé.</p>
+      <p className="mb-4 text-sm text-muted">La plateforme archive les données de la base rattachées à l’établissement. L’archive est chiffrée avec sa clé publique. Un stockage séparé de la base est utilisé lorsqu’il est disponible.</p>
       {fingerprint ? <p className="mb-4 text-sm" data-key-set>Clé en place depuis le {new Date(keySetAt!).toLocaleDateString("fr-FR")} · empreinte <span className="font-mono">{fingerprint.slice(0, 16)}…</span></p>
         : <p className="mb-4 text-sm font-semibold text-warn">Aucune clé : les sauvegardes automatiques ne sont pas encore actives.</p>}
       <div className="grid gap-6 lg:grid-cols-2">
