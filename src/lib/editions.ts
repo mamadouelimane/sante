@@ -18,13 +18,24 @@ export const EDITIONS: Record<string, { label: string; summary: string; params: 
 };
 
 const n = (v: unknown) => Number(v ?? 0);
-const LIMIT = 20000;
+type EditionPage = { data: unknown[] | null; error: unknown };
+
+async function readEditionRows(query: { range: (from: number, to: number) => PromiseLike<EditionPage> }) {
+  const rows: unknown[] = [];
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await query.range(offset, offset + pageSize - 1);
+    if (error || !data) throw new Error("Impossible de charger une édition comptable complète.", { cause: error });
+    rows.push(...data);
+    if (data.length < pageSize) return rows;
+  }
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type DB = any;
 
 async function journalNames(db: DB) {
-  const { data } = await db.from("account_journals").select("code, label");
+  const data = await readEditionRows(db.from("account_journals").select("code, label").order("code"));
   return new Map<string, string>([...Object.entries(JOURNALS), ...((data ?? []) as { code: string; label: string }[]).map((j) => [j.code, j.label] as [string, string])]);
 }
 
@@ -33,9 +44,9 @@ type Line = { account: string; label: string | null; debit: number; credit: numb
 async function entries(db: DB, p: EditionParams, status: "validee" | "brouillon"): Promise<EditionResult> {
   const names = await journalNames(db);
   let q = db.from("journal_entries").select("id, number, journal, entry_date, label, entry_lines(account, label, debit, credit, partner)")
-    .eq("status", status).gte("entry_date", p.du).lte("entry_date", p.au).order("journal").order("entry_date").order("number").limit(5000);
+    .eq("status", status).gte("entry_date", p.du).lte("entry_date", p.au).order("journal").order("entry_date").order("number").order("id");
   if (p.journal) q = q.eq("journal", p.journal);
-  const { data } = await q;
+  const data = await readEditionRows(q);
   const es = (data ?? []) as { id: string; number: string | null; journal: string; entry_date: string; label: string; entry_lines: { account: string; label: string | null; debit: number; credit: number; partner: string | null }[] }[];
   const rows: EditionRow[] = [];
   let cur = "", jd = 0, jc = 0, td = 0, tc = 0;
@@ -49,12 +60,12 @@ async function entries(db: DB, p: EditionParams, status: "validee" | "brouillon"
   }
   close();
   if (es.length) rows.push({ kind: "total", cells: ["Total général", "", "", "", "", td, tc] });
-  return { title: status === "validee" ? `Journal${p.journal ? ` ${p.journal}` : "x"}` : "Brouillard", columns: ["Date", "N° d'écriture", "Compte", "Tiers", "Libellé", "Débit", "Crédit"], numeric: [5, 6], rows, truncated: es.length >= 5000 };
+  return { title: status === "validee" ? `Journal${p.journal ? ` ${p.journal}` : "x"}` : "Brouillard", columns: ["Date", "N° d'écriture", "Compte", "Tiers", "Libellé", "Débit", "Crédit"], numeric: [5, 6], rows };
 }
 
 async function centralizer(db: DB, p: EditionParams): Promise<EditionResult> {
   const names = await journalNames(db);
-  const { data } = await db.rpc("journal_centralizer", { p_du: p.du, p_au: p.au });
+  const data = await readEditionRows(db.rpc("journal_centralizer", { p_du: p.du, p_au: p.au }).order("journal").order("month"));
   const rs = (data ?? []) as { journal: string; month: string; entries: number; debit: number; credit: number }[];
   const rows: EditionRow[] = [];
   let cur = "", e = 0, d = 0, c = 0, TE = 0, TD = 0, TC = 0;
@@ -71,7 +82,7 @@ async function centralizer(db: DB, p: EditionParams): Promise<EditionResult> {
 }
 
 async function balance(db: DB, p: EditionParams): Promise<EditionResult> {
-  const { data } = await db.rpc("balance_six", { p_du: p.du, p_au: p.au });
+  const data = await readEditionRows(db.rpc("balance_six", { p_du: p.du, p_au: p.au }).order("account"));
   const rs = (data ?? []) as { account: string; label: string | null; an_debit: number; an_credit: number; mvt_debit: number; mvt_credit: number; solde_debit: number; solde_credit: number }[];
   const rows: EditionRow[] = [];
   const zero = () => [0, 0, 0, 0, 0, 0];
@@ -94,11 +105,11 @@ async function balance(db: DB, p: EditionParams): Promise<EditionResult> {
 
 async function grandLivre(db: DB, p: EditionParams): Promise<EditionResult> {
   let q = db.from("entry_lines").select("account, label, debit, credit, partner, entry:journal_entries!inner(number, journal, entry_date, label, status)")
-    .eq("entry.status", "validee").gte("entry.entry_date", p.du).lte("entry.entry_date", p.au).order("account").limit(LIMIT);
+    .eq("entry.status", "validee").gte("entry.entry_date", p.du).lte("entry.entry_date", p.au).order("account").order("id");
   if (p.compte) q = q.like("account", `${p.compte}%`);
-  const { data } = await q;
+  const data = await readEditionRows(q);
   const ls = ((data ?? []) as unknown as Line[]).sort((a, b) => a.account.localeCompare(b.account) || a.entry.entry_date.localeCompare(b.entry.entry_date) || (a.entry.number ?? "").localeCompare(b.entry.number ?? ""));
-  const { data: accs } = await db.from("accounts").select("number, label");
+  const accs = await readEditionRows(db.from("accounts").select("number, label").order("number"));
   const label = new Map(((accs ?? []) as { number: string; label: string }[]).map((a) => [a.number, a.label]));
   const rows: EditionRow[] = [];
   let cur = "", d = 0, c = 0, TD = 0, TC = 0;
@@ -110,13 +121,13 @@ async function grandLivre(db: DB, p: EditionParams): Promise<EditionResult> {
   }
   close();
   if (ls.length) rows.push({ kind: "total", cells: ["Total général", "", "", "", TD, TC, TD - TC] });
-  return { title: `Grand livre${p.compte ? ` (comptes ${p.compte}…)` : ""}`, columns: ["Date", "N° d'écriture", "Journal", "Libellé", "Débit", "Crédit", "Solde"], numeric: [4, 5, 6], rows, truncated: ls.length >= LIMIT,
+  return { title: `Grand livre${p.compte ? ` (comptes ${p.compte}…)` : ""}`, columns: ["Date", "N° d'écriture", "Journal", "Libellé", "Débit", "Crédit", "Solde"], numeric: [4, 5, 6], rows,
     note: "Mouvements de la période ; le solde progressif part de zéro au début de la période." };
 }
 
 async function balanceTiers(db: DB, p: EditionParams): Promise<EditionResult> {
   const type = p.type && TIERS_KIND[p.type] ? p.type : "fournisseur";
-  const { data } = await db.rpc("tiers_balance", { p_du: p.du, p_au: p.au, p_kind: type });
+  const data = await readEditionRows(db.rpc("tiers_balance", { p_du: p.du, p_au: p.au, p_kind: type }).order("code"));
   const rs = ((data ?? []) as { code: string; name: string; collective_account: string | null; ouverture: number; debit: number; credit: number; solde: number }[]).sort((a, b) => a.code.localeCompare(b.code));
   const t = [0, 0, 0, 0];
   const rows: EditionRow[] = rs.map((r) => { const v = [r.ouverture, r.debit, r.credit, r.solde].map(n); v.forEach((x, i) => (t[i] += x)); return { cells: [r.code, r.name, r.collective_account, ...v] }; });
@@ -126,8 +137,8 @@ async function balanceTiers(db: DB, p: EditionParams): Promise<EditionResult> {
 
 async function grandLivreTiers(db: DB, p: EditionParams): Promise<EditionResult> {
   const type = p.type && TIERS_KIND[p.type] ? p.type : "fournisseur";
-  const { data } = await db.from("entry_lines").select("account, label, debit, credit, tiers:third_parties!inner(code, name, kind), entry:journal_entries!inner(number, journal, entry_date, label, status)")
-    .eq("tiers.kind", type).eq("entry.status", "validee").gte("entry.entry_date", p.du).lte("entry.entry_date", p.au).limit(LIMIT);
+  const data = await readEditionRows(db.from("entry_lines").select("account, label, debit, credit, tiers:third_parties!inner(code, name, kind), entry:journal_entries!inner(number, journal, entry_date, label, status)")
+    .eq("tiers.kind", type).eq("entry.status", "validee").gte("entry.entry_date", p.du).lte("entry.entry_date", p.au).order("id"));
   type TL = Line & { tiers: { code: string; name: string } };
   const ls = ((data ?? []) as unknown as TL[]).sort((a, b) => a.tiers.code.localeCompare(b.tiers.code) || a.entry.entry_date.localeCompare(b.entry.entry_date));
   const rows: EditionRow[] = [];
@@ -140,7 +151,7 @@ async function grandLivreTiers(db: DB, p: EditionParams): Promise<EditionResult>
   }
   close();
   if (ls.length) rows.push({ kind: "total", cells: ["Total général", "", "", "", TD, TC, TD - TC] });
-  return { title: `Grand livre des tiers — ${TIERS_KIND[type]}`, columns: ["Date", "N° d'écriture", "Journal", "Libellé", "Débit", "Crédit", "Solde"], numeric: [4, 5, 6], rows, truncated: ls.length >= LIMIT };
+  return { title: `Grand livre des tiers — ${TIERS_KIND[type]}`, columns: ["Date", "N° d'écriture", "Journal", "Libellé", "Débit", "Crédit", "Solde"], numeric: [4, 5, 6], rows };
 }
 
 export async function loadEdition(db: DB, key: string, p: EditionParams): Promise<EditionResult | null> {
