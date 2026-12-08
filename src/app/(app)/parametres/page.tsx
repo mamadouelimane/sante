@@ -1,6 +1,6 @@
 import { Card, Field, Input, LinkButton, Notice } from "@/components/ui";
 import { Submit } from "@/components/submit";
-import { getStaff } from "@/lib/session";
+import { can, getStaff } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { seedCatalog, updateClinic } from "./actions";
 
@@ -10,21 +10,26 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const sp = await searchParams;
   const staff = await getStaff();
   const supabase = await createClient();
-  const [{ count: nStaff }, { count: nServices }, { count: nTests }] = await Promise.all([
+  const [{ count: nStaff }, { count: nServices }, { count: nTests }, { count: nDepartments }] = await Promise.all([
     supabase.from("profiles").select("id", { count: "exact", head: true }),
     supabase.from("services").select("id", { count: "exact", head: true }),
     supabase.from("lab_tests").select("id", { count: "exact", head: true }),
+    supabase.from("departments").select("id", { count: "exact", head: true }).eq("active", true),
   ]);
   const c = staff.clinic;
   const steps = [
     { done: !!(c.address && c.phone), label: "Compléter les informations de la clinique (en-tête des factures)" },
     { done: (nServices ?? 0) > 0 && (nTests ?? 0) > 0, label: "Créer le catalogue des services et des examens", href: "/parametres/services" },
-    { done: (nStaff ?? 0) > 1, label: "Ajouter le personnel (médecins, accueil, labo, caisse)", href: "/parametres/personnel" },
+    ...(can(staff, ["admin"]) ? [
+      { done: (nDepartments ?? 0) > 0, label: "Créer l’organigramme et rattacher les services", href: "/parametres/departements" },
+      { done: (nStaff ?? 0) > 1, label: "Inviter et affecter le personnel", href: "/parametres/utilisateurs?vue=inviter" },
+      { done: !!c.require_mfa, label: "Configurer la double authentification de l’établissement", href: "/parametres/utilisateurs?vue=securite" },
+    ] : []),
   ];
   return (
     <div className="grid gap-6 lg:grid-cols-3">
       <div className="lg:col-span-2">
-        {sp.bienvenue && <Notice tone="ok">Bienvenue ! Votre clinique est créée. Suivez les étapes ci-contre pour démarrer.</Notice>}
+        {sp.bienvenue && <Notice tone="ok">Bienvenue ! Votre établissement est créé. Le parcours de démarrage réunit l’organigramme, les comptes et les paramètres de sécurité.</Notice>}
         {sp.ok && <Notice tone="ok">Enregistré.</Notice>}
         {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
         <Card title="Informations de la clinique">

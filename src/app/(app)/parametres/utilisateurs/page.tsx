@@ -38,16 +38,23 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const sp = await searchParams;
   const vue = VUES.some(([k]) => k === sp.vue) ? sp.vue! : "comptes";
   const supabase = await createClient();
-  const [{ data: users }, { data: tpl }, { data: deps }, { data: review }, { data: clinic }, { data: journal }] = await Promise.all([
-    supabase.rpc("clinic_users"), supabase.from("staff_templates").select("*").order("sort"),
+  const requestedPage = Number(sp.page ?? "1");
+  const page = Number.isSafeInteger(requestedPage) ? Math.max(1, Math.min(requestedPage, 1000000)) : 1;
+  const department = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(sp.service ?? "") ? sp.service : null;
+  const pageLink = (number: number) => `?${new URLSearchParams({
+    vue: "comptes", page: String(number), q: sp.q ?? "", role: sp.role ?? "", statut: sp.statut ?? "", service: department ?? "",
+  })}`;
+  const [{ data: directory, error: directoryError }, { data: tpl }, { data: deps }, { data: review }, { data: clinic }, { data: journal }] = await Promise.all([
+    vue === "comptes" || vue === "profils" ? supabase.rpc("clinic_user_directory", { p_search: sp.q ?? "", p_role: sp.role ?? "", p_status: sp.statut ?? "", p_department: department, p_page: page }) : Promise.resolve({ data: null, error: null }), supabase.from("staff_templates").select("*").order("sort"),
     supabase.from("departments").select("id, name, pole").eq("active", true).order("name"),
     vue === "revue" ? supabase.rpc("access_review") : Promise.resolve({ data: [] }),
     supabase.from("clinics").select("mfa_roles, require_mfa, idle_minutes, is_demo").eq("id", me.clinic_id).maybeSingle(),
     vue === "journal" ? supabase.from("admin_actions").select("id, at, actor_email, action, target_label, details").order("at", { ascending: false }).limit(200) : Promise.resolve({ data: [] }),
   ]);
-  const U = (users ?? []) as U[], TP = (tpl ?? []) as T[];
+  const TP = (tpl ?? []) as T[];
   const tplLabel = new Map(TP.map((t) => [t.code, t.label]));
-  const filt = U.filter((u) => (!sp.role || u.role === sp.role || u.extra_roles.includes(sp.role as Role)) && (!sp.statut || (sp.statut === "suspendus" ? !u.active : sp.statut === "sans2fa" ? u.active && !u.mfa : u.active)));
+  const filt = (directory?.rows ?? []) as U[];
+  const pages = Math.max(1, Math.ceil((directory?.total ?? 0) / 50));
   const DepSelect = ({ name = "department_id", value }: { name?: string; value?: string | null }) => (
     <Select name={name} defaultValue={value ?? ""}><option value="">— Service —</option>{(deps ?? []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</Select>);
   const TplSelect = ({ value }: { value?: string | null }) => (
@@ -62,18 +69,21 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       </nav>
       {sp.lien && <ActivationLink link={sp.lien} who={sp.pour ?? "ce compte"} />}
       {sp.ok && OK[sp.ok] && <Notice tone="ok">{OK[sp.ok]}</Notice>}
+      {directoryError && <Notice tone="danger">Impossible de charger l’annuaire.</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
 
       {vue === "comptes" && (
         <>
           <div className="mb-4 grid gap-3 sm:grid-cols-4">
-            <Card><div className="text-2xl font-bold">{U.filter((u) => u.active).length}</div><div className="text-xs text-muted">comptes actifs</div></Card>
-            <Card><div className="text-2xl font-bold">{U.filter((u) => !u.active).length}</div><div className="text-xs text-muted">suspendus</div></Card>
-            <Card><div className="text-2xl font-bold">{U.filter((u) => u.active && u.mfa).length}</div><div className="text-xs text-muted">avec double authentification</div></Card>
-            <Card><div className="text-2xl font-bold">{U.filter((u) => u.active && u.extra_roles.length).length}</div><div className="text-xs text-muted">avec des rôles complémentaires</div></Card>
+            <Card><div className="text-2xl font-bold">{directory?.active ?? "—"}</div><div className="text-xs text-muted">comptes actifs</div></Card>
+            <Card><div className="text-2xl font-bold">{directory?.suspended ?? "—"}</div><div className="text-xs text-muted">suspendus</div></Card>
+            <Card><div className="text-2xl font-bold">{directory?.mfa ?? "—"}</div><div className="text-xs text-muted">avec double authentification</div></Card>
+            <Card><div className="text-2xl font-bold">{directory?.extra ?? "—"}</div><div className="text-xs text-muted">avec des rôles complémentaires</div></Card>
           </div>
           <form className="mb-4 flex flex-wrap items-end gap-3">
             <input type="hidden" name="vue" value="comptes" />
+            <Field label="Rechercher"><Input name="q" defaultValue={sp.q ?? ""} maxLength={100} placeholder="Nom, e-mail ou téléphone" /></Field>
+            <Field label="Service"><DepSelect name="service" value={department} /></Field>
             <label className="flex flex-col gap-1 text-sm font-medium">Rôle<Select name="role" defaultValue={sp.role ?? ""}><option value="">Tous</option>{ALL_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</Select></label>
             <label className="flex flex-col gap-1 text-sm font-medium">Statut<Select name="statut" defaultValue={sp.statut ?? ""}><option value="">Tous</option><option value="actifs">Actifs</option><option value="suspendus">Suspendus</option><option value="sans2fa">Sans double authentification</option></Select></label>
             <button className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white">Filtrer</button>
@@ -94,6 +104,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               </tr>
             ))}
           </Table>
+          {directory && <nav aria-label="Pages de l’annuaire" className="mt-4 flex items-center gap-4 text-sm">
+            <span>{directory.total} compte(s) · Page {page} sur {pages}</span>
+            {page > 1 && <Link href={pageLink(Math.min(page - 1, pages))} className="text-primary">Précédente</Link>}
+            {page < pages && <Link href={pageLink(page + 1)} className="text-primary">Suivante</Link>}
+          </nav>}
         </>
       )}
 
@@ -152,7 +167,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               <p className="text-sm">{t.description}</p>
               <div className="mt-3 flex flex-wrap gap-1"><Badge tone="primary">{ROLE_LABEL[t.role]}</Badge>{t.extra_roles.map((r) => <Badge key={r}>+ {ROLE_LABEL[r]}</Badge>)}
                 {t.head_of_department && <Badge tone="ok">Chef de service</Badge>}{t.nurse_manager && <Badge tone="ok">Major</Badge>}{t.unit_scope && <Badge tone="warn">Limité à ses unités</Badge>}</div>
-              <div className="mt-2 text-xs text-muted">{U.filter((u) => u.template_code === t.code && u.active).length} compte(s)</div>
+              <div className="mt-2 text-xs text-muted">{directory?.templates?.[t.code] ?? 0} compte(s)</div>
             </Card>
           ))}
         </div>
