@@ -9,7 +9,7 @@ import { ITEM_KIND, PO_STATUS, type Matching } from "@/lib/purchasing";
 import { QUALIFICATION_DECISIONS, SUPPLIER_FAMILIES, UNAMBIGUOUS_PURCHASE_FAMILIES } from "@/lib/supplier-qualification";
 import { PurchasingNav } from "../../nav";
 import { ApprovalTrail } from "@/components/approval-trail";
-import { approveOrder, cancelOrder, invoiceOrder, receiveOrder, recordReceiptException, removeOrderLine, reportMatchingIssue, resolveMatchingIssue, sendOrder, submitOrder, updateOrderLine } from "../../actions";
+import { approveOrder, cancelOrder, invoiceOrder, receiveOrder, recordReceiptException, removeOrderLine, reportMatchingIssue, resolveMatchingIssue, resolveReceiptQuarantine, sendOrder, submitOrder, updateOrderLine } from "../../actions";
 
 export const metadata = { title: "Bon de commande" };
 const OK: Record<string, string> = {
@@ -17,6 +17,7 @@ const OK: Record<string, string> = {
   creee: "Bon de commande créé.", ligne: "Ligne mise à jour.", approuve: "Commande approuvée (sous le seuil de visa).", a_approuver: "Commande soumise au visa de la direction.",
   vise: "Commande visée par la direction.", renvoyee: "Commande renvoyée en brouillon.", envoyee: "Commande envoyée au fournisseur.", annulee: "Commande annulée.",
   ecart_signale: "Écart enregistré. Le rapprochement est suspendu.", ecart_resolu: "Résolution enregistrée. Une facture corrigée peut être rapprochée.",
+  quarantaine_cloturee: "Décision de quarantaine enregistrée.",
   controle_reception: "Écart de réception enregistré.",
   recue: "Réception enregistrée : le stock est à jour.", facturee: "Facture rapprochée et enregistrée en comptabilité.",
 };
@@ -38,7 +39,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     supabase.from("purchase_settings").select("approval_threshold").maybeSingle(),
     supabase.from("purchase_matching_issues").select("id, supplier_reference, claimed_amount, reason, opened_at, resolved_at, resolution")
       .eq("order_id", id).order("opened_at", { ascending: false }),
-    supabase.from("purchase_receipt_exceptions").select("id,item_id,quantity,disposition,lot_reference,reason,recorded_at")
+    supabase.from("purchase_receipt_exceptions").select("id,item_id,quantity,disposition,lot_reference,reason,recorded_at,resolution,resolution_note,resolved_at")
       .eq("order_id", id).order("recorded_at", { ascending: false }),
   ]);
   const items = ((o.purchase_order_items ?? []) as It[]).sort((a, b) => a.label.localeCompare(b.label));
@@ -166,7 +167,27 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 <tr key={entry.id}>
                   <Td>{items.find((item) => item.id === entry.item_id)?.label ?? "Article"}<div className="text-xs text-muted">{dateTimeFr(entry.recorded_at)}</div></Td>
                   <Td>{entry.quantity}</Td><Td>{entry.disposition === "refuse" ? "Refusé" : "Quarantaine"}</Td>
-                  <Td>{entry.lot_reference ?? "—"}</Td><Td>{entry.reason}</Td>
+                  <Td>{entry.lot_reference ?? "—"}</Td>
+                  <Td>
+                    {entry.reason}
+                    {entry.resolved_at ? (
+                      <div className="mt-1 text-sm">
+                        <strong>{entry.resolution === "libere" ? "Libération autorisée" : "Retour fournisseur"}</strong>
+                        <p>{entry.resolution_note}</p>
+                        <p className="text-xs text-muted">{dateTimeFr(entry.resolved_at)}</p>
+                      </div>
+                    ) : entry.disposition === "quarantaine" && can(staff, ["admin", "pharmacie", "technique"]) && (
+                      <details className="mt-2">
+                        <summary className="cursor-pointer font-semibold">Statuer sur la quarantaine</summary>
+                        <form action={resolveReceiptQuarantine.bind(null, id, entry.id)} className="mt-2 space-y-2">
+                          <Field label="Décision"><Select name="resolution"><option value="libere">Autoriser la libération</option><option value="retourne">Retour fournisseur</option></Select></Field>
+                          <Field label="Résultat du contrôle et justificatif"><Textarea name="note" required minLength={5} maxLength={500} /></Field>
+                          <p className="text-xs text-muted">En cas de libération, enregistrez les quantités acceptées dans la réception.</p>
+                          <Button>Clôturer la quarantaine</Button>
+                        </form>
+                      </details>
+                    )}
+                  </Td>
                 </tr>
               ))}
             </Table>

@@ -202,3 +202,13 @@ export async function recordReceiptException(id: string, request: string, form: 
   if (error) redirect(`${href}?erreur=${msg(error.message)}#controle-reception`);
   redirect(`${href}?ok=controle_reception#controle-reception`);
 }
+
+export async function resolveReceiptQuarantine(id: string, entry: string, form: FormData) {
+  await requireRole(["admin", "pharmacie", "technique"]);
+  const href = `/achats/commandes/${id}`;
+  const { error } = await (await createClient()).rpc("resolve_purchase_receipt_quarantine", {
+    p_order: id, p_entry: entry, p_resolution: String(form.get("resolution") ?? ""), p_note: str(form.get("note")),
+  });
+  if (error) redirect(`${href}?erreur=${msg(error.message)}#controle-reception`);
+  redirect(`${href}?ok=quarantaine_cloturee#controle-reception`);
+}
