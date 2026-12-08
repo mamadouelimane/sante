@@ -48,6 +48,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     .select("family,decision,valid_until,expired").eq("clinic_id", staff.clinic_id)
     .eq("supplier_id", o.supplier_id).in("family", families) : null;
   const byFamily = new Map((qualification?.data ?? []).map((entry) => [entry.family, entry]));
+  const blockedByQualification = (qualification?.data ?? []).some((entry) => entry.expired || ["suspendu", "refuse"].includes(entry.decision));
 
   const M = (m ?? { commande: 0, recu: 0, facture: 0 }) as Matching;
   const sup = (o.supplier ?? { name: "Fournisseur", ninea: null, phone: null }) as { name: string; ninea: string | null; phone: string | null };
@@ -84,6 +85,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 </li>;
               })}
             </ul>
+          )}
+          {blockedByQualification && o.status === "approuve" && (
+            <p className="mt-2 text-sm font-semibold text-danger">L’envoi est bloqué jusqu’à la mise à jour de la qualification concernée.</p>
           )}
           {hasUnclassifiedLines && <p className="mt-2 text-sm text-muted">Vérifiez la famille des consommables, pièces et autres lignes dans le dossier fournisseur.</p>}
           <Link className="mt-2 inline-block text-sm font-semibold text-primary" href={`/achats/fournisseurs/${o.supplier_id}`}>Ouvrir le dossier fournisseur</Link>
