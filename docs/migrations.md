@@ -8,6 +8,7 @@ Depuis le lot 120, les migrations SQL (`supabase/migrations/NNNN_*.sql`) s'appli
 2. Le script ne fait rien hors production (aperçus, postes locaux, CI) sauf si `MIGRATE_FORCE=1`.
 3. En production, il se connecte avec `POSTGRES_URL_NON_POOLING`, fournie par l'intégration Supabase de Vercel.
    Une exécution demandée sans URL PostgreSQL échoue avant toute publication.
+   Les connexions distantes vérifient le certificat du serveur. Si le fournisseur utilise une autorité privée, configurez `MIGRATE_DATABASE_CA_PEM` avec son certificat d’autorité au format PEM et testez la connexion en recette. Les connexions locales de CI restent compatibles.
 4. Le registre `public.app_migrations` garde la liste des migrations appliquées (nom, empreinte, date).
    Lors de la première exécution, les migrations 0001 à 0129, appliquées à la main auparavant, sont seulement
    enregistrées.
