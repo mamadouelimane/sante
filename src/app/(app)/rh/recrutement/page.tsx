@@ -1,13 +1,13 @@
 import { Badge, Button, Card, Field, Input, Notice, PageHeader, Select, Stat } from "@/components/ui";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
-import { dateFr, dateTimeFr } from "@/lib/format";
+import { dateFr, dateTimeFr, fcfa } from "@/lib/format";
 import { CONTRACT, STAGE } from "@/lib/hr-more";
 import { HrNav } from "../nav";
 import { addCandidate, addOpening, closeOpening, moveCandidate } from "../hr-more-actions";
 
 export const metadata = { title: "Recrutement" };
-type O = { id: string; title: string; contract_type: string; positions: number; description: string | null; opened_on: string; closes_on: string | null; status: string; department: { name: string } | null;
+type O = { forecast_year: number | null; forecast_cost_per_position: number | null; id: string; title: string; contract_type: string; positions: number; description: string | null; opened_on: string; closes_on: string | null; status: string; department: { name: string } | null;
   job_candidates: { id: string; full_name: string; phone: string | null; source: string | null; stage: string; interview_at: string | null; score: number | null; notes: string | null }[] };
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
@@ -15,7 +15,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const sp = await searchParams;
   const supabase = await createClient();
   const [{ data }, { data: deps }] = await Promise.all([
-    supabase.from("job_openings").select("id, title, contract_type, positions, description, opened_on, closes_on, status, department:departments(name), job_candidates(id, full_name, phone, source, stage, interview_at, score, notes)").order("status").order("opened_on", { ascending: false }),
+    supabase.from("job_openings").select("id, title, contract_type, positions, description, opened_on, closes_on, status, forecast_year, forecast_cost_per_position, department:departments(name), job_candidates(id, full_name, phone, source, stage, interview_at, score, notes)").order("status").order("opened_on", { ascending: false }),
     supabase.from("departments").select("id, name").eq("active", true).order("sort").order("name"),
   ]);
   const os = (data ?? []) as unknown as O[];
@@ -41,6 +41,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             <span>{CONTRACT[o.contract_type]} · {o.positions} poste(s) · ouvert le {dateFr(o.opened_on)}{o.closes_on ? ` · clôture le ${dateFr(o.closes_on)}` : ""}</span>
             {o.status === "ouvert" && <><form action={closeOpening.bind(null, o.id, "pourvu")}><button className="text-xs text-primary underline">Marquer pourvu</button></form><form action={closeOpening.bind(null, o.id, "annule")}><button className="text-xs text-muted underline">Annuler</button></form></>}
           </div>
+          {o.forecast_year && o.forecast_cost_per_position && (
+            <p className="mb-2 text-sm">Prévision {o.forecast_year} pour {o.positions} poste(s) : {fcfa(o.positions * o.forecast_cost_per_position)}</p>
+          )}
           {o.description && <p className="mb-2 text-sm text-muted">{o.description}</p>}
           <div className="space-y-2">
             {o.job_candidates.map((c) => (
@@ -69,6 +72,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           <Field label="Nombre de postes"><Input name="positions" type="number" min={1} defaultValue={1} /></Field>
           <Field label="Clôture des candidatures"><Input name="closes_on" type="date" /></Field>
           <Field label="Profil recherché"><Input name="description" /></Field>
+          <Field label="Exercice de prévision"><Input name="forecast_year" type="number" min={2020} max={2100} /></Field>
+          <Field label="Coût employeur prévisionnel par poste sur cet exercice (FCFA)"><Input name="forecast_cost" type="number" min={1} max={1000000000000} /></Field>
           <div><Button>Ouvrir le poste</Button></div>
         </form>
       </Card>
