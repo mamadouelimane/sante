@@ -160,3 +160,30 @@ export async function saveSettings(f: FormData) {
   if (error) redirect(`/achats/fournisseurs?erreur=${msg(error.message)}`);
   redirect(`/achats/fournisseurs?ok=parametres`);
 }
+
+export async function reportMatchingIssue(id: string, form: FormData) {
+  await requireRole(["admin", "comptable", "achats"]);
+  const href = `/achats/commandes/${id}`;
+  const amount = Number(str(form.get("amount")) ?? 0);
+  if (!Number.isSafeInteger(amount) || amount <= 0) redirect(`${href}?erreur=${msg("Saisissez un montant entier positif.")}#facture`);
+  const { error } = await (await createClient()).rpc("report_purchase_matching_issue", {
+    p_order: id,
+    p_reference: str(form.get("reference")),
+    p_amount: amount,
+    p_reason: str(form.get("reason")),
+  });
+  if (error) redirect(`${href}?erreur=${msg(error.message)}#facture`);
+  redirect(`${href}?ok=ecart_signale#facture`);
+}
+
+export async function resolveMatchingIssue(id: string, issue: string, form: FormData) {
+  await requireRole(["admin", "comptable"]);
+  const href = `/achats/commandes/${id}`;
+  const { error } = await (await createClient()).rpc("resolve_purchase_matching_issue", {
+    p_order: id,
+    p_issue: issue,
+    p_resolution: str(form.get("resolution")),
+  });
+  if (error) redirect(`${href}?erreur=${msg(error.message)}#facture`);
+  redirect(`${href}?ok=ecart_resolu#facture`);
+}

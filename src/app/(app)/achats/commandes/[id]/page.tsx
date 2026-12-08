@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Badge, Button, Card, Field, Input, LinkButton, Notice, PageHeader, Stat, Table, Td } from "@/components/ui";
+import { Badge, Button, Card, Field, Input, LinkButton, Notice, PageHeader, Stat, Table, Td, Textarea } from "@/components/ui";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateFr, dateTimeFr, fcfa, todayISO } from "@/lib/format";
@@ -8,13 +8,14 @@ import { PURCHASING, PURCHASING_VIEW } from "@/lib/types";
 import { ITEM_KIND, PO_STATUS, type Matching } from "@/lib/purchasing";
 import { PurchasingNav } from "../../nav";
 import { ApprovalTrail } from "@/components/approval-trail";
-import { approveOrder, cancelOrder, invoiceOrder, receiveOrder, removeOrderLine, sendOrder, submitOrder, updateOrderLine } from "../../actions";
+import { approveOrder, cancelOrder, invoiceOrder, receiveOrder, removeOrderLine, reportMatchingIssue, resolveMatchingIssue, sendOrder, submitOrder, updateOrderLine } from "../../actions";
 
 export const metadata = { title: "Bon de commande" };
 const OK: Record<string, string> = {
   pna: "Bon de commande PNA créé à partir du catalogue national : vérifiez les quantités, puis faites-le approuver.",
   creee: "Bon de commande créé.", ligne: "Ligne mise à jour.", approuve: "Commande approuvée (sous le seuil de visa).", a_approuver: "Commande soumise au visa de la direction.",
   vise: "Commande visée par la direction.", renvoyee: "Commande renvoyée en brouillon.", envoyee: "Commande envoyée au fournisseur.", annulee: "Commande annulée.",
+  ecart_signale: "Écart enregistré. Le rapprochement est suspendu.", ecart_resolu: "Résolution enregistrée. Une facture corrigée peut être rapprochée.",
   recue: "Réception enregistrée : le stock est à jour.", facturee: "Facture rapprochée et enregistrée en comptabilité.",
 };
 type It = { id: string; kind: string; label: string; quantity: number; unit_price: number; received_qty: number; account: string; drug_id: string | null; spare_part_id: string | null };
@@ -28,11 +29,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     .select("*, supplier:suppliers(name, ninea, phone), department:departments(code, name), request:purchase_requests(id, number), approver:profiles!purchase_orders_approved_by_fkey(full_name), purchase_order_items(id, kind, label, quantity, unit_price, received_qty, account, drug_id, spare_part_id)")
     .eq("id", id).maybeSingle();
   if (!o) notFound();
-  const [{ data: m }, { data: receipts }, { data: invoices }, { data: set }] = await Promise.all([
+  const [{ data: m }, { data: receipts }, { data: invoices }, { data: set }, { data: issues, error: issuesError }] = await Promise.all([
     supabase.rpc("order_matching", { p_order: id }),
     supabase.from("goods_receipts").select("id, number, delivery_note, received_at, receiver:profiles!goods_receipts_received_by_fkey(full_name), goods_receipt_items(quantity, lot_number, expiry, item:purchase_order_items(label))").eq("order_id", id).order("received_at"),
     supabase.from("expenses").select("id, number, reference, amount, account, status").eq("purchase_order_id", id),
     supabase.from("purchase_settings").select("approval_threshold").maybeSingle(),
+    supabase.from("purchase_matching_issues").select("id, supplier_reference, claimed_amount, reason, opened_at, resolved_at, resolution")
+      .eq("order_id", id).order("opened_at", { ascending: false }),
   ]);
   const items = ((o.purchase_order_items ?? []) as It[]).sort((a, b) => a.label.localeCompare(b.label));
   const M = (m ?? { commande: 0, recu: 0, facture: 0 }) as Matching;
@@ -41,6 +44,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const req = o.request as { id: string; number: string } | null;
   const editable = can(staff, PURCHASING) && ["brouillon", "a_approuver"].includes(o.status);
   const receivable = can(staff, ["admin", "achats", "pharmacie", "technique"]) && ["envoye", "partiel"].includes(o.status);
+  const openIssue = issues?.find((issue) => !issue.resolved_at);
+  const canInvoice = can(staff, ["admin", "comptable", "achats"]);
   const toInvoice = Number(M.recu) - Number(M.facture);
   const [{ count: inCircuit }, { count: circuitDone }] = await Promise.all([
     supabase.from("approvals").select("id", { count: "exact", head: true }).eq("object_type", "bon_commande").eq("object_id", id).eq("status", "en_attente"),
@@ -121,7 +126,41 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <Table head={["Dépense", "Facture", "Compte", "Montant"]}>
               {(invoices ?? []).map((x) => <tr key={x.id}><Td>{x.number}</Td><Td>{x.reference}</Td><Td className="font-mono">{x.account}</Td><Td className="tabular-nums">{fcfa(x.amount)}</Td></tr>)}
             </Table>)}
-          {toInvoice > 0 && can(staff, ["admin", "comptable", "achats"]) ? (
+          {issuesError && <Notice tone="danger">Le registre des écarts est indisponible.</Notice>}
+          {(issues ?? []).length > 0 && (
+            <Table head={["Facture signalée", "Montant", "Motif et résolution"]}>
+              {(issues ?? []).map((issue) => (
+                <tr key={issue.id}>
+                  <Td>{issue.supplier_reference}<div className="text-xs text-muted">{dateTimeFr(issue.opened_at)}</div></Td>
+                  <Td>{fcfa(issue.claimed_amount)}</Td>
+                  <Td>{issue.reason}<div className="text-xs text-muted">{issue.resolution ?? "En attente de résolution"}</div></Td>
+                </tr>
+              ))}
+            </Table>
+          )}
+          {openIssue && (
+            <Card title="Rapprochement suspendu" className="mt-3">
+              <p className="text-sm">La comptabilité doit documenter le traitement de l’écart avant le rapprochement.</p>
+              {can(staff, ["admin", "comptable"]) && (
+                <form action={resolveMatchingIssue.bind(null, id, openIssue.id)} className="mt-3 space-y-3">
+                  <Field label="Résolution"><Textarea name="resolution" required minLength={5} maxLength={500} /></Field>
+                  <Button>Clôturer l’écart</Button>
+                </form>
+              )}
+            </Card>
+          )}
+          {!issuesError && !openIssue && canInvoice && ["envoye", "partiel", "recu"].includes(o.status) && (
+            <details className="mt-3">
+              <summary className="cursor-pointer text-sm font-semibold">Signaler un écart de rapprochement</summary>
+              <form action={reportMatchingIssue.bind(null, id)} className="mt-3 grid gap-3 sm:grid-cols-2">
+                <Field label="Référence fournisseur"><Input name="reference" maxLength={120} required /></Field>
+                <Field label="Montant réclamé (FCFA)"><Input name="amount" type="number" min={1} step={1} required /></Field>
+                <Field label="Motif" className="sm:col-span-2"><Textarea name="reason" minLength={5} maxLength={500} required /></Field>
+                <div><Button>Signaler</Button></div>
+              </form>
+            </details>
+          )}
+          {toInvoice > 0 && canInvoice && !openIssue && !issuesError ? (
             <Card className="mt-3" title="Rapprocher une facture">
               <p className="mb-3 text-sm text-muted">La facture ne peut pas dépasser la valeur reçue et non encore facturée ({fcfa(toInvoice)}), à la tolérance près. Elle est enregistrée en dépense, imputée par nature et au service de la commande.</p>
               <form action={invoiceOrder.bind(null, id)} className="grid gap-3 sm:grid-cols-2">
@@ -131,7 +170,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 <Field label="Échéance"><Input type="date" name="due_date" /></Field>
                 <Button data-invoice>Enregistrer la facture</Button>
               </form>
-            </Card>) : (invoices ?? []).length === 0 && <p className="text-sm text-muted">La facture se rapproche après réception.</p>}
+            </Card>) : !openIssue && !issuesError && (invoices ?? []).length === 0 && <p className="text-sm text-muted">La facture se rapproche après réception.</p>}
         </div>
       </div>
     </>
