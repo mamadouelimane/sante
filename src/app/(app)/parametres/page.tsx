@@ -10,11 +10,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const sp = await searchParams;
   const staff = await getStaff();
   const supabase = await createClient();
-  const [{ count: nStaff }, { count: nServices }, { count: nTests }, { count: nDepartments }] = await Promise.all([
+  const [{ count: nStaff }, { count: nServices }, { count: nTests }, { count: nDepartments }, { data: dsi }] = await Promise.all([
     supabase.from("profiles").select("id", { count: "exact", head: true }),
     supabase.from("services").select("id", { count: "exact", head: true }),
     supabase.from("lab_tests").select("id", { count: "exact", head: true }),
     supabase.from("departments").select("id", { count: "exact", head: true }).eq("active", true),
+    supabase.from("departments").select("id").eq("code", "DSI").eq("active", true).maybeSingle(),
   ]);
   const c = staff.clinic;
   const steps = [
@@ -23,6 +24,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     ...(can(staff, ["admin"]) ? [
       { done: (nDepartments ?? 0) > 0, label: "Créer l’organigramme et rattacher les services", href: "/parametres/departements" },
       { done: (nStaff ?? 0) > 1, label: "Inviter et affecter le personnel", href: "/parametres/utilisateurs?vue=inviter" },
+      { done: !!dsi, label: "Installer la DSI et répartir ses profils", href: "/parametres/dsi" },
       { done: !!c.require_mfa, label: "Configurer la double authentification de l’établissement", href: "/parametres/utilisateurs?vue=securite" },
     ] : []),
   ];
