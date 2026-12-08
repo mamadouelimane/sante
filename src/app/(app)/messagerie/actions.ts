@@ -45,3 +45,10 @@ export async function transferThread(id: string, previous: string | null, f: For
   revalidatePath("/messagerie");
   redirect(`/messagerie/${id}?${error ? "erreur=" + enc(error.message) : "ok=transfert"}`);
 }
+
+export async function acceptHandoff(id: string, handoff: number) {
+  await requireRole([...ROLES]);
+  const db = await createClient();
+  const { error } = await db.rpc("accept_patient_message_handoff", { p_thread: id, p_handoff: handoff });
+  redirect(`/messagerie/${id}?${error ? "erreur=" + enc(error.message) : "ok=accepte"}`);
+}

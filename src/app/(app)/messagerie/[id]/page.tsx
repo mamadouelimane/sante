@@ -7,12 +7,12 @@ import { createClient } from "@/lib/supabase/server";
 import { logAccess } from "@/lib/refs";
 import { dateTimeFr, fullName } from "@/lib/format";
 import { MSG_CATEGORY, MSG_MAX } from "@/lib/patient-messages";
-import { replyThread, setThreadFollowUp, threadAction, transferThread } from "../actions";
+import { acceptHandoff, replyThread, setThreadFollowUp, threadAction, transferThread } from "../actions";
 import { ReplyDraft } from "@/components/reply-draft";
 import { aiOn, getAi } from "@/lib/ai-settings";
 
 export const metadata = { title: "Conversation patient" };
-const OK: Record<string, string> = { transfert: "Conversation transférée.", echeance: "Échéance mise à jour.", repondu: "Réponse publiée dans l’espace patient.", prendre: "Conversation prise en charge.", clore: "Conversation close.", rouvrir: "Conversation rouverte." };
+const OK: Record<string, string> = { accepte: "Prise en charge confirmée.", transfert: "Conversation transférée.", echeance: "Échéance mise à jour.", repondu: "Réponse publiée dans l’espace patient.", prendre: "Conversation prise en charge.", clore: "Conversation close.", rouvrir: "Conversation rouverte." };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const me = await requireRole(["admin", "medecin", "infirmier", "accueil"]);
@@ -29,12 +29,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   type M = { id: string; author_kind: string; body: string; created_at: string; author: { full_name: string } | null };
   const open = t.status === "ouvert";
   const canManage = open && (t.assigned_to === me.id || can(me, ["admin"]));
-  const [{ data: handoffs, error: handoffError }, { data: eligible }] = await Promise.all([
-    supabase.from("patient_message_handoffs").select("id,recipient_name,reason,transferred_at")
+  const [{ data: handoffs, error: handoffError }, { data: eligible }, { data: sms, error: smsError }] = await Promise.all([
+    supabase.from("patient_message_handoffs").select("id,recipient_id,recipient_name,reason,transferred_at,accepted_at")
       .eq("thread_id", id).order("id", { ascending: false }).limit(50),
     canManage ? supabase.from("profiles").select("id,full_name,role,extra_roles").eq("clinic_id", me.clinic_id)
       .eq("active", true).order("full_name").limit(1000) : Promise.resolve({ data: [] }),
+    supabase.rpc("patient_thread_sms_status", { p_thread: id }),
   ]);
+  const currentHandoff = handoffs?.[0];
+  const byMessage = new Map(((sms ?? []) as { message_id: string; status: string }[]).map((entry) => [entry.message_id, entry.status]));
+  const smsLabels: Record<string, string> = { a_envoyer: "En attente d’envoi", envoye: "Transmis à l’opérateur", simule: "Envoi simulé", echec: "Échec d’envoi", annule: "Envoi annulé" };
   const roles = ["admin", "medecin", "infirmier", "accueil"];
   const recipients = (eligible ?? []).filter((person) => person.id !== t.assigned_to &&
     (roles.includes(person.role) || (person.extra_roles ?? []).some((role: string) => roles.includes(role))));
@@ -46,10 +50,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="flex flex-col gap-4 lg:col-span-2">
+          {smsError && <Notice tone="warn">Le suivi des SMS est indisponible.</Notice>}
           <ol className="flex flex-col gap-3">
             {((msgs ?? []) as unknown as M[]).map((m) => (
               <li key={m.id} data-message={m.author_kind} className={`max-w-[85%] rounded-2xl p-3 ${m.author_kind === "equipe" ? "self-end bg-primary text-white" : "self-start border border-line bg-surface"}`}>
                 <p className="whitespace-pre-line">{m.body}</p>
+                {byMessage.has(m.id) && <div className="mt-1"><Badge tone={byMessage.get(m.id) === "echec" ? "danger" : "neutral"}>
+                  SMS : {smsLabels[byMessage.get(m.id)!]}
+                </Badge></div>}
                 <p className={`mt-1 text-xs ${m.author_kind === "equipe" ? "text-white/80" : "text-muted"}`}>{m.author_kind === "equipe" ? m.author?.full_name : fullName(p)} · {dateTimeFr(m.created_at)}</p>
               </li>
             ))}
@@ -93,13 +101,18 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               </form>
             </details>
           )}
+          {open && t.assigned_to === me.id && currentHandoff?.recipient_id === me.id && !currentHandoff.accepted_at && (
+            <form action={acceptHandoff.bind(null, id, currentHandoff.id)} className="mt-4">
+              <Submit>Confirmer la prise en charge</Submit>
+            </form>
+          )}
           {handoffError && <p className="mt-3 text-sm text-danger">Historique des transferts indisponible.</p>}
           {(handoffs ?? []).length > 0 && (
             <details className="mt-4">
               <summary className="cursor-pointer text-sm font-semibold">Derniers transferts</summary>
               <ol className="mt-2 space-y-2 text-sm">
                 {(handoffs ?? []).map((entry) => (
-                  <li key={entry.id}><strong>{entry.recipient_name}</strong> — {dateTimeFr(entry.transferred_at)}<p>{entry.reason}</p></li>
+                  <li key={entry.id}><strong>{entry.recipient_name}</strong> — {dateTimeFr(entry.transferred_at)}<p>{entry.reason}</p><p className="text-xs text-muted">{entry.accepted_at ? `Accepté le ${dateTimeFr(entry.accepted_at)}` : "Prise en charge non confirmée"}</p></li>
                 ))}
               </ol>
             </details>
