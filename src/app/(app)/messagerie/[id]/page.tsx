@@ -1,18 +1,18 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Badge, Card, Field, Input, Notice, PageHeader } from "@/components/ui";
+import { Badge, Card, Field, Input, Notice, PageHeader, Select, Textarea } from "@/components/ui";
 import { Submit } from "@/components/submit";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { logAccess } from "@/lib/refs";
 import { dateTimeFr, fullName } from "@/lib/format";
 import { MSG_CATEGORY, MSG_MAX } from "@/lib/patient-messages";
-import { replyThread, setThreadFollowUp, threadAction } from "../actions";
+import { replyThread, setThreadFollowUp, threadAction, transferThread } from "../actions";
 import { ReplyDraft } from "@/components/reply-draft";
 import { aiOn, getAi } from "@/lib/ai-settings";
 
 export const metadata = { title: "Conversation patient" };
-const OK: Record<string, string> = { echeance: "Échéance mise à jour.", repondu: "Réponse publiée dans l’espace patient.", prendre: "Conversation prise en charge.", clore: "Conversation close.", rouvrir: "Conversation rouverte." };
+const OK: Record<string, string> = { transfert: "Conversation transférée.", echeance: "Échéance mise à jour.", repondu: "Réponse publiée dans l’espace patient.", prendre: "Conversation prise en charge.", clore: "Conversation close.", rouvrir: "Conversation rouverte." };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const me = await requireRole(["admin", "medecin", "infirmier", "accueil"]);
@@ -28,6 +28,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const p = t.patient as unknown as { id: string; first_name: string; last_name: string; file_number: string; allergies: string[] };
   type M = { id: string; author_kind: string; body: string; created_at: string; author: { full_name: string } | null };
   const open = t.status === "ouvert";
+  const canManage = open && (t.assigned_to === me.id || can(me, ["admin"]));
+  const [{ data: handoffs, error: handoffError }, { data: eligible }] = await Promise.all([
+    supabase.from("patient_message_handoffs").select("id,recipient_name,reason,transferred_at")
+      .eq("thread_id", id).order("id", { ascending: false }).limit(50),
+    canManage ? supabase.from("profiles").select("id,full_name,role,extra_roles").eq("clinic_id", me.clinic_id)
+      .eq("active", true).order("full_name").limit(1000) : Promise.resolve({ data: [] }),
+  ]);
+  const roles = ["admin", "medecin", "infirmier", "accueil"];
+  const recipients = (eligible ?? []).filter((person) => person.id !== t.assigned_to &&
+    (roles.includes(person.role) || (person.extra_roles ?? []).some((role: string) => roles.includes(role))));
   return (
     <>
       <PageHeader title={t.subject} subtitle={`${MSG_CATEGORY[t.category]} · ouverte le ${dateTimeFr(t.created_at)}`}
@@ -63,11 +73,36 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             {open && <form action={threadAction.bind(null, id, "clore")}><Submit variant="secondary">Clore</Submit></form>}
             {!open && <form action={threadAction.bind(null, id, "rouvrir")}><Submit variant="secondary">Rouvrir</Submit></form>}
           </div>
-          {open && (t.assigned_to === me.id || can(me, ["admin"])) && (
+          {canManage && (
             <form action={setThreadFollowUp.bind(null, id)} className="mt-4 space-y-2">
               <Field label="Échéance de suivi"><Input type="date" name="due" defaultValue={t.follow_up_due ?? ""} /></Field>
               <Submit variant="secondary">Enregistrer l’échéance</Submit>
             </form>
+          )}
+          {canManage && recipients.length > 0 && (
+            <details className="mt-4">
+              <summary className="cursor-pointer text-sm font-semibold">Transférer la conversation</summary>
+              <form action={transferThread.bind(null, id, t.assigned_to)} className="mt-2 space-y-2">
+                <Field label="Nouveau responsable">
+                  <Select name="recipient" required defaultValue=""><option value="">Choisir un agent</option>
+                    {recipients.map((person) => <option key={person.id} value={person.id}>{person.full_name}</option>)}
+                  </Select>
+                </Field>
+                <Field label="Motif interne"><Textarea name="reason" minLength={5} maxLength={250} required /></Field>
+                <Submit variant="secondary">Transférer</Submit>
+              </form>
+            </details>
+          )}
+          {handoffError && <p className="mt-3 text-sm text-danger">Historique des transferts indisponible.</p>}
+          {(handoffs ?? []).length > 0 && (
+            <details className="mt-4">
+              <summary className="cursor-pointer text-sm font-semibold">Derniers transferts</summary>
+              <ol className="mt-2 space-y-2 text-sm">
+                {(handoffs ?? []).map((entry) => (
+                  <li key={entry.id}><strong>{entry.recipient_name}</strong> — {dateTimeFr(entry.transferred_at)}<p>{entry.reason}</p></li>
+                ))}
+              </ol>
+            </details>
           )}
           <p className="mt-4 text-xs text-muted">{t.status === "clos" ? <Badge>Close</Badge> : null} Ne répondez jamais à une urgence par message : demandez au patient de se présenter ou appelez-le.</p>
         </Card>
