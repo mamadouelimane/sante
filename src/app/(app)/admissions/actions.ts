@@ -15,28 +15,27 @@ function friendly(e: { message: string; code?: string }) {
 }
 
 export async function admitPatient(f: FormData) {
-  const staff = await requireRole(WARD_ROLES);
+  await requireRole(WARD_ROLES);
   const supabase = await createClient();
   const patient_id = str(f.get("patient_id"));
   const bed_id = str(f.get("bed_id"));
   const ward_id = str(f.get("ward_id"));
   const er_id = str(f.get("er_id"));
   if (!patient_id || (!bed_id && !ward_id)) redirect(retryUrl(f, patient_id, `/admissions/nouvelle?patient=${patient_id ?? ""}&erreur=${msg("Choisissez un patient et un lit (ou au moins une unité).")}`));
-  let ward = ward_id;
-  if (bed_id) {
-    const { data: b } = await supabase.from("beds").select("ward_id").eq("id", bed_id).maybeSingle();
-    ward = b?.ward_id ?? ward;
+  const { data: id, error } = await supabase.rpc("admit_with_emergency_link", {
+    p_patient: patient_id, p_ward: ward_id, p_bed: bed_id,
+    p_doctor: str(f.get("doctor_id")), p_source: str(f.get("source")) ?? "consultation",
+    p_reason: str(f.get("reason")), p_diagnosis: str(f.get("diagnosis")),
+    p_rights: f.get("rights_checked") === "1", p_companion: f.get("companion") === "1", p_emergency: er_id,
+  });
+  if (error) {
+    const query = new URLSearchParams({ patient: patient_id ?? "", erreur: friendly(error) });
+    if (er_id) query.set("er", er_id);
+    redirect(retryUrl(f, patient_id, `/admissions/nouvelle?${query}`));
   }
-  const { data, error } = await supabase.from("admissions").insert({
-    clinic_id: staff.clinic_id, patient_id, ward_id: ward, bed_id,
-    doctor_id: str(f.get("doctor_id")), source: str(f.get("source")) ?? "consultation",
-    reason: str(f.get("reason")), diagnosis: str(f.get("diagnosis")),
-    rights_checked: f.get("rights_checked") === "1", companion: f.get("companion") === "1", created_by: staff.id,
-  }).select("id").single();
-  if (error) redirect(retryUrl(f, patient_id, `/admissions/nouvelle?patient=${patient_id}&erreur=${msg(friendly(error))}`));
-  if (er_id) await supabase.from("er_visits").update({ status: "sorti", orientation: "hospitalisation", admission_id: data.id }).eq("id", er_id);
   revalidatePath("/lits");
-  redirect(afterSave(f, patient_id!, "admission", `/admissions/${data.id}?ok=admis`));
+  if (er_id) revalidatePath("/urgences");
+  redirect(afterSave(f, patient_id!, "admission", `/admissions/${id}?ok=admis`));
 }
 
 export async function transferBed(id: string, f: FormData) {

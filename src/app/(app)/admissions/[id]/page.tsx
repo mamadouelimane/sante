@@ -39,6 +39,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!a) notFound();
   type P = { id: string; first_name: string; last_name: string; file_number: string; birth_date: string | null; sex: string | null; phone: string | null; allergies: string[]; conditions: string[]; blood_group: string | null; payer_id: string | null; coverage_rate: number; rights_until: string | null; payer: { name: string } | null };
   const p = a.patient as P;
+  const { data: emergency } = a.source === "urgences"
+    ? await supabase.from("er_visits").select("id").eq("admission_id", id).order("arrived_at", { ascending: false }).limit(1).maybeSingle()
+    : { data: null };
   const ward = a.ward as { id: string; name: string; daily_rate: number };
   const bed = a.bed as { id: string; number: string; room: string | null } | null;
   const doctor = a.doctor as { id: string; full_name: string } | null;
@@ -65,6 +68,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         subtitle={`${ward.name}${bed ? ` · lit ${bed.number}${bed.room ? ` (${bed.room})` : ""}` : ""} · entré le ${dateTimeFr(a.admitted_at)}${a.discharged_at ? ` · sorti le ${dateTimeFr(a.discharged_at)}` : ""}`}
         actions={<>
           <LinkButton variant="secondary" href={`/patients/${p.id}`}>Dossier patient</LinkButton>
+          {emergency && <LinkButton variant="secondary" href={`/urgences/${emergency.id}`}>Passage aux urgences</LinkButton>}
+          {can(staff, ["admin", "accueil"]) && <LinkButton variant="secondary" href={`/caisse/encaisser?patient=${p.id}`}>Compte financier</LinkButton>}
           {can(staff, ["admin", "medecin", "infirmier"]) && <LinkButton variant="secondary" href={`/admissions/${id}/soins`}>Dossier de soins</LinkButton>}
           {can(staff, ["admin", "medecin", "infirmier", "direction", "qualite"]) && <LinkButton variant="secondary" href={`/admissions/${id}/securite`}>Sécurité des soins</LinkButton>}
           {can(staff, ["admin", "medecin", "infirmier", "pharmacie"]) && <LinkButton variant="secondary" href={`/admissions/${id}/conciliation`}>Conciliation médicamenteuse</LinkButton>}
