@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Button, Card, Field, Input, Notice, PageHeader, Table, Td } from "@/components/ui";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
@@ -39,7 +40,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                 : "—";
               return (
                 <tr key={supplier.id} data-supplier={supplier.name}>
-                  <Td className="font-semibold">{supplier.name}</Td>
+                  <Td><Link className="font-semibold text-primary" href={`/achats/fournisseurs/${supplier.id}`}>{supplier.name}</Link></Td>
                   <Td>{supplier.ninea ?? "—"}</Td>
                   <Td className="text-sm">{[supplier.phone, supplier.email].filter(Boolean).join(" · ") || "—"}</Td>
                   <Td>{performanceError ? "—" : metrics?.orders ?? 0}</Td>
