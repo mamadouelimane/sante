@@ -1,25 +1,25 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Badge, Card, Notice, PageHeader } from "@/components/ui";
+import { Badge, Card, Field, Input, Notice, PageHeader } from "@/components/ui";
 import { Submit } from "@/components/submit";
-import { requireRole } from "@/lib/session";
+import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { logAccess } from "@/lib/refs";
 import { dateTimeFr, fullName } from "@/lib/format";
 import { MSG_CATEGORY, MSG_MAX } from "@/lib/patient-messages";
-import { replyThread, threadAction } from "../actions";
+import { replyThread, setThreadFollowUp, threadAction } from "../actions";
 import { ReplyDraft } from "@/components/reply-draft";
 import { aiOn, getAi } from "@/lib/ai-settings";
 
 export const metadata = { title: "Conversation patient" };
-const OK: Record<string, string> = { repondu: "Réponse envoyée ; le patient est prévenu par SMS.", prendre: "Conversation prise en charge.", clore: "Conversation close.", rouvrir: "Conversation rouverte." };
+const OK: Record<string, string> = { echeance: "Échéance mise à jour.", repondu: "Réponse publiée dans l’espace patient.", prendre: "Conversation prise en charge.", clore: "Conversation close.", rouvrir: "Conversation rouverte." };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const me = await requireRole(["admin", "medecin", "infirmier", "accueil"]);
   const { id } = await params;
   const sp = await searchParams;
   const supabase = await createClient();
-  const { data: t } = await supabase.from("message_threads").select("id, subject, category, status, staff_unread, assigned_to, created_at, patient_id, patient:patients(id, first_name, last_name, file_number, birth_date, allergies), agent:profiles!message_threads_assigned_to_fkey(full_name)").eq("id", id).maybeSingle();
+  const { data: t } = await supabase.from("message_threads").select("id, subject, category, status, staff_unread, assigned_to, follow_up_due, created_at, patient_id, patient:patients(id, first_name, last_name, file_number, birth_date, allergies), agent:profiles!message_threads_assigned_to_fkey(full_name)").eq("id", id).maybeSingle();
   if (!t) notFound();
   await logAccess(t.patient_id, "messagerie", id);
   const draftOn = aiOn(await getAi(supabase), "reponse");
@@ -63,6 +63,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             {open && <form action={threadAction.bind(null, id, "clore")}><Submit variant="secondary">Clore</Submit></form>}
             {!open && <form action={threadAction.bind(null, id, "rouvrir")}><Submit variant="secondary">Rouvrir</Submit></form>}
           </div>
+          {open && (t.assigned_to === me.id || can(me, ["admin"])) && (
+            <form action={setThreadFollowUp.bind(null, id)} className="mt-4 space-y-2">
+              <Field label="Échéance de suivi"><Input type="date" name="due" defaultValue={t.follow_up_due ?? ""} /></Field>
+              <Submit variant="secondary">Enregistrer l’échéance</Submit>
+            </form>
+          )}
           <p className="mt-4 text-xs text-muted">{t.status === "clos" ? <Badge>Close</Badge> : null} Ne répondez jamais à une urgence par message : demandez au patient de se présenter ou appelez-le.</p>
         </Card>
       </div>

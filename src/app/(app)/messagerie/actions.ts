@@ -25,3 +25,13 @@ export async function threadAction(id: string, action: "prendre" | "clore" | "ro
   revalidatePath("/messagerie");
   redirect(`/messagerie/${id}?${error ? "erreur=" + enc(error.message) : "ok=" + action}`);
 }
+
+export async function setThreadFollowUp(id: string, f: FormData) {
+  await requireRole([...ROLES]);
+  const due = String(f.get("due") ?? "").trim();
+  if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) redirect(`/messagerie/${id}?erreur=${enc("Date invalide.")}`);
+  const db = await createClient();
+  const { error } = await db.rpc("set_patient_message_follow_up", { p_thread: id, p_due: due || null });
+  revalidatePath("/messagerie");
+  redirect(`/messagerie/${id}?${error ? "erreur=" + enc(error.message) : "ok=echeance"}`);
+}
