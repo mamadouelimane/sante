@@ -11,11 +11,13 @@ const DAY = 86_400_000;
 export default async function Page() {
   const staff = await requireRole(["admin"]);
   const supabase = await createClient();
-  const [{ data: ck }, { data: arch }] = await Promise.all([
+  const [{ data: ck }, { data: arch, error: archiveError }, { data: separate, error: separateError }] = await Promise.all([
     supabase.from("clinics").select("backup_key_fingerprint, backup_key_set_at").eq("id", staff.clinic_id).maybeSingle(),
     supabase.from("backup_archives").select("id, created_at, size_bytes, total_rows, storage, key_fingerprint").order("created_at", { ascending: false }).limit(20),
+    supabase.from("backup_archives").select("created_at").eq("clinic_id", staff.clinic_id).eq("storage", "stockage")
+      .order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
-  const { data } = await supabase.from("backup_runs").select("id, kind, ok, total_rows, size_bytes, sha256, backup_created_at, note, created_at, author:profiles(full_name)").order("created_at", { ascending: false }).limit(50);
+  const { data, error: journalError } = await supabase.from("backup_runs").select("id, kind, ok, total_rows, size_bytes, sha256, backup_created_at, note, created_at, author:profiles(full_name)").order("created_at", { ascending: false }).limit(50);
   type R = { id: string; kind: string; ok: boolean; total_rows: number; size_bytes: number | null; sha256: string | null; backup_created_at: string | null; note: string | null; created_at: string; author: { full_name: string } | null };
   const runs = (data ?? []) as unknown as R[];
   const lastBackup = runs.find((r) => r.kind === "sauvegarde" && r.ok);
@@ -24,14 +26,19 @@ export default async function Page() {
   const b = ageDays(lastBackup?.created_at), t = ageDays(lastTest?.created_at);
   return (
     <>
-      <PageHeader title="Sauvegardes et plan de reprise" subtitle="Sauvegarde chiffrée de toutes les données, test de restauration et procédure en cas d'incident" />
-      {(b === null || b > 7) && <Notice tone="danger">{b === null ? "Aucune sauvegarde n'a encore été faite." : `Dernière sauvegarde il y a ${b} jours.`} Faites-en une au moins une fois par semaine.</Notice>}
-      {(t === null || t > 31) && <Notice tone="warn">{t === null ? "Aucune sauvegarde n'a encore été testée." : `Dernier test réussi il y a ${t} jours.`} Une sauvegarde non testée n&apos;est pas une sauvegarde : testez-en une chaque mois.</Notice>}
-      <div className="my-6 grid gap-4 sm:grid-cols-3">
+      <PageHeader title="Sauvegardes et plan de reprise" subtitle="Archives chiffrées, vérification du contenu et préparation de la reprise" />
+      {(archiveError || separateError || journalError) && <Notice tone="danger">Une partie des preuves de sauvegarde est indisponible.</Notice>}
+      {!journalError && (b === null || b > 7) && <Notice tone="danger">{b === null ? "Aucune sauvegarde n'a encore été faite." : `Dernière sauvegarde il y a ${b} jours.`} Faites-en une au moins une fois par semaine.</Notice>}
+      {!journalError && (t === null || t > 31) && <Notice tone="warn">{t === null ? "Aucune sauvegarde n'a encore été testée." : `Dernier contrôle d’archive réussi il y a ${t} jours.`} Une sauvegarde non testée n&apos;est pas une sauvegarde : testez-en une chaque mois.</Notice>}
+      <div className="my-6 grid gap-4 sm:grid-cols-4">
         <Stat label="Dernière sauvegarde" value={lastBackup ? dateTimeFr(lastBackup.created_at) : "Jamais"} hint={lastBackup ? `${lastBackup.total_rows.toLocaleString("fr-FR")} enregistrements` : undefined} />
-        <Stat label="Dernier test réussi" value={lastTest ? dateTimeFr(lastTest.created_at) : "Jamais"} hint={lastTest?.backup_created_at ? `sauvegarde du ${dateTimeFr(lastTest.backup_created_at)}` : undefined} />
+        <Stat label="Dernier contrôle d’archive réussi" value={lastTest ? dateTimeFr(lastTest.created_at) : "Jamais"} hint={lastTest?.backup_created_at ? `sauvegarde du ${dateTimeFr(lastTest.backup_created_at)}` : undefined} />
+        <Stat label="Dernière archive hors de la base"
+          value={separateError ? "Indisponible" : separate ? dateTimeFr(separate.created_at) : "Aucune"}
+          hint="Le stockage hors de la base peut relever du même compte d’hébergement." />
         <Stat label="Objectifs" value="24 h · 4 h" hint="perte de données maximale · délai de reprise ; chaque sauvegarde est aussi inscrite au registre d'intégrité" />
       </div>
+      <p className="mb-4 text-sm text-muted">Le contrôle d’archive vérifie le déchiffrement et le contenu. La preuve de reprise exige une restauration sur un environnement isolé, avec les pièces jointes et les accès.</p>
       <div className="mb-6"><AutoBackupTool clinic={{ id: staff.clinic_id, name: staff.clinic.name }} fingerprint={ck?.backup_key_fingerprint ?? null} keySetAt={ck?.backup_key_set_at ?? null} archives={arch ?? []} /></div>
       <h2 className="mb-3 text-lg font-bold">Sauvegarde manuelle sur ce poste</h2>
       <BackupTool clinic={{ id: staff.clinic_id, name: staff.clinic.name }} />
