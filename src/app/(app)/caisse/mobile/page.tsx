@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Badge, Input, PageHeader, Select, Stat, Table, Td } from "@/components/ui";
+import { Badge, Input, Notice, PageHeader, Select, Stat, Table, Td } from "@/components/ui";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr, fcfa, fullName, todayISO } from "@/lib/format";
@@ -15,15 +15,17 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const au = sp.au || todayISO();
   const supabase = await createClient();
   let q = supabase.from("payment_requests")
-    .select("id, provider, mode, amount, status, transaction_id, error, created_at, paid_at, invoice:invoices(id, number, patient:patients(first_name, last_name)), author:profiles(full_name)")
+    .select("id, provider, mode, amount, status, transaction_id, error, created_at, paid_at, invoice:invoices(id, number, patient:patients(first_name, last_name)), author:profiles(full_name)", { count: "exact" })
     .gte("created_at", `${du}T00:00:00`).lte("created_at", `${au}T23:59:59`).order("created_at", { ascending: false }).limit(500);
   if (sp.statut) q = q.eq("status", sp.statut);
-  const { data } = await q;
-  const { data: refunds } = await supabase.from("payment_requests").select("id", { count: "exact" }).eq("status", "a_rembourser");
+  const [{ data, count, error }, { count: refunds, error: refundError }] = await Promise.all([
+    q,
+    supabase.from("payment_requests").select("id", { count: "exact", head: true }).eq("status", "a_rembourser"),
+  ]);
   type R = { id: string; provider: Provider; mode: string; amount: number; status: string; transaction_id: string | null; error: string | null; created_at: string; paid_at: string | null;
     invoice: { id: string; number: number; patient: { first_name: string; last_name: string } | null } | null; author: { full_name: string } | null };
   const list = (data ?? []) as unknown as R[];
-  const sum = (p: Provider) => list.filter((r) => r.provider === p && r.status === "payee").reduce((s, r) => s + r.amount, 0);
+  const sum = (p: Provider) => list.filter((r) => r.provider === p && r.status === "payee" && r.mode !== "test").reduce((s, r) => s + r.amount, 0);
 
   return (
     <>
@@ -37,10 +39,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         </Select>
         <button className="rounded-lg border border-line bg-white px-3 py-2 text-sm font-semibold">Afficher</button>
       </form>
+      {error && <Notice tone="danger">Impossible de charger les demandes de paiement.</Notice>}
+      {count !== null && count > list.length && <Notice tone="info">{list.length} demandes affichées sur {count}. Réduisez la période pour examiner toutes les demandes.</Notice>}
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <Stat label="Reçu par Wave" value={fcfa(sum("wave"))} />
-        <Stat label="Reçu par Orange Money" value={fcfa(sum("orange_money"))} />
-        <Stat label="À rembourser (toutes dates)" value={refunds?.length ?? 0} hint="paiements arrivés sur une facture déjà réglée" />
+        <Stat label="Wave, lignes affichées" value={error ? "—" : fcfa(sum("wave"))} hint="Paiements confirmés, hors tests" />
+        <Stat label="Orange Money, lignes affichées" value={error ? "—" : fcfa(sum("orange_money"))} hint="Paiements confirmés, hors tests" />
+        <Stat label="À rembourser (toutes dates)" value={refundError ? "—" : refunds ?? "—"} hint="Demandes en attente de régularisation" />
       </div>
       <Table head={["Créée", "Patient", "Facture", "Opérateur", "Montant", "Statut", "Transaction", "Par"]} empty="Aucune demande sur la période.">
         {list.map((r) => (

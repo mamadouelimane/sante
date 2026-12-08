@@ -2,7 +2,7 @@ import Link from "next/link";
 import { cx } from "@/components/ui";
 
 export function ProcessNav({ current, unread }: { current: string; unread?: number }) {
-  const tabs: [string, string][] = [["/process", "Cartographie des processus"], ["/process/documents", "Procédures et documents"], ["/process/documents?vue=a-lire", `À lire${unread ? ` (${unread})` : ""}`]];
+  const tabs: [string, string][] = [["/process", "Cartographie des processus"], ["/process/coordination", "Coordination"], ["/process/documents", "Procédures et documents"], ["/process/documents?vue=a-lire", `À lire${unread ? ` (${unread})` : ""}`]];
   return (
     <div className="mb-6 flex gap-1 overflow-x-auto border-b border-line print:hidden">
       {tabs.map(([href, label]) => (

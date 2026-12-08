@@ -92,13 +92,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <div className="mt-6 grid gap-6 lg:grid-cols-2">
         {receivable && (
           <div className="lg:col-span-2" id="reception"><Card title="Réceptionner une livraison">
-            <form action={receiveOrder.bind(null, id)} className="space-y-3">
+            <form action={receiveOrder.bind(null, id, crypto.randomUUID())} className="space-y-3">
               <Field label="N° du bon de livraison du fournisseur"><Input name="delivery_note" className="max-w-xs" /></Field>
               {items.filter((i) => i.received_qty < i.quantity).map((i) => (
                 <div key={i.id} className="grid items-end gap-2 sm:grid-cols-[2fr_1fr_1fr_1fr]">
                   <input type="hidden" name="item" value={i.id} />
                   <div className="text-sm"><b>{i.label}</b><div className="text-xs text-muted">reste à recevoir : {i.quantity - i.received_qty}</div></div>
-                  <Field label="Quantité reçue"><Input name={`rq_${i.id}`} inputMode="numeric" defaultValue={i.quantity - i.received_qty} /></Field>
+                  <Field label="Quantité reçue"><Input name={`rq_${i.id}`} type="number" min={0} max={i.quantity - i.received_qty} step={1} inputMode="numeric" defaultValue={0} /></Field>
                   {i.kind === "medicament" && i.drug_id ? <>
                     <Field label="N° de lot"><Input name={`lot_${i.id}`} /></Field>
                     <Field label="Péremption"><Input type="date" name={`exp_${i.id}`} /></Field>

@@ -109,13 +109,22 @@ export async function approveOrder(id: string, approve: boolean) { await orderRp
 export async function sendOrder(id: string) { await orderRpc(id, "send_purchase_order", { p_order: id }, "envoyee", PURCHASING); }
 export async function cancelOrder(id: string) { await orderRpc(id, "cancel_purchase_order", { p_order: id }, "annulee", ["admin", "achats", "direction"]); }
 
-export async function receiveOrder(id: string, f: FormData) {
+export async function receiveOrder(id: string, requestId: string, f: FormData) {
   await requireRole(["admin", "achats", "pharmacie", "technique"]);
   const supabase = await createClient();
   const items = f.getAll("item").map(String);
-  const lines = items.map((item) => ({ item, quantity: toInt(f.get(`rq_${item}`)), lot_number: str(f.get(`lot_${item}`)) ?? "", expiry: date(f.get(`exp_${item}`)) }))
-    .filter((l) => l.quantity > 0);
-  const { error } = await supabase.rpc("receive_purchase_order", { p_order: id, p_delivery_note: str(f.get("delivery_note")), p_lines: lines });
+  const lines = items.map((item) => ({
+    item,
+    quantity: Number(str(f.get(`rq_${item}`)) ?? 0),
+    lot_number: str(f.get(`lot_${item}`)) ?? "",
+    expiry: date(f.get(`exp_${item}`)),
+  }));
+  if (lines.some(({ quantity }) => !Number.isSafeInteger(quantity) || quantity < 0 || quantity > 2147483647)) {
+    redirect(`/achats/commandes/${id}?erreur=${msg("Saisissez une quantité entière valide pour chaque ligne.")}#reception`);
+  }
+  const received = lines.filter(({ quantity }) => quantity > 0);
+  if (!received.length) redirect(`/achats/commandes/${id}?erreur=${msg("Saisissez au moins une quantité reçue.")}#reception`);
+  const { error } = await supabase.rpc("receive_purchase_order_once", { p_order: id, p_delivery_note: str(f.get("delivery_note")), p_lines: received, p_request: requestId });
   if (error) redirect(`/achats/commandes/${id}?erreur=${msg(error.message)}#reception`);
   redirect(`/achats/commandes/${id}?ok=recue`);
 }

@@ -179,3 +179,14 @@ export async function validatePathology(id: string) {
   const { error } = await (await createClient()).rpc("pathology_validate", { p_case: id });
   back(`/labo/anapath/${id}`, error, "valide");
 }
+
+export async function acknowledgeCriticalResult(order: string, call: string) {
+  await requireRole(["medecin"]);
+  const { error } = await (await createClient()).rpc("acknowledge_lab_critical_call", {
+    p_order: order,
+    p_call: call,
+  });
+  if (error) redirect(`/labo/${order}?erreur=${encodeURIComponent(error.message)}`);
+  revalidatePath(`/labo/${order}`);
+  redirect(`/labo/${order}?ok=accuse`);
+}
