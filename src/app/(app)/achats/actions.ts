@@ -187,3 +187,18 @@ export async function resolveMatchingIssue(id: string, issue: string, form: Form
   if (error) redirect(`${href}?erreur=${msg(error.message)}#facture`);
   redirect(`${href}?ok=ecart_resolu#facture`);
 }
+
+export async function recordReceiptException(id: string, request: string, form: FormData) {
+  await requireRole(["admin", "achats", "pharmacie", "technique"]);
+  const href = `/achats/commandes/${id}`;
+  const quantity = Number(form.get("quantity"));
+  if (!Number.isSafeInteger(quantity) || quantity <= 0 || quantity > 2147483647) {
+    redirect(`${href}?erreur=${msg("Saisissez une quantité entière positive.")}#controle-reception`);
+  }
+  const { error } = await (await createClient()).rpc("record_purchase_receipt_exception", {
+    p_order: id, p_item: String(form.get("item") ?? ""), p_request: request, p_quantity: quantity,
+    p_disposition: String(form.get("disposition") ?? ""), p_lot: str(form.get("lot")), p_reason: str(form.get("reason")),
+  });
+  if (error) redirect(`${href}?erreur=${msg(error.message)}#controle-reception`);
+  redirect(`${href}?ok=controle_reception#controle-reception`);
+}

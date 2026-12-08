@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Badge, Button, Card, Field, Input, LinkButton, Notice, PageHeader, Stat, Table, Td, Textarea } from "@/components/ui";
+import { Badge, Button, Card, Field, Input, LinkButton, Notice, PageHeader, Select, Stat, Table, Td, Textarea } from "@/components/ui";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateFr, dateTimeFr, fcfa, todayISO } from "@/lib/format";
@@ -9,7 +9,7 @@ import { ITEM_KIND, PO_STATUS, type Matching } from "@/lib/purchasing";
 import { QUALIFICATION_DECISIONS, SUPPLIER_FAMILIES, UNAMBIGUOUS_PURCHASE_FAMILIES } from "@/lib/supplier-qualification";
 import { PurchasingNav } from "../../nav";
 import { ApprovalTrail } from "@/components/approval-trail";
-import { approveOrder, cancelOrder, invoiceOrder, receiveOrder, removeOrderLine, reportMatchingIssue, resolveMatchingIssue, sendOrder, submitOrder, updateOrderLine } from "../../actions";
+import { approveOrder, cancelOrder, invoiceOrder, receiveOrder, recordReceiptException, removeOrderLine, reportMatchingIssue, resolveMatchingIssue, sendOrder, submitOrder, updateOrderLine } from "../../actions";
 
 export const metadata = { title: "Bon de commande" };
 const OK: Record<string, string> = {
@@ -17,6 +17,7 @@ const OK: Record<string, string> = {
   creee: "Bon de commande créé.", ligne: "Ligne mise à jour.", approuve: "Commande approuvée (sous le seuil de visa).", a_approuver: "Commande soumise au visa de la direction.",
   vise: "Commande visée par la direction.", renvoyee: "Commande renvoyée en brouillon.", envoyee: "Commande envoyée au fournisseur.", annulee: "Commande annulée.",
   ecart_signale: "Écart enregistré. Le rapprochement est suspendu.", ecart_resolu: "Résolution enregistrée. Une facture corrigée peut être rapprochée.",
+  controle_reception: "Écart de réception enregistré.",
   recue: "Réception enregistrée : le stock est à jour.", facturee: "Facture rapprochée et enregistrée en comptabilité.",
 };
 type It = { id: string; kind: string; label: string; quantity: number; unit_price: number; received_qty: number; account: string; drug_id: string | null; spare_part_id: string | null };
@@ -30,13 +31,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     .select("*, supplier:suppliers(name, ninea, phone), department:departments(code, name), request:purchase_requests(id, number), approver:profiles!purchase_orders_approved_by_fkey(full_name), purchase_order_items(id, kind, label, quantity, unit_price, received_qty, account, drug_id, spare_part_id)")
     .eq("id", id).maybeSingle();
   if (!o) notFound();
-  const [{ data: m }, { data: receipts }, { data: invoices }, { data: set }, { data: issues, error: issuesError }] = await Promise.all([
+  const [{ data: m }, { data: receipts }, { data: invoices }, { data: set }, { data: issues, error: issuesError }, { data: receiptExceptions, error: receiptExceptionsError }] = await Promise.all([
     supabase.rpc("order_matching", { p_order: id }),
     supabase.from("goods_receipts").select("id, number, delivery_note, received_at, receiver:profiles!goods_receipts_received_by_fkey(full_name), goods_receipt_items(quantity, lot_number, expiry, item:purchase_order_items(label))").eq("order_id", id).order("received_at"),
     supabase.from("expenses").select("id, number, reference, amount, account, status").eq("purchase_order_id", id),
     supabase.from("purchase_settings").select("approval_threshold").maybeSingle(),
     supabase.from("purchase_matching_issues").select("id, supplier_reference, claimed_amount, reason, opened_at, resolved_at, resolution")
       .eq("order_id", id).order("opened_at", { ascending: false }),
+    supabase.from("purchase_receipt_exceptions").select("id,item_id,quantity,disposition,lot_reference,reason,recorded_at")
+      .eq("order_id", id).order("recorded_at", { ascending: false }),
   ]);
   const items = ((o.purchase_order_items ?? []) as It[]).sort((a, b) => a.label.localeCompare(b.label));
   const families = [...new Set(items.flatMap((item) => {
@@ -154,6 +157,34 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               <tr key={r.id}><Td className="font-semibold">{r.number}</Td><Td>{dateTimeFr(r.received_at)}<div className="text-xs text-muted">{r.receiver?.full_name}</div></Td><Td>{r.delivery_note ?? "—"}</Td>
                 <Td className="text-sm">{r.goods_receipt_items.map((g, k) => <div key={k}>{g.quantity} × {g.item.label}{g.lot_number ? ` (lot ${g.lot_number}, exp. ${dateFr(g.expiry)})` : ""}</div>)}</Td></tr>))}
           </Table>
+        </div>
+        <div id="controle-reception">
+          <h2 className="mb-3 text-lg font-bold">Contrôle à réception</h2>
+          {receiptExceptionsError ? <Notice tone="danger">Le registre des écarts de livraison est indisponible.</Notice> : (
+            <Table head={["Article", "Quantité", "Décision", "Lot", "Motif"]} empty="Aucun refus ou placement en quarantaine enregistré.">
+              {(receiptExceptions ?? []).map((entry) => (
+                <tr key={entry.id}>
+                  <Td>{items.find((item) => item.id === entry.item_id)?.label ?? "Article"}<div className="text-xs text-muted">{dateTimeFr(entry.recorded_at)}</div></Td>
+                  <Td>{entry.quantity}</Td><Td>{entry.disposition === "refuse" ? "Refusé" : "Quarantaine"}</Td>
+                  <Td>{entry.lot_reference ?? "—"}</Td><Td>{entry.reason}</Td>
+                </tr>
+              ))}
+            </Table>
+          )}
+          {receivable && items.length > 0 && !receiptExceptionsError && (
+            <details className="mt-3">
+              <summary className="cursor-pointer text-sm font-semibold">Enregistrer un refus ou une quarantaine</summary>
+              <p className="my-2 text-sm text-muted">Le signalement conserve la décision. Saisissez uniquement les quantités acceptées dans le formulaire de réception.</p>
+              <form action={recordReceiptException.bind(null, id, crypto.randomUUID())} className="grid gap-3 sm:grid-cols-2">
+                <Field label="Article"><Select name="item" required>{items.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</Select></Field>
+                <Field label="Quantité écartée"><Input name="quantity" type="number" min={1} step={1} required /></Field>
+                <Field label="Décision"><Select name="disposition"><option value="refuse">Refus</option><option value="quarantaine">Quarantaine</option></Select></Field>
+                <Field label="Référence de lot"><Input name="lot" maxLength={120} /></Field>
+                <Field label="Motif" className="sm:col-span-2"><Textarea name="reason" required minLength={5} maxLength={500} /></Field>
+                <div><Button>Enregistrer le contrôle</Button></div>
+              </form>
+            </details>
+          )}
         </div>
         <div id="facture">
           <h2 className="mb-3 text-lg font-bold">Facture du fournisseur</h2>
