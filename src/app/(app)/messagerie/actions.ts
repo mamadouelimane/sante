@@ -25,3 +25,30 @@ export async function threadAction(id: string, action: "prendre" | "clore" | "ro
   revalidatePath("/messagerie");
   redirect(`/messagerie/${id}?${error ? "erreur=" + enc(error.message) : "ok=" + action}`);
 }
+
+export async function setThreadFollowUp(id: string, f: FormData) {
+  await requireRole([...ROLES]);
+  const due = String(f.get("due") ?? "").trim();
+  if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) redirect(`/messagerie/${id}?erreur=${enc("Date invalide.")}`);
+  const db = await createClient();
+  const { error } = await db.rpc("set_patient_message_follow_up", { p_thread: id, p_due: due || null });
+  revalidatePath("/messagerie");
+  redirect(`/messagerie/${id}?${error ? "erreur=" + enc(error.message) : "ok=echeance"}`);
+}
+
+export async function transferThread(id: string, previous: string | null, f: FormData) {
+  await requireRole([...ROLES]);
+  const db = await createClient();
+  const { error } = await db.rpc("transfer_patient_message", {
+    p_thread: id, p_previous: previous, p_recipient: String(f.get("recipient") ?? ""), p_reason: String(f.get("reason") ?? ""),
+  });
+  revalidatePath("/messagerie");
+  redirect(`/messagerie/${id}?${error ? "erreur=" + enc(error.message) : "ok=transfert"}`);
+}
+
+export async function acceptHandoff(id: string, handoff: number) {
+  await requireRole([...ROLES]);
+  const db = await createClient();
+  const { error } = await db.rpc("accept_patient_message_handoff", { p_thread: id, p_handoff: handoff });
+  redirect(`/messagerie/${id}?${error ? "erreur=" + enc(error.message) : "ok=accepte"}`);
+}

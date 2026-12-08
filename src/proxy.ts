@@ -30,7 +30,7 @@ export async function proxy(request: NextRequest) {
       },
     });
     const { data: { user } } = await supabase.auth.getUser();
-    const isPublic = PUBLIC.some((p) => path.startsWith(p));
+    const isPublic = path === "/premier-rendez-vous" || PUBLIC.some((p) => path.startsWith(p));
     // identifiant d'appareil (cookie aléatoire, 2 ans) : sert à l'inventaire et au contrôle des appareils autorisés
     // seulement sur une navigation de page : les requêtes parallèles (préchargements, actions) créeraient plusieurs identifiants
     if (user && !request.cookies.get(DEVICE_COOKIE) && request.method === "GET" && (request.headers.get("sec-fetch-mode") ?? "navigate") === "navigate" && !request.headers.get("rsc") && !request.headers.get("next-router-prefetch")) {

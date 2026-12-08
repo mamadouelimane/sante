@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Button, Card, Field, Input, Notice, PageHeader, Table, Td } from "@/components/ui";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
@@ -12,12 +13,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const staff = await requireRole(PURCHASING_VIEW);
   const sp = await searchParams;
   const supabase = await createClient();
-  const [{ data: sups }, { data: orders }, { data: set }] = await Promise.all([
+  const [{ data: sups }, { data: performance, error: performanceError }, { data: set }] = await Promise.all([
     supabase.from("suppliers").select("id, name, ninea, phone, email").order("name"),
-    supabase.from("purchase_orders").select("supplier_id, total, status").neq("status", "annule"),
+    supabase.rpc("supplier_purchase_performance"),
     supabase.from("purchase_settings").select("approval_threshold, invoice_tolerance").maybeSingle(),
   ]);
-  const vol = (id: string) => (orders ?? []).filter((o) => o.supplier_id === id);
+  type Performance = { supplier_id: string; orders: number; ordered_amount: number; due_orders: number; on_time_orders: number; overdue_open: number };
+  const bySupplier = new Map(((performance ?? []) as Performance[]).map((row) => [row.supplier_id, row]));
   return (
     <>
       <PageHeader title="Fournisseurs" subtitle="Référentiel partagé avec la comptabilité" />
@@ -26,10 +28,28 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="lg:col-span-2">
-          <Table head={["Fournisseur", "NINEA", "Contact", "Commandes", "Montant commandé"]} empty="Aucun fournisseur.">
-            {(sups ?? []).map((s) => (
-              <tr key={s.id} data-supplier={s.name}><Td className="font-semibold">{s.name}</Td><Td>{s.ninea ?? "—"}</Td><Td className="text-sm">{[s.phone, s.email].filter(Boolean).join(" · ") || "—"}</Td>
-                <Td>{vol(s.id).length}</Td><Td className="tabular-nums">{fcfa(vol(s.id).reduce((t, o) => t + Number(o.total), 0))}</Td></tr>))}
+          {performanceError && <Notice tone="danger">Les indicateurs fournisseurs sont indisponibles.</Notice>}
+          <p className="mb-3 text-sm text-muted">
+            Historique des commandes transmises. La ponctualité mesure les commandes livrées intégralement à la date promise sur les commandes datées déjà échues ou intégralement livrées.
+          </p>
+          <Table head={["Fournisseur", "NINEA", "Contact", "Commandes", "Montant commandé", "Livrées à temps", "En retard et ouvertes"]} empty="Aucun fournisseur.">
+            {(sups ?? []).map((supplier) => {
+              const metrics = bySupplier.get(supplier.id);
+              const punctuality = metrics && Number(metrics.due_orders) > 0
+                ? `${metrics.on_time_orders}/${metrics.due_orders} (${Math.round(100 * metrics.on_time_orders / metrics.due_orders)} %)`
+                : "—";
+              return (
+                <tr key={supplier.id} data-supplier={supplier.name}>
+                  <Td><Link className="font-semibold text-primary" href={`/achats/fournisseurs/${supplier.id}`}>{supplier.name}</Link></Td>
+                  <Td>{supplier.ninea ?? "—"}</Td>
+                  <Td className="text-sm">{[supplier.phone, supplier.email].filter(Boolean).join(" · ") || "—"}</Td>
+                  <Td>{performanceError ? "—" : metrics?.orders ?? 0}</Td>
+                  <Td className="tabular-nums">{performanceError ? "—" : fcfa(metrics?.ordered_amount ?? 0)}</Td>
+                  <Td>{punctuality}</Td>
+                  <Td>{performanceError ? "—" : metrics?.overdue_open ?? 0}</Td>
+                </tr>
+              );
+            })}
           </Table>
         </div>
         <div className="space-y-6">

@@ -13,8 +13,8 @@ jobs:
       # La construction de l'application dépasse la mémoire par défaut de Node (échecs depuis le lot 106).
       NODE_OPTIONS: --max-old-space-size=6144
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with: { node-version: 20, cache: npm }
       - run: npm ci --include=dev --no-audit --no-fund
       - name: Types
@@ -33,7 +33,7 @@ jobs:
         ports: ["5432:5432"]
         options: --health-cmd pg_isready --health-interval 5s --health-retries 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Rôles Supabase minimaux
         run: PGPASSWORD=ci psql -h localhost -U postgres -d app -v ON_ERROR_STOP=1 -v mdp_authenticator=ci -v mdp_auth=ci -f deploy/souverain/sql/00-roles.sql -f deploy/souverain/sql/ci-auth.sql
       - name: Toutes les migrations dans l'ordre
@@ -41,7 +41,7 @@ jobs:
           for f in supabase/migrations/*.sql; do
             PGPASSWORD=ci psql -h localhost -U postgres -d app -v ON_ERROR_STOP=1 -q -f "$f" || { echo "Échec : $f"; exit 1; }
           done
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with: { node-version: 20, cache: npm }
       - name: Registre des migrations (script utilisé par le build Vercel)
         run: |
@@ -49,6 +49,15 @@ jobs:
           export MIGRATE_BASELINE=9999  # la base de CI vient de recevoir toutes les migrations ci-dessus
           MIGRATE_FORCE=1 MIGRATE_DATABASE_URL=postgresql://postgres:ci@localhost:5432/app node scripts/migrate.mjs
           MIGRATE_FORCE=1 MIGRATE_DATABASE_URL=postgresql://postgres:ci@localhost:5432/app node scripts/migrate.mjs | grep -q "0 nouvelle"
+      - name: Garde-fou de configuration du déploiement
+        run: |
+          env -u POSTGRES_URL_NON_POOLING -u MIGRATE_DATABASE_URL VERCEL_ENV=preview node scripts/migrate.mjs
+          if env -u POSTGRES_URL_NON_POOLING -u MIGRATE_DATABASE_URL VERCEL_ENV=production node scripts/migrate.mjs; then
+            echo "Une URL PostgreSQL manquante doit bloquer la production"
+            exit 1
+          fi
+      - name: Recette des workflows et de leur isolation
+        run: PGPASSWORD=ci psql -h localhost -U postgres -d app -v ON_ERROR_STOP=1 -f supabase/tests/coordination_test.sql
       - name: Contrôles des moteurs de calcul
         run: |
           q() { PGPASSWORD=ci psql -h localhost -U postgres -d app -At -v ON_ERROR_STOP=1 -c "$1"; }

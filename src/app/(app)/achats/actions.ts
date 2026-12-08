@@ -109,13 +109,22 @@ export async function approveOrder(id: string, approve: boolean) { await orderRp
 export async function sendOrder(id: string) { await orderRpc(id, "send_purchase_order", { p_order: id }, "envoyee", PURCHASING); }
 export async function cancelOrder(id: string) { await orderRpc(id, "cancel_purchase_order", { p_order: id }, "annulee", ["admin", "achats", "direction"]); }
 
-export async function receiveOrder(id: string, f: FormData) {
+export async function receiveOrder(id: string, requestId: string, f: FormData) {
   await requireRole(["admin", "achats", "pharmacie", "technique"]);
   const supabase = await createClient();
   const items = f.getAll("item").map(String);
-  const lines = items.map((item) => ({ item, quantity: toInt(f.get(`rq_${item}`)), lot_number: str(f.get(`lot_${item}`)) ?? "", expiry: date(f.get(`exp_${item}`)) }))
-    .filter((l) => l.quantity > 0);
-  const { error } = await supabase.rpc("receive_purchase_order", { p_order: id, p_delivery_note: str(f.get("delivery_note")), p_lines: lines });
+  const lines = items.map((item) => ({
+    item,
+    quantity: Number(str(f.get(`rq_${item}`)) ?? 0),
+    lot_number: str(f.get(`lot_${item}`)) ?? "",
+    expiry: date(f.get(`exp_${item}`)),
+  }));
+  if (lines.some(({ quantity }) => !Number.isSafeInteger(quantity) || quantity < 0 || quantity > 2147483647)) {
+    redirect(`/achats/commandes/${id}?erreur=${msg("Saisissez une quantité entière valide pour chaque ligne.")}#reception`);
+  }
+  const received = lines.filter(({ quantity }) => quantity > 0);
+  if (!received.length) redirect(`/achats/commandes/${id}?erreur=${msg("Saisissez au moins une quantité reçue.")}#reception`);
+  const { error } = await supabase.rpc("receive_purchase_order_once", { p_order: id, p_delivery_note: str(f.get("delivery_note")), p_lines: received, p_request: requestId });
   if (error) redirect(`/achats/commandes/${id}?erreur=${msg(error.message)}#reception`);
   redirect(`/achats/commandes/${id}?ok=recue`);
 }
@@ -150,4 +159,56 @@ export async function saveSettings(f: FormData) {
   });
   if (error) redirect(`/achats/fournisseurs?erreur=${msg(error.message)}`);
   redirect(`/achats/fournisseurs?ok=parametres`);
+}
+
+export async function reportMatchingIssue(id: string, form: FormData) {
+  await requireRole(["admin", "comptable", "achats"]);
+  const href = `/achats/commandes/${id}`;
+  const amount = Number(str(form.get("amount")) ?? 0);
+  if (!Number.isSafeInteger(amount) || amount <= 0) redirect(`${href}?erreur=${msg("Saisissez un montant entier positif.")}#facture`);
+  const { error } = await (await createClient()).rpc("report_purchase_matching_issue", {
+    p_order: id,
+    p_reference: str(form.get("reference")),
+    p_amount: amount,
+    p_reason: str(form.get("reason")),
+  });
+  if (error) redirect(`${href}?erreur=${msg(error.message)}#facture`);
+  redirect(`${href}?ok=ecart_signale#facture`);
+}
+
+export async function resolveMatchingIssue(id: string, issue: string, form: FormData) {
+  await requireRole(["admin", "comptable"]);
+  const href = `/achats/commandes/${id}`;
+  const { error } = await (await createClient()).rpc("resolve_purchase_matching_issue", {
+    p_order: id,
+    p_issue: issue,
+    p_resolution: str(form.get("resolution")),
+  });
+  if (error) redirect(`${href}?erreur=${msg(error.message)}#facture`);
+  redirect(`${href}?ok=ecart_resolu#facture`);
+}
+
+export async function recordReceiptException(id: string, request: string, form: FormData) {
+  await requireRole(["admin", "achats", "pharmacie", "technique"]);
+  const href = `/achats/commandes/${id}`;
+  const quantity = Number(form.get("quantity"));
+  if (!Number.isSafeInteger(quantity) || quantity <= 0 || quantity > 2147483647) {
+    redirect(`${href}?erreur=${msg("Saisissez une quantité entière positive.")}#controle-reception`);
+  }
+  const { error } = await (await createClient()).rpc("record_purchase_receipt_exception", {
+    p_order: id, p_item: String(form.get("item") ?? ""), p_request: request, p_quantity: quantity,
+    p_disposition: String(form.get("disposition") ?? ""), p_lot: str(form.get("lot")), p_reason: str(form.get("reason")),
+  });
+  if (error) redirect(`${href}?erreur=${msg(error.message)}#controle-reception`);
+  redirect(`${href}?ok=controle_reception#controle-reception`);
+}
+
+export async function resolveReceiptQuarantine(id: string, entry: string, form: FormData) {
+  await requireRole(["admin", "pharmacie", "technique"]);
+  const href = `/achats/commandes/${id}`;
+  const { error } = await (await createClient()).rpc("resolve_purchase_receipt_quarantine", {
+    p_order: id, p_entry: entry, p_resolution: String(form.get("resolution") ?? ""), p_note: str(form.get("note")),
+  });
+  if (error) redirect(`${href}?erreur=${msg(error.message)}#controle-reception`);
+  redirect(`${href}?ok=quarantaine_cloturee#controle-reception`);
 }

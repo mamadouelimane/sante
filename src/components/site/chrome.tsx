@@ -51,7 +51,7 @@ export function SiteFooter() {
           <h2>Patients</h2>
           <ul>
             <li><Link href="/portail">Mon espace patient</Link></li>
-            <li><Link href="/portail">Prendre rendez-vous</Link></li>
+            <li><Link href="/premier-rendez-vous">Prendre rendez-vous</Link></li>
             <li><Link href="/bienvenue#parcours">Votre parcours à l&apos;hôpital</Link></li>
           </ul>
         </div>

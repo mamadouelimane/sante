@@ -13,7 +13,13 @@ const fail = (path: string, e: { message: string }, hint = "Champs obligatoires 
 export async function addOpening(f: FormData) {
   const staff = await requireRole(["admin", "rh"]);
   const supabase = await createClient();
-  const { error } = await supabase.from("job_openings").insert({ clinic_id: staff.clinic_id, title: str(f.get("title")) ?? "", department_id: str(f.get("department_id")), contract_type: String(f.get("contract_type") ?? "cdi"), positions: toInt(f.get("positions"), 1), description: str(f.get("description")), closes_on: d(f, "closes_on") });
+  const year = str(f.get("forecast_year"));
+  const cost = str(f.get("forecast_cost"));
+  if ((year || cost) && (!year || !cost || !/^[0-9]{4}$/.test(year) || Number(year) < 2020 || Number(year) > 2100 ||
+    !/^[0-9]+$/.test(cost) || Number(cost) <= 0 || Number(cost) > 1000000000000)) {
+    redirect(`/rh/recrutement?erreur=${encodeURIComponent("Saisissez ensemble l’exercice et un coût prévisionnel valide en FCFA.")}`);
+  }
+  const { error } = await supabase.from("job_openings").insert({ clinic_id: staff.clinic_id, title: str(f.get("title")) ?? "", department_id: str(f.get("department_id")), contract_type: String(f.get("contract_type") ?? "cdi"), positions: toInt(f.get("positions"), 1), description: str(f.get("description")), closes_on: d(f, "closes_on"), forecast_year: year ? Number(year) : null, forecast_cost_per_position: cost ? Number(cost) : null });
   if (error) fail("/rh/recrutement", error, "Intitulé du poste obligatoire.");
   revalidatePath("/rh/recrutement"); redirect("/rh/recrutement?ok=poste");
 }

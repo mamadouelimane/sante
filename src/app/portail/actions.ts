@@ -8,13 +8,15 @@ import { appUrl, createSession, type Account, type Provider, resolveAccount } fr
 const MAX_FAILS = 8;
 
 export async function portalLogin(f: FormData) {
+  const appointments = f.get("vue") === "rendez-vous";
+  const loginQuery = appointments ? "&vue=rendez-vous" : "";
   const file = String(f.get("file") ?? "").trim().toUpperCase();
   const code = normCode(String(f.get("code") ?? ""));
   const db = createServiceClient();
   const ip = await clientIp();
   const since = new Date(Date.now() - 15 * 60000).toISOString();
   const { count } = await db.from("patient_portal_attempts").select("id", { count: "exact", head: true }).eq("ip", ip).eq("ok", false).gte("at", since);
-  if ((count ?? 0) >= MAX_FAILS) redirect("/portail?erreur=bloque");
+  if ((count ?? 0) >= MAX_FAILS) redirect(`/portail?erreur=bloque${loginQuery}`);
   let ok = false, patient: { id: string; clinic_id: string } | null = null;
   if (file && code.length === 8) {
     const { data: acc } = await db.from("patient_portal_accounts").select("patient_id, clinic_id, active, logins").eq("code_hash", codeHash(code)).maybeSingle();
@@ -27,9 +29,9 @@ export async function portalLogin(f: FormData) {
     }
   }
   await db.from("patient_portal_attempts").insert({ ip, ok });
-  if (!ok || !patient) redirect("/portail?erreur=identifiants");
+  if (!ok || !patient) redirect(`/portail?erreur=identifiants${loginQuery}`);
   await openSession(patient.id, patient.clinic_id);
-  redirect("/portail/espace");
+  redirect(appointments ? "/portail/espace?vue=rendez-vous" : "/portail/espace");
 }
 
 export async function portalLogout() {

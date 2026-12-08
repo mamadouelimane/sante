@@ -7,7 +7,7 @@ Depuis le lot 120, les migrations SQL (`supabase/migrations/NNNN_*.sql`) s'appli
 1. Un envoi sur `main` déclenche le build Vercel : `next build && node scripts/migrate.mjs`.
 2. Le script ne fait rien hors production (aperçus, postes locaux, CI) sauf si `MIGRATE_FORCE=1`.
 3. En production, il se connecte avec `POSTGRES_URL_NON_POOLING`, fournie par l'intégration Supabase de Vercel.
-   Aucun mot de passe n'est stocké dans le dépôt.
+   Une exécution demandée sans URL PostgreSQL échoue avant toute publication.
 4. Le registre `public.app_migrations` garde la liste des migrations appliquées (nom, empreinte, date).
    Lors de la première exécution, les migrations 0001 à 0129, appliquées à la main auparavant, sont seulement
    enregistrées.

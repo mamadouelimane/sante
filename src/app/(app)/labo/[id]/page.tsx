@@ -9,13 +9,15 @@ import { sendReferral } from "../sous-traitance/actions";
 import { LAB_STATUS } from "@/lib/labels";
 import { critical, flag, paramsOf, range } from "@/lib/lab";
 import { BILLING, LAB_ROLES } from "@/lib/types";
-import { addTest, cancelOrder, criticalCall, markCollected, saveResults, setUrgency, specimenStep } from "../actions";
+import { acknowledgeCriticalResult, addTest, cancelOrder, criticalCall, markCollected, retryCriticalResult, saveResults, setUrgency, specimenStep } from "../actions";
 import { REJECTION, SPECIMEN_STATUS, TUBE } from "@/lib/lab-quality";
 import { Input, Select } from "@/components/ui";
 
 const OK: Record<string, string> = { enregistre: "Résultats enregistrés.", valide: "Résultats validés. Le compte-rendu peut être imprimé.", technique: "Validation technique enregistrée : en attente de la validation biologique.",
   auto: "Résultats validés automatiquement (toutes les valeurs normales, sans écart avec l'antérieur).", tube_preleve: "Prélèvement tracé.", tube_recu: "Tube réceptionné.",
   retour_sous_traitance: "Résultat du laboratoire de référence reçu : saisissez-le ci-dessous puis validez.", tube_rejete: "Tube refusé : un nouveau prélèvement est demandé et le service est prévenu.", tube_conserve: "Tube rangé en conservation.", tube_detruit: "Tube éliminé.",
+  relance: "Nouvelle tentative à effectuer.",
+  accuse: "Prise de connaissance enregistrée.",
   appel: "Transmission de la valeur critique tracée.", ajout_meme_tube: "Examen ajouté sur le tube déjà reçu.", ajout_nouveau_tube: "Examen ajouté : un nouveau tube est à prélever.", urgence: "Demande mise à jour." };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
@@ -24,7 +26,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const sp = await searchParams;
   const supabase = await createClient();
   const { data: o } = await supabase.from("lab_orders")
-    .select("id, status, created_at, patient:patients(id, first_name, last_name, file_number), doctor:profiles(full_name), items:lab_order_items(id, test_id, test_name, parameters, price)")
+    .select("id, status, created_at, doctor_id, patient:patients(id, first_name, last_name, file_number), doctor:profiles(full_name), items:lab_order_items(id, test_id, test_name, parameters, price)")
     .eq("id", id).maybeSingle();
   if (!o) notFound();
   const { data: res } = await supabase.from("lab_results").select("results, comment, validated_at, validator:profiles!lab_results_validated_by_fkey(full_name)").eq("order_id", id).maybeSingle();
@@ -32,7 +34,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const [{ data: tubes }, { data: vals }, { data: calls }, { data: catalog }, { data: ord }] = await Promise.all([
     supabase.from("lab_specimens").select("id, barcode, tube, items, status, collected_at, received_at, rejection_reason, rejection_note, storage_location").eq("order_id", id).order("created_at"),
     supabase.from("lab_result_values").select("item_id, parameter, ref_low, ref_high, flag, critical, delta_prev, delta_flag, status, tech_at, bio_at").eq("order_id", id),
-    supabase.from("lab_critical_calls").select("id, detail, detected_at, status, called_at, recipient, recipient_role, read_back, note, escalated_at").eq("order_id", id).order("detected_at"),
+    supabase.from("lab_critical_calls").select("id, detail, detected_at, status, called_at, recipient, recipient_role, read_back, note, escalated_at, acknowledged_at, retry_call_id").eq("order_id", id).order("detected_at"),
     supabase.from("lab_tests").select("id, name").eq("active", true).order("name"),
     supabase.from("lab_orders").select("urgency, pregnant").eq("id", id).single(),
   ]);
@@ -81,6 +83,21 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             </form>)}
         </div>))}
       {(calls ?? []).filter((c) => c.status !== "a_appeler").map((c) => <Notice key={c.id} tone="info"><span data-critical-done>Valeur critique {c.status === "appele" ? `transmise à ${c.recipient}${c.recipient_role ? ` (${c.recipient_role})` : ""}${c.read_back ? ", relue" : ""}` : "non transmise : prescripteur injoignable, médecins prévenus"} le {dateTimeFr(c.called_at!)}.</span></Notice>)}
+      {canEnter && (calls ?? []).filter((c) => c.status === "injoignable" && !c.retry_call_id).map((c) => (
+        <form key={c.id} action={retryCriticalResult.bind(null, id, c.id)} className="mb-4">
+          <Submit variant="secondary">Relancer l’appel du {dateTimeFr(c.called_at!)}</Submit>
+        </form>
+      ))}
+      {(calls ?? []).filter((c) => !c.retry_call_id).map((c) => c.acknowledged_at ? (
+        <Notice key={c.id} tone="ok">
+          Alerte du {dateTimeFr(c.detected_at)} : prise de connaissance du prescripteur le {dateTimeFr(c.acknowledged_at)}.
+        </Notice>
+      ) : can(staff, ["medecin"]) && o.doctor_id === staff.id && o.status !== "annulee" ? (
+        <form key={c.id} action={acknowledgeCriticalResult.bind(null, id, c.id)} className="mb-4">
+          <p className="mb-2 text-sm">Alerte du {dateTimeFr(c.detected_at)} : {c.detail}</p>
+          <Submit variant="secondary">J’ai pris connaissance de cette alerte</Submit>
+        </form>
+      ) : null)}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
       {qcBad.length > 0 && (
         <Notice tone={qcBad.some((q) => q.status === "rejete") ? "danger" : "warn"}>

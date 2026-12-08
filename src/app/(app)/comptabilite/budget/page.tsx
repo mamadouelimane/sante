@@ -15,9 +15,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const sp = await searchParams;
   const year = /^\d{4}$/.test(sp.annee ?? "") ? Number(sp.annee) : new Date().getFullYear();
   const supabase = await createClient();
-  const [{ data: rows, error }, { data: deps }] = await Promise.all([
+  const [{ data: rows, error }, { data: deps }, { data: recruitment, error: recruitmentError }] = await Promise.all([
     supabase.rpc("budget_execution", { p_year: year }),
     supabase.from("departments").select("id, name").eq("active", true).order("name"),
+    supabase.rpc("budget_recruitment_forecast", { p_year: year }),
   ]);
   type L = { line_id: string; label: string; account_prefix: string; department_id: string | null; budget: number; engaged: number; realized: number };
   const list = (rows ?? []) as L[];
@@ -38,6 +39,20 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <Stat label="Réalisé" value={fcfa(tot.r)} hint={`${pct(tot.r, tot.b)} % — ${elapsed} % de l'année écoulée`} />
         <Stat label="Disponible" value={fcfa(tot.b - tot.e - tot.r)} />
       </div>
+      <Card title="Prévision des recrutements ouverts" className="mb-6">
+        {recruitmentError ? <Notice tone="danger">Les prévisions RH sont indisponibles.</Notice> : (
+          <>
+            <p className="mb-3 text-sm text-muted">Les prévisions saisies par les RH servent aux arbitrages. Les engagements et les dépenses réalisées figurent dans l’exécution budgétaire.</p>
+            <Table head={["Service", "Postes", "Coût prévisionnel"]} empty="Aucun poste ouvert chiffré pour cet exercice.">
+              {((recruitment ?? []) as { department_id: string | null; department_name: string; positions: number; projected_cost: number }[]).map((row) => (
+                <tr key={row.department_id ?? "sans-service"}>
+                  <Td>{row.department_name}</Td><Td>{row.positions}</Td><Td>{fcfa(row.projected_cost)}</Td>
+                </tr>
+              ))}
+            </Table>
+          </>
+        )}
+      </Card>
       <Card title="Lignes budgétaires" className="mb-6">
         <Table head={["Nature (compte)", "Service", "Budget", "Engagé", "Réalisé", "Consommé", "Disponible", ""]} empty="Aucune ligne : saisissez le budget voté ci-dessous.">
           {list.map((l) => {
