@@ -55,7 +55,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     <>
       <PageHeader title={`Bon de commande ${o.number}`} subtitle={`${sup.name} · ${dateFr(o.order_date)}${dep ? ` · ${dep.name}` : ""}`}
         actions={<><LinkButton variant="secondary" href={`/achats/commandes/${id}/imprimer`}>Imprimer / PDF</LinkButton>{sup.name.startsWith("PNA") && <LinkButton variant="secondary" prefetch={false} href={`/achats/commandes/${id}/pna`}>Fichier de commande PNA (CSV)</LinkButton>}</>} />
-      <PurchasingNav current="/achats/commandes" full />
+      <PurchasingNav current="/achats/commandes" full showIssues={can(staff, ["admin", "achats", "comptable", "direction"])} />
       {sp.ok && <Notice tone="ok">{OK[sp.ok] ?? "Enregistré."}</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <div className="mb-6 grid gap-4 sm:grid-cols-4" data-matching>
