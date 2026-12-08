@@ -4,16 +4,9 @@ import { Submit } from "@/components/submit";
 import { dateFr, dateTimeFr, todayISO } from "@/lib/format";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
+import { QUALIFICATION_DECISIONS as DECISIONS, SUPPLIER_FAMILIES as FAMILIES } from "@/lib/supplier-qualification";
 import { PURCHASING_VIEW } from "@/lib/types";
 import { recordQualification } from "../actions";
-
-const FAMILIES: Record<string, string> = {
-  medicaments: "Médicaments", dispositifs: "Dispositifs médicaux", equipements: "Équipements",
-  services: "Services", autres: "Autres fournitures",
-};
-const DECISIONS: Record<string, string> = {
-  qualifie: "Qualifié", conditionnel: "Sous conditions", suspendu: "Suspendu", refuse: "Refusé",
-};
 
 export default async function Page({ params, searchParams }: {
   params: Promise<{ id: string }>;

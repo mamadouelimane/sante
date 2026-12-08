@@ -6,6 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { dateFr, dateTimeFr, fcfa, todayISO } from "@/lib/format";
 import { PURCHASING, PURCHASING_VIEW } from "@/lib/types";
 import { ITEM_KIND, PO_STATUS, type Matching } from "@/lib/purchasing";
+import { QUALIFICATION_DECISIONS, SUPPLIER_FAMILIES, UNAMBIGUOUS_PURCHASE_FAMILIES } from "@/lib/supplier-qualification";
 import { PurchasingNav } from "../../nav";
 import { ApprovalTrail } from "@/components/approval-trail";
 import { approveOrder, cancelOrder, invoiceOrder, receiveOrder, removeOrderLine, reportMatchingIssue, resolveMatchingIssue, sendOrder, submitOrder, updateOrderLine } from "../../actions";
@@ -38,6 +39,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       .eq("order_id", id).order("opened_at", { ascending: false }),
   ]);
   const items = ((o.purchase_order_items ?? []) as It[]).sort((a, b) => a.label.localeCompare(b.label));
+  const families = [...new Set(items.flatMap((item) => {
+    const family = UNAMBIGUOUS_PURCHASE_FAMILIES[item.kind];
+    return family ? [family] : [];
+  }))];
+  const hasUnclassifiedLines = items.some((item) => !UNAMBIGUOUS_PURCHASE_FAMILIES[item.kind]);
+  const qualification = families.length ? await supabase.from("current_supplier_qualifications")
+    .select("family,decision,valid_until,expired").eq("clinic_id", staff.clinic_id)
+    .eq("supplier_id", o.supplier_id).in("family", families) : null;
+  const byFamily = new Map((qualification?.data ?? []).map((entry) => [entry.family, entry]));
+
   const M = (m ?? { commande: 0, recu: 0, facture: 0 }) as Matching;
   const sup = (o.supplier ?? { name: "Fournisseur", ninea: null, phone: null }) as { name: string; ninea: string | null; phone: string | null };
   const dep = o.department as { code: string | null; name: string } | null;
@@ -58,6 +69,26 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <PurchasingNav current="/achats/commandes" full showIssues={can(staff, ["admin", "achats", "comptable", "direction"])} />
       {sp.ok && <Notice tone="ok">{OK[sp.ok] ?? "Enregistré."}</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
+      {items.length > 0 && (
+        <Card title="Qualification du fournisseur" className="mb-4">
+          {qualification?.error ? <Notice tone="danger">Les qualifications sont indisponibles.</Notice> : (
+            <ul className="space-y-1 text-sm">
+              {families.map((family) => {
+                const entry = byFamily.get(family);
+                const label = entry ? (QUALIFICATION_DECISIONS[entry.decision] ?? entry.decision) : "Aucune décision enregistrée";
+                return <li key={family}><strong>{SUPPLIER_FAMILIES[family]}.</strong>{" "}
+                  <Badge tone={entry?.decision === "qualifie" && !entry.expired ? "ok" : "warn"}>
+                    {label}{entry?.expired ? " — expiré" : ""}
+                  </Badge>
+                  {entry?.valid_until && <span className="ml-2 text-muted">Jusqu’au {dateFr(entry.valid_until)}</span>}
+                </li>;
+              })}
+            </ul>
+          )}
+          {hasUnclassifiedLines && <p className="mt-2 text-sm text-muted">Vérifiez la famille des consommables, pièces et autres lignes dans le dossier fournisseur.</p>}
+          <Link className="mt-2 inline-block text-sm font-semibold text-primary" href={`/achats/fournisseurs/${o.supplier_id}`}>Ouvrir le dossier fournisseur</Link>
+        </Card>
+      )}
       <div className="mb-6 grid gap-4 sm:grid-cols-4" data-matching>
         <Stat label="État" value={<Badge tone={PO_STATUS[o.status]?.tone}>{PO_STATUS[o.status]?.label}</Badge>} hint={o.approved_at ? `visa : ${(o.approver as { full_name: string } | null)?.full_name ?? ""} le ${dateFr(o.approved_at)}` : undefined} />
         <Stat label="Commandé" value={fcfa(M.commande)} hint={o.status === "brouillon" && set && Number(o.total) > Number(set.approval_threshold) ? `au-delà de ${fcfa(set.approval_threshold)} : visa de la direction` : undefined} />
