@@ -27,16 +27,18 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const [{ data: wards }, { data: beds }, { data: stays }, { data: mgmt }, { data: requests }] = await Promise.all([
     supabase.from("wards").select("id, name, kind").eq("active", true).order("name"),
     supabase.from("beds").select("id, ward_id, number, room, status, status_since").order("number"),
-    supabase.from("admissions").select("id, bed_id, admitted_at, expected_discharge, patient:patients(first_name, last_name, allergies)").eq("status", "en_cours"),
+    supabase.from("admissions").select("id, patient_id, bed_id, admitted_at, expected_discharge, patient:patients(first_name, last_name, allergies)").eq("status", "en_cours").order("admitted_at"),
     supabase.rpc("bed_management"),
     supabase.from("bed_requests").select("id, origin, priority, reason, requested_at, patient:patients(id, first_name, last_name, file_number), ward:wards(name), by:profiles!bed_requests_requested_by_fkey(full_name)")
       .eq("status", "en_attente").order("priority", { ascending: false }).order("requested_at"),
   ]);
-  type S = { id: string; bed_id: string | null; admitted_at: string; expected_discharge: string | null; patient: { first_name: string; last_name: string; allergies: string[] } | null };
+  type S = { id: string; patient_id: string; bed_id: string | null; admitted_at: string; expected_discharge: string | null; patient: { first_name: string; last_name: string; allergies: string[] } | null };
   type R = { id: string; origin: string; priority: string; reason: string; requested_at: string; patient: { id: string; first_name: string; last_name: string; file_number: string } | null; ward: { name: string } | null; by: { full_name: string } | null };
   const m = (mgmt ?? {}) as { demandes: number; attente_mediane: number | null; sorties_aujourdhui: number; sorties_demain: number; sans_prevision: number; nettoyage_long: number; nettoyage_moyen: number | null };
   const today = new Date().toISOString().slice(0, 10);
-  const stayByBed = new Map(((stays ?? []) as unknown as S[]).filter((s) => s.bed_id).map((s) => [s.bed_id!, s]));
+  const activeStays = (stays ?? []) as unknown as S[];
+  const stayByPatient = new Map(activeStays.map((stay) => [stay.patient_id, stay]));
+  const stayByBed = new Map(activeStays.flatMap((stay) => stay.bed_id ? [[stay.bed_id, stay] as const] : []));
   const all = beds ?? [];
   const count = (st: string) => all.filter((b) => b.status === st).length;
   const writable = can(staff, WARD_ROLES);
@@ -56,20 +58,28 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <section className="mb-6 rounded-[var(--radius-card)] border border-line bg-surface p-5" data-demandes-liste>
           <h2 className="mb-3 font-semibold">Demandes de lit en attente</h2>
           <div className="flex flex-col divide-y divide-line">
-            {((requests ?? []) as unknown as R[]).map((r) => (
-              <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2" data-demande={r.patient?.file_number}>
-                <div className="text-sm">
-                  {r.priority === "urgente" && <Badge tone="danger">Urgente</Badge>} <b>{fullName(r.patient)}</b> <span className="text-muted">{r.patient?.file_number}</span>
-                  <div className="text-xs text-muted">{ORIGIN[r.origin]} · {r.ward?.name ?? "unité indifférente"} · {r.reason} · depuis {dur(minutesSince(r.requested_at))}{r.by ? ` · ${r.by.full_name}` : ""}</div>
-                </div>
-                {writable && (
-                  <div className="flex gap-2">
-                    <LinkButton href={`/admissions/nouvelle?patient=${r.patient?.id}`} className="px-3 py-1 text-xs">Attribuer un lit</LinkButton>
-                    <form action={cancelBedRequest.bind(null, r.id)}><Submit variant="ghost" className="px-2 py-1 text-xs">Annuler</Submit></form>
+            {((requests ?? []) as unknown as R[]).map((r) => {
+              const patientId = r.patient?.id;
+              const stay = patientId ? stayByPatient.get(patientId) : null;
+              return (
+                <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 py-2" data-demande={r.patient?.file_number}>
+                  <div className="text-sm">
+                    {r.priority === "urgente" && <Badge tone="danger">Urgente</Badge>} <b>{fullName(r.patient)}</b> <span className="text-muted">{r.patient?.file_number}</span>
+                    <div className="text-xs text-muted">{ORIGIN[r.origin]} · {r.ward?.name ?? "unité indifférente"} · {r.reason} · depuis {dur(minutesSince(r.requested_at))}{r.by ? ` · ${r.by.full_name}` : ""}</div>
                   </div>
-                )}
-              </div>
-            ))}
+                  {writable && (
+                    <div className="flex gap-2">
+                      {patientId && (
+                        <LinkButton href={stay ? `/admissions/${stay.id}` : `/admissions/nouvelle?patient=${patientId}`} className="px-3 py-1 text-xs">
+                          {stay ? "Ouvrir le séjour" : "Attribuer un lit"}
+                        </LinkButton>
+                      )}
+                      <form action={cancelBedRequest.bind(null, r.id)}><Submit variant="ghost" className="px-2 py-1 text-xs">Annuler</Submit></form>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </section>
       )}
