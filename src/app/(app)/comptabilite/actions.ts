@@ -37,7 +37,7 @@ export async function setPeriod(month: string, close: boolean) {
 
 /** Saisie manuelle d'une opération diverse, enregistrée puis validée si elle est équilibrée. */
 export async function createEntry(f: FormData) {
-  const staff = await requireRole(ACCOUNTING);
+  await requireRole(ACCOUNTING);
   const supabase = await createClient();
   const label = str(f.get("label"));
   const d = date(f.get("entry_date"));
@@ -58,34 +58,22 @@ export async function createEntry(f: FormData) {
   if (lines.length < 2) back("Une écriture compte au moins deux lignes.");
   const d1 = lines.reduce((s, l) => s + l.debit, 0), c1 = lines.reduce((s, l) => s + l.credit, 0);
   if (d1 !== c1) back(`Écriture déséquilibrée : débit ${d1} ≠ crédit ${c1}.`);
-  const { data: e, error } = await supabase.from("journal_entries").insert({ clinic_id: staff.clinic_id, journal, entry_date: d, label, created_by: staff.id }).select("id").single();
+  const { data: id, error } = await supabase.rpc("save_manual_accounting_entry", {
+    p_journal: journal, p_date: d, p_label: label, p_lines: lines, p_post: true,
+  });
   if (error) back(error.message);
-  const { error: el } = await supabase.from("entry_lines").insert(lines.map((l) => ({ ...l, clinic_id: staff.clinic_id, entry_id: e!.id })));
-  if (el) { await supabase.from("journal_entries").delete().eq("id", e!.id); back(el.message.includes("foreign key") ? "Compte inexistant dans le plan comptable." : el.message); }
-  const { error: ev } = await supabase.from("journal_entries").update({ status: "validee" }).eq("id", e!.id);
-  if (ev) { await supabase.from("journal_entries").delete().eq("id", e!.id); back(ev.message); }
-  redirect(`/comptabilite/ecritures/${e!.id}?ok=validee`);
+  redirect(`/comptabilite/ecritures/${id}?ok=validee`);
 }
 
-/** Contre-passation d'une écriture validée (la seule façon de la corriger). */
+/** Contrepassation d'une écriture validée dans une période ouverte. */
 export async function reverseEntry(id: string, f: FormData) {
-  const staff = await requireRole(ACCOUNTING);
+  await requireRole(ACCOUNTING);
   const supabase = await createClient();
-  const d = date(f.get("entry_date")) ?? todayISO();
-  const { data: src } = await supabase.from("journal_entries").select("id, journal, label, number, status, entry_lines(account, debit, credit, label, department_id, partner)").eq("id", id).single();
-  if (!src || src.status !== "validee") redirect(`/comptabilite/ecritures/${id}?erreur=${msg("Seule une écriture validée peut être contre-passée.")}`);
-  const { count } = await supabase.from("journal_entries").select("id", { count: "exact", head: true }).eq("reverses", id);
-  if (count) redirect(`/comptabilite/ecritures/${id}?erreur=${msg("Cette écriture a déjà été contre-passée.")}`);
-  const { data: e, error } = await supabase.from("journal_entries").insert({
-    clinic_id: staff.clinic_id, journal: src!.journal, entry_date: d, label: `Contre-passation de ${src!.number} — ${src!.label}`.slice(0, 300), reverses: id, created_by: staff.id,
-  }).select("id").single();
+  const { data: reversal, error } = await supabase.rpc("reverse_accounting_entry", {
+    p_entry: id, p_date: date(f.get("entry_date")) ?? todayISO(),
+  });
   if (error) redirect(`/comptabilite/ecritures/${id}?erreur=${msg(error.message)}`);
-  const lines = (src!.entry_lines as { account: string; debit: number; credit: number; label: string | null; department_id: string | null; partner: string | null }[])
-    .map((l) => ({ clinic_id: staff.clinic_id, entry_id: e!.id, account: l.account, debit: l.credit, credit: l.debit, label: l.label, department_id: l.department_id, partner: l.partner }));
-  await supabase.from("entry_lines").insert(lines);
-  const { error: ev } = await supabase.from("journal_entries").update({ status: "validee" }).eq("id", e!.id);
-  if (ev) redirect(`/comptabilite/ecritures/${id}?erreur=${msg(ev.message)}`);
-  redirect(`/comptabilite/ecritures/${e!.id}?ok=contrepassee`);
+  redirect(`/comptabilite/ecritures/${reversal}?ok=contrepassee`);
 }
 
 export async function addSupplier(f: FormData) {

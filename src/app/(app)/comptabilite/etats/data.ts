@@ -13,13 +13,17 @@ export async function loadStatements(supabase: SupabaseClient, year: number) {
   const today = new Date().toISOString().slice(0, 10);
   const from = `${year}-01-01`, end = `${year}-12-31` < today ? `${year}-12-31` : today;
   const prevEnd = `${year - 1}-12-31`;
-  const [{ data: bs }, { data: bsPrev }, { data: pl }, { data: flows }, { data: fy }] = await Promise.all([
+  const results = await Promise.all([
     supabase.rpc("account_balance", { p_from: "2000-01-01", p_to: end }),
     supabase.rpc("account_balance", { p_from: "2000-01-01", p_to: prevEnd }),
     supabase.rpc("management_balance", { p_from: from, p_to: end }),
     supabase.rpc("treasury_flows", { p_from: from, p_to: end }),
     supabase.from("fiscal_years").select("year, closed_at, result, allocation_entry").eq("year", year).maybeSingle(),
   ]);
+  for (const result of results) {
+    if (result.error) throw new Error("Impossible de charger les données nécessaires aux états financiers.", { cause: result.error });
+  }
+  const [{ data: bs }, { data: bsPrev }, { data: pl }, { data: flows }, { data: fy }] = results;
   const cash = (rows: Bal[]) => rows.filter((r) => r.account.startsWith("5")).reduce((s, r) => s + Number(r.solde), 0);
   return {
     from, end, closed: !!fy?.closed_at, fy,
