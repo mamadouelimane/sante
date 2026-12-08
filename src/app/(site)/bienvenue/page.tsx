@@ -47,7 +47,7 @@ export default function Page() {
             <h1>Bienvenue à l&apos;Hôpital Excellence</h1>
             <p className="hero-lead">Nous soignons chaque patient du premier rendez-vous jusqu&apos;au retour chez soi, avec un dossier unique partagé par toute l&apos;équipe.</p>
             <div className="hero-actions">
-              <Link href="/portail" className="btn btn-ink">Prendre rendez-vous</Link>
+              <Link href="/premier-rendez-vous" className="btn btn-ink">Prendre rendez-vous</Link>
               <Link href="#poles" className="btn btn-line">Trouver un service</Link>
             </div>
             <p className="hero-facts"><strong>60 services</strong> répartis en <strong>8 pôles</strong>, <strong>29 unités</strong> d&apos;hospitalisation et des urgences ouvertes jour et nuit.</p>
