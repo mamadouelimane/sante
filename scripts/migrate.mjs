@@ -23,8 +23,8 @@ if (env !== "production" && process.env.MIGRATE_FORCE !== "1") {
 }
 const raw = process.env.POSTGRES_URL_NON_POOLING || process.env.MIGRATE_DATABASE_URL;
 if (!raw) {
-  console.warn("[migrations] POSTGRES_URL_NON_POOLING absente : migrations non appliquées");
-  process.exit(0);
+  console.error("[migrations] URL PostgreSQL manquante : déploiement interrompu");
+  process.exit(1);
 }
 const url = new URL(raw);
 url.searchParams.delete("sslmode");

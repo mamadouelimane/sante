@@ -190,3 +190,11 @@ export async function acknowledgeCriticalResult(order: string, call: string) {
   revalidatePath(`/labo/${order}`);
   redirect(`/labo/${order}?ok=accuse`);
 }
+
+export async function retryCriticalResult(order: string, call: string) {
+  await requireRole(["admin", "labo"]);
+  const { error } = await (await createClient()).rpc("retry_lab_critical_call", { p_order: order, p_call: call });
+  if (error) redirect(`/labo/${order}?erreur=${encodeURIComponent(error.message)}`);
+  revalidatePath(`/labo/${order}`);
+  redirect(`/labo/${order}?ok=relance`);
+}

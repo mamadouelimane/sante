@@ -49,6 +49,15 @@ jobs:
           export MIGRATE_BASELINE=9999  # la base de CI vient de recevoir toutes les migrations ci-dessus
           MIGRATE_FORCE=1 MIGRATE_DATABASE_URL=postgresql://postgres:ci@localhost:5432/app node scripts/migrate.mjs
           MIGRATE_FORCE=1 MIGRATE_DATABASE_URL=postgresql://postgres:ci@localhost:5432/app node scripts/migrate.mjs | grep -q "0 nouvelle"
+      - name: Garde-fou de configuration du déploiement
+        run: |
+          env -u POSTGRES_URL_NON_POOLING -u MIGRATE_DATABASE_URL VERCEL_ENV=preview node scripts/migrate.mjs
+          if env -u POSTGRES_URL_NON_POOLING -u MIGRATE_DATABASE_URL VERCEL_ENV=production node scripts/migrate.mjs; then
+            echo "Une URL PostgreSQL manquante doit bloquer la production"
+            exit 1
+          fi
+      - name: Recette des workflows et de leur isolation
+        run: PGPASSWORD=ci psql -h localhost -U postgres -d app -v ON_ERROR_STOP=1 -f supabase/tests/coordination_test.sql
       - name: Contrôles des moteurs de calcul
         run: |
           q() { PGPASSWORD=ci psql -h localhost -U postgres -d app -At -v ON_ERROR_STOP=1 -c "$1"; }
