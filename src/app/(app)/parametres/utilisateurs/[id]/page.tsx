@@ -25,15 +25,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const sp = await searchParams;
   const supabase = await createClient();
   const [{ data: users }, { data: tpl }, { data: deps }, { data: log }, { data: clinic }] = await Promise.all([
-    supabase.rpc("clinic_users"), supabase.from("staff_templates").select("code, label, category").order("sort"),
+    supabase.rpc("clinic_users").eq("id", id).maybeSingle(), supabase.from("staff_templates").select("code, label, category").order("sort"),
     supabase.from("departments").select("id, name").eq("active", true).order("name"),
     supabase.from("admin_actions").select("id, at, actor_email, action, details").eq("target_id", id).order("at", { ascending: false }).limit(30),
     supabase.from("clinics").select("mfa_roles, require_mfa, is_demo").eq("id", me.clinic_id).maybeSingle(),
   ]);
-  const u = ((users ?? []) as U[]).find((x) => x.id === id);
+  const u = users as U | null;
   const isSec = !!u && (u.role === "secretariat" || u.extra_roles.includes("secretariat"));
-  const { data: scopes } = isSec ? await supabase.from("secretariat_scopes").select("department_id").eq("profile_id", id) : { data: [] };
-  const scoped = new Set((scopes ?? []).map((x) => x.department_id));
+  const { data: scopes } = isSec ? await supabase.from("secretariat_scopes").select("department_id, valid_until").eq("profile_id", id) : { data: [] };
+  const scoped = new Map((scopes ?? []).map((x) => [x.department_id, x.valid_until]));
   if (!u) return <Notice tone="danger">Compte introuvable dans votre établissement.</Notice>;
   const all = [u.role, ...u.extra_roles];
   const modules = NAV.filter((n) => n.roles.some((r) => all.includes(r)));
@@ -90,8 +90,16 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <Card title="Services du secrétariat">
               <form action={saveSecretariatScopes} className="flex flex-col gap-3" data-scope-form>
                 <input type="hidden" name="id" value={u.id} />
-                <p className="text-xs text-muted">Le service de rattachement est toujours inclus. Cochez les autres services dont cette personne tient le secrétariat.</p>
-                <div className="flex flex-col gap-1 text-sm">{(deps ?? []).map((d) => <label key={d.id} className="flex items-center gap-2"><input type="checkbox" name="dept" value={d.id} defaultChecked={scoped.has(d.id) || d.id === u.department_id} disabled={d.id === u.department_id} />{d.name}</label>)}</div>
+                <p className="text-xs text-muted">Le service de rattachement est toujours inclus. Cochez les autres services dont cette personne tient le secrétariat. Une échéance vide donne une délégation sans date de fin.</p>
+                <div className="flex flex-col gap-2 text-sm">
+                  {(deps ?? []).map((d) => <div key={d.id} className="grid grid-cols-2 items-center gap-2">
+                    <label className="flex items-center gap-2">
+                      <input type="checkbox" name="dept" value={d.id} defaultChecked={scoped.has(d.id) || d.id === u.department_id} disabled={d.id === u.department_id} />
+                      {d.name}
+                    </label>
+                    {d.id !== u.department_id && <Input type="date" aria-label={`Fin de délégation pour ${d.name}`} name={`until_${d.id}`} defaultValue={scoped.get(d.id) ?? ""} />}
+                  </div>)}
+                </div>
                 <Submit variant="secondary">Enregistrer les services</Submit>
               </form>
             </Card>)}
