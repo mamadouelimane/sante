@@ -8,6 +8,14 @@ import { str, toInt } from "@/lib/format";
 const enc = encodeURIComponent;
 const n = (v: FormDataEntryValue | null) => { const x = toInt(v); return x === null || Number.isNaN(x) ? null : x; };
 
+export async function receivePacuHandover(surgery: string, form: FormData) {
+  await requireRole(["admin", "medecin", "infirmier"]);
+  const db = await createClient();
+  const { error } = await db.rpc("receive_pacu_handover", { p_surgery: surgery, p_note: str(form.get("note")) });
+  revalidatePath("/bloc/temps-reel");
+  redirect(error ? `/bloc/sspi?erreur=${enc(error.message)}` : `/bloc/sspi?ok=transmission#s-${surgery}`);
+}
+
 export async function addPacuObs(surgery: string, f: FormData) {
   const staff = await requireRole(["admin", "medecin", "infirmier"]);
   const supabase = await createClient();

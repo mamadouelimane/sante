@@ -5,8 +5,7 @@ import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { fullName } from "@/lib/format";
 import { ALDRETE, pacuReady, type PacuObs } from "@/lib/theatre-steps";
-import { stamp } from "../safety-actions";
-import { addPacuObs, releasePacuPatient } from "./actions";
+import { addPacuObs, receivePacuHandover, releasePacuPatient } from "./actions";
 
 export const dynamic = "force-dynamic";
 type S = { id: string; procedure: string; out_room_at: string | null; pacu_in_at: string | null; pacu_out_at: string | null; anesthesia: string | null;
@@ -32,6 +31,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const present = all.filter((s) => s.pacu_in_at && !s.pacu_out_at);
   const out = all.filter((s) => s.pacu_out_at && s.pacu_out_at.slice(0, 10) === day);
   const ids = present.map((s) => s.id);
+  const { data: handovers, error: handoverError } = ids.length
+    ? await supabase.from("pacu_handovers").select("surgery_id, received_at, note").in("surgery_id", ids)
+    : { data: [], error: null };
+  const handoverBySurgery = new Map((handovers ?? []).map((handover) => [handover.surgery_id, handover]));
   const { data: obsRaw } = ids.length ? await supabase.from("pacu_observations").select("surgery_id, at, aldrete, activity, respiration, circulation, consciousness, saturation, pain, nausea, sys, dia, hr, spo2, temp").in("surgery_id", ids).order("at", { ascending: false }) : { data: [] };
   const obsBy = new Map<string, O[]>();
   for (const o of (obsRaw ?? []) as O[]) obsBy.set(o.surgery_id, [...(obsBy.get(o.surgery_id) ?? []), o]);
@@ -43,6 +46,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         actions={<Link className="text-sm text-primary" href="/bloc/temps-reel">Bloc en temps réel</Link>} />
       {sp.ok === "surveillance" && <Notice tone="ok">Surveillance enregistrée.</Notice>}
       {sp.ok === "sortie" && <Notice tone="ok">Sortie de salle de réveil enregistrée.</Notice>}
+      {sp.ok === "transmission" && <Notice tone="ok">Réception de la transmission confirmée.</Notice>}
+      {handoverError && <Notice tone="danger">Historique des transmissions indisponible.</Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
       {toAdmit.length > 0 && (
         <Card title="À accueillir (sortis de salle d'opération)">
@@ -50,18 +55,21 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             <li key={s.id} className="flex flex-wrap items-center gap-3 py-2" data-admit={s.patient?.file_number} data-admit-id={s.id}>
               <span className="font-medium">{name(s)}</span><span className="text-sm text-ink-2">{s.procedure}{s.theatre ? ` · ${s.theatre.name}` : ""}</span>
               <span className="text-xs text-muted">sorti de salle à {hm(s.out_room_at!)}</span>
-              <form action={stamp.bind(null, s.id, "pacu_in_at", "/bloc/sspi")} className="ml-auto"><Submit variant="secondary" pendingText="…">Accueillir en SSPI</Submit></form>
+              <HandoverForm surgery={s.id} />
             </li>))}</ul>
         </Card>)}
       {!present.length && !toAdmit.length && <Notice tone="info">Aucun patient en salle de réveil.</Notice>}
       {present.map((s) => {
         const obs = obsBy.get(s.id) ?? []; const last = obs[0];
+        const handover = handoverBySurgery.get(s.id);
         const why = pacuReady(last); const due = last ? mins(last.at) >= 15 : true;
         return (
           <section key={s.id} id={`s-${s.id}`} className="scroll-mt-24" data-pacu={s.patient?.file_number} data-pacu-id={s.id}>
             <Card title={`${name(s)} · ${s.procedure}`} actions={why.length ? <Badge tone="warn">sortie pas encore possible</Badge> : <Badge tone="ok">critères de sortie atteints</Badge>}>
               <p className="text-sm">Entré à {hm(s.pacu_in_at!)} · depuis {mins(s.pacu_in_at!)} min{s.anesthesia ? ` · anesthésie ${s.anesthesia}` : ""}
                 {s.patient?.allergies?.length ? <> · <span className="font-semibold text-danger">allergies : {s.patient.allergies.join(", ")}</span></> : null}</p>
+              {handover ? <p className="mt-2 whitespace-pre-wrap text-sm">Transmission reçue à {hm(handover.received_at)} · {handover.note}</p>
+                : !handoverError && <HandoverForm surgery={s.id} />}
               {last ? <p className="mt-1 text-sm" data-last-obs>Dernière évaluation à {hm(last.at)} : <b>Aldrete {last.aldrete}/10</b> ({ALDRETE.map(([k, l]) => `${l} ${last[k]}`).join(", ")}){last.pain !== null ? ` · EVA ${last.pain}` : ""}{last.nausea !== null ? ` · nausées ${last.nausea}` : ""}
                 {last.sys ? ` · PA ${last.sys}/${last.dia ?? "?"}` : ""}{last.hr ? ` · FC ${last.hr}` : ""}{last.spo2 ? ` · SpO₂ ${last.spo2} %` : ""}</p> : null}
               {why.length > 0 && <p className="mt-1 text-sm text-warn" data-why>À obtenir avant la sortie : {why.join(", ")}.</p>}
@@ -92,4 +100,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       })}
     </>
   );
+}
+
+function HandoverForm({ surgery }: { surgery: string }) {
+  return <form action={receivePacuHandover.bind(null, surgery)} className="my-2 flex flex-wrap items-end gap-2">
+    <Field label="Points transmis par le bloc"><Input name="note" required minLength={3} maxLength={1000} /></Field>
+    <Submit variant="secondary">Confirmer la réception en SSPI</Submit>
+  </form>;
 }
