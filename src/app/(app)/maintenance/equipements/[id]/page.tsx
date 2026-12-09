@@ -38,6 +38,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
 
   return (
     <>
+      {can(staff, ["admin", "technique", "direction", "qualite"]) &&
+        <LinkButton variant="secondary" href={`/maintenance/atelier?equipement=${id}`}>Documentation et mesures</LinkButton>}
       <PageHeader title={e.name} subtitle={`${e.inventory_number} · ${EQ_CATEGORY[e.category]} · criticité ${CRITICALITY[e.criticality].toLowerCase()}`}
         actions={<>
           <LinkButton variant="secondary" href={`/maintenance/equipements/${id}/etiquette`}>Étiquette QR</LinkButton>
