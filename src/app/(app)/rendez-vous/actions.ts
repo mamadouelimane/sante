@@ -44,3 +44,13 @@ export async function setAppointmentStatus(id: string, status: "arrive" | "annul
   revalidatePath("/rendez-vous");
   redirect(`/rendez-vous?date=${date}&ok=${status}`);
 }
+
+export async function reallocateAppointment(original: string, date: string, form: FormData) {
+  await requireRole(FRONT);
+  const db = await createClient();
+  const { error } = await db.rpc("reallocate_appointment", {
+    p_original: original, p_patient: str(form.get("patient_id")),
+    p_contact: str(form.get("contact")), p_reason: str(form.get("reason")),
+  });
+  redirect(`/rendez-vous?${new URLSearchParams({ date, ...(error ? { erreur: error.message } : { ok: "reattribue" }) })}`);
+}
