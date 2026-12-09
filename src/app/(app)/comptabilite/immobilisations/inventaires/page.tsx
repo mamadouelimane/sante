@@ -30,7 +30,7 @@ export default async function Page({ searchParams }: {
   const offset = (page - 1) * PAGE_SIZE;
   const q = (sp.q ?? "").trim().slice(0, 120);
   let linesQuery = db.from("asset_inventory_lines")
-    .select("id, asset_id, asset_number, label, inventory_number, expected_location, gross_value, result, observed_location, note, decision, decision_note, decided_at", { count: "exact" });
+    .select("id, asset_id, asset_number, label, inventory_number, expected_location, gross_value, result, observed_location, note, decision, decision_note, decided_at, counted_by, recount_result, recount_location, recount_note, recounted_at", { count: "exact" });
   if (id) linesQuery = linesQuery.eq("campaign_id", id);
   if (sp.vue === "ecarts") linesQuery = linesQuery.in("result", ["deplace", "absent"]);
   if (sp.vue === "attente") linesQuery = linesQuery.is("result", null);
@@ -42,7 +42,7 @@ export default async function Page({ searchParams }: {
     id ? linesQuery.order("asset_number").order("id").range(offset, offset + PAGE_SIZE - 1) : { data: [], count: 0, error: null },
     id ? db.from("asset_inventory_lines").select("id", { head: true, count: "exact" }).eq("campaign_id", id).is("result", null) : { count: 0, error: null },
     id ? db.from("asset_inventory_lines").select("id", { head: true, count: "exact" }).eq("campaign_id", id)
-      .in("result", ["deplace", "absent"]).is("decision", null) : { count: 0, error: null },
+      .in("result", ["deplace", "absent"]).or("decision.is.null,decision.eq.recompter") : { count: 0, error: null },
   ]);
   const selected = campaign.data;
   const url = (target: number) => `?${new URLSearchParams({ campagne: id ?? "", vue: sp.vue ?? "", q, page: String(target) })}`;
@@ -76,12 +76,27 @@ export default async function Page({ searchParams }: {
         <Field label="Code inventaire exact"><Input name="q" defaultValue={q} maxLength={120} /></Field>
         <Submit variant="secondary">Afficher</Submit>
       </form>
-      {selected.submitted_at && <p className="mb-3 text-sm">{unresolved.count ?? "—"} écart(s) à arbitrer.</p>}
+      {selected.submitted_at && <p className="mb-3 text-sm">{unresolved.count ?? "—"} écart(s) à arbitrer ou à recompter.</p>}
       <Table head={["Bien", "Lieu attendu", "Valeur brute à l’ouverture", "Constat"]} empty="Aucune ligne dans cette vue.">
         {(lines.data ?? []).map((row) => <tr key={row.id}>
           <Td><Link className="text-primary underline" href={`/comptabilite/immobilisations/${row.asset_id}`}>{row.asset_number} · {row.label}</Link><div>{row.inventory_number}</div></Td>
           <Td>{row.expected_location ?? "—"}</Td><Td>{fcfa(Number(row.gross_value))}</Td>
           <Td>{row.result && <p className="mb-2">{labels[row.result]}{row.observed_location && ` · ${row.observed_location}`}{row.note && ` · ${row.note}`}</p>}
+            {row.recount_result && <p className="mb-2">
+              Second constat {labels[row.recount_result]}{row.recount_location && ` · ${row.recount_location}`} · {row.recount_note}
+            </p>}
+            {writable && !selected.approved_at && row.decision === "recompter" && row.counted_by !== staff.id &&
+              <form action={saveInventory} className="mb-2 flex flex-wrap gap-2">
+                <input type="hidden" name="campaign" value={selected.id} /><input type="hidden" name="line" value={row.id} />
+                <input type="hidden" name="step" value="recompter" />
+                <Select name="result" aria-label="Résultat du second comptage" required>
+                  <option value="">Second constat</option>
+                  {["present", "deplace", "absent"].map((key) => <option key={key} value={key}>{labels[key]}</option>)}
+                </Select>
+                <Input name="location" aria-label="Lieu du second constat" placeholder="Lieu constaté" maxLength={200} />
+                <Input name="note" aria-label="Justification du second constat" required minLength={5} maxLength={1000} />
+                <Submit variant="secondary">Consigner le second comptage</Submit>
+              </form>}
             {row.decision && <p className="mb-2">{decisions[row.decision]} · {row.decision_note}{row.decided_at && ` · ${dateTimeFr(row.decided_at)}`}</p>}
             {writable && selected.submitted_at && !selected.approved_at && ["deplace", "absent"].includes(row.result ?? "") &&
               <form action={saveInventory} className="mb-2 flex flex-wrap gap-2">
@@ -89,7 +104,7 @@ export default async function Page({ searchParams }: {
                 <input type="hidden" name="step" value="arbitrer" />
                 <Select name="result" aria-label="Décision" required defaultValue={row.decision ?? ""}>
                   <option value="">Choisir une décision</option>
-                  {Object.entries(decisions).map(([value,label]) => <option key={value} value={value}>{label}</option>)}
+                  {Object.entries(decisions).filter(([key]) => key !== "recompter" || !row.recounted_at).map(([value,label]) => <option key={value} value={value}>{label}</option>)}
                 </Select>
                 <Input name="note" aria-label="Justification de la décision" required minLength={5} maxLength={1000} defaultValue={row.decision_note ?? ""} />
                 <Submit variant="secondary">Consigner la décision</Submit>
