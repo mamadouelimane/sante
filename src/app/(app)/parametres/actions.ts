@@ -33,7 +33,7 @@ export async function saveDepartment(f: FormData) {
   const staff = await requireRole(["admin"]);
   const supabase = await createClient();
   const id = str(f.get("id"));
-  const row = { clinic_id: staff.clinic_id, name: str(f.get("name")) ?? "", description: str(f.get("description")), active: f.get("active") !== "0" };
+  const row = { clinic_id: staff.clinic_id, name: str(f.get("name")) ?? "", description: str(f.get("description")), parent_id: str(f.get("parent_id")), active: f.get("active") !== "0" };
   const { error } = id ? await supabase.from("departments").update(row).eq("id", id) : await supabase.from("departments").insert(row);
   back("/parametres/departements", error?.code === "23505" ? "Ce département existe déjà." : error?.message);
 }

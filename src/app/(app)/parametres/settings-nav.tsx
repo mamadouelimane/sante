@@ -3,7 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 const TABS = [
-  ["/parametres", "Clinique"], ["/parametres/utilisateurs", "Utilisateurs et droits"], ["/parametres/personnel", "Registre du personnel"], ["/parametres/departements", "Départements"],
+  ["/parametres", "Clinique"], ["/parametres/utilisateurs", "Utilisateurs et droits"], ["/parametres/personnel", "Registre du personnel"], ["/parametres/departements", "Départements"], ["/parametres/dsi", "Systèmes d’information"],
   ["/parametres/services", "Services"], ["/parametres/forfaits", "Forfaits"], ["/parametres/examens", "Examens labo"], ["/parametres/modeles-cr", "Modèles de comptes rendus"],
   ["/parametres/cloisonnement", "Cloisonnement et espaces"], ["/parametres/alertes", "Niveaux d'alerte"], ["/parametres/payeurs", "Organismes payeurs"], ["/parametres/tarification", "Tarification"], ["/parametres/tarifs", "Tarifs et gratuités"], ["/parametres/etablissements", "Établissements partenaires"], ["/parametres/unites", "Unités et lits"], ["/parametres/interoperabilite", "Interopérabilité"], ["/parametres/connecteurs", "Connecteurs nationaux"], ["/parametres/openhim", "OpenHIM"], ["/parametres/ia", "Intelligence artificielle"], ["/parametres/terminologies", "Terminologies"],
   ["/parametres/paiements", "Paiement mobile"], ["/parametres/messages", "Rappels SMS"], ["/parametres/rendez-vous-en-ligne", "Rendez-vous en ligne"], ["/parametres/whatsapp", "WhatsApp"], ["/parametres/import", "Reprise de données"], ["/parametres/appareils", "Appareils autorisés"], ["/parametres/conformite", "Conformité"], ["/parametres/sauvegardes", "Sauvegardes"], ["/parametres/supervision", "Supervision"],

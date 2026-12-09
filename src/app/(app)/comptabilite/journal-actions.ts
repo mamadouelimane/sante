@@ -39,7 +39,7 @@ export async function toggleJournal(code: string, active: boolean) {
 
 /** Saisie au kilomètre : une écriture du brouillard (non validée) dans le journal et le mois choisis. */
 export async function addDraftEntry(f: FormData) {
-  const staff = await requireRole(ACCOUNTING);
+  await requireRole(ACCOUNTING);
   const supabase = await createClient();
   const journal = String(f.get("journal") ?? "");
   const mois = String(f.get("mois") ?? "");
@@ -76,10 +76,12 @@ export async function addDraftEntry(f: FormData) {
   }
   if (lines.length < 2) back(`erreur=${msg("Une écriture compte au moins deux lignes (ou une ligne dans un journal à contrepartie automatique).")}`);
   const fullLabel = (piece ? `${piece} — ${label}` : label!).slice(0, 300);
-  const { data: e, error } = await supabase.from("journal_entries").insert({ clinic_id: staff.clinic_id, journal, entry_date: d, label: fullLabel, created_by: staff.id }).select("id").single();
-  if (error) back(`erreur=${msg(error.message)}`);
-  const { error: el } = await supabase.from("entry_lines").insert(lines.map((l) => ({ ...l, label: l.label ?? label, clinic_id: staff.clinic_id, entry_id: e!.id })));
-  if (el) { await supabase.from("journal_entries").delete().eq("id", e!.id); back(`erreur=${msg(el.message.includes("foreign key") ? "Compte inexistant dans le plan comptable." : el.message)}`); }
+  const { error } = await supabase.rpc("save_manual_accounting_entry", {
+    p_journal: journal, p_date: d, p_label: fullLabel,
+    p_lines: lines.map((line) => ({ ...line, label: line.label ?? label })),
+    p_post: false,
+  });
+  if (error) back(`erreur=${msg(error.code === "23503" ? "Compte inexistant dans le plan comptable." : error.message)}`);
   revalidatePath("/comptabilite/saisie");
   back("ok=ajoutee");
 }

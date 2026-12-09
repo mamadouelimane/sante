@@ -1,13 +1,23 @@
-import { Badge, Card, Input, Notice, PageHeader, Stat } from "@/components/ui";
+import { Badge, Card, Input, Notice, PageHeader, Stat, Table, Td } from "@/components/ui";
 import { Submit } from "@/components/submit";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateFr, fcfa, timeFr } from "@/lib/format";
+import { PAY_METHOD_ALL } from "@/lib/labels";
 import { dropCash } from "./actions";
 
 export const dynamic = "force-dynamic";
 const METHOD: Record<string, string> = { especes: "Espèces", wave: "Wave", orange_money: "Orange Money", carte: "Carte", cheque: "Chèque", virement: "Virement", mobile: "Mobile" };
+const DAILY_CATEGORY: Record<string, string> = {
+  factures: "Règlements de factures",
+  avances: "Avances reçues",
+  remboursements: "Remboursements d’avances",
+  pharmacie: "Ventes de pharmacie au comptoir",
+  imputations: "Imputations d’avances et d’avoirs",
+  coffre: "Remises au coffre",
+};
+type DayRow = { category: string; method: string; operations: number; amount: number };
 type Live = { id: string; cashier: string; opened_at: string; opening_float: number; by_method: Record<string, number>; drops: number; expected_cash: number; operations: number; last_at: string | null };
 
 /**
@@ -18,10 +28,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   await requireRole(["admin", "direction"]);
   const sp = await searchParams;
   const supabase = await createClient();
-  const [{ data: live, error }, { data: closed }] = await Promise.all([
+  const requestedDay = sp.jour ?? "";
+  const validDay = /^\d{4}-\d{2}-\d{2}$/.test(requestedDay) && Number.isFinite(Date.parse(requestedDay)) &&
+    new Date(requestedDay).toISOString().slice(0, 10) === requestedDay;
+  const day = validDay ? requestedDay : new Date().toISOString().slice(0, 10);
+  const [{ data: live, error }, { data: closed }, daily] = await Promise.all([
     supabase.rpc("cash_sessions_live"),
     supabase.from("cash_sessions").select("id, opened_at, closed_at, expected_cash, counted_cash, difference, notes, cashier:profiles(full_name)").not("closed_at", "is", null)
       .gte("closed_at", new Date(Date.now() - 7 * 86_400_000).toISOString()).order("closed_at", { ascending: false }),
+    supabase.rpc("consolidated_cash_day", { p_day: day }),
   ]);
   const L = (live ?? []) as Live[];
   type Cl = { id: string; opened_at: string; closed_at: string; expected_cash: number; counted_cash: number; difference: number; notes: string | null; cashier: { full_name: string } | null };
@@ -41,6 +56,20 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <Stat label="Espèces attendues dans les tiroirs" value={fcfa(inDrawers)} />
         <Stat label="Clôtures avec écart (7 jours)" value={String(gaps.length)} hint={gaps.length ? fcfa(gaps.reduce((s, c) => s + c.difference, 0)) : undefined} />
       </div>
+      <Card title="Situation consolidée de la journée" className="mb-5">
+        <form className="mb-3 flex items-end gap-3">
+          <label className="grid gap-1 text-sm">Journée (UTC)<Input name="jour" type="date" defaultValue={day} /></label>
+          <Submit variant="secondary">Afficher</Submit>
+        </form>
+        <p className="mb-3 text-sm text-muted">Tous les guichets et paiements enregistrés, y compris ceux sans session de caisse. Imputations et remises au coffre sont présentées séparément.</p>
+        {daily.error ? <Notice tone="danger">La situation consolidée est indisponible.</Notice> :
+          <Table head={["Flux", "Moyen", "Écritures", "Montant"]} empty="Aucun mouvement pour cette journée.">
+            {((daily.data ?? []) as DayRow[]).map((row) => <tr key={`${row.category}:${row.method}`}>
+              <Td>{DAILY_CATEGORY[row.category]}</Td><Td>{PAY_METHOD_ALL[row.method] ?? row.method}</Td>
+              <Td>{row.operations}</Td><Td>{fcfa(Number(row.amount))}</Td>
+            </tr>)}
+          </Table>}
+      </Card>
       {!L.length ? <Notice tone="info">Aucune caisse ouverte.</Notice> : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {L.map((x) => {

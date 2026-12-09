@@ -3,6 +3,7 @@ import { ALL_ROLES, type Role } from "@/lib/types";
 /** Menu principal : chaque entrée indique les rôles qui y ont accès (sert aussi à la matrice des droits). */
 export const NAV: { href: string; label: string; icon: string; roles: Role[] }[] = [
   { href: "/", label: "Tableau de bord", icon: "▦", roles: ALL_ROLES },
+  { href: "/dsi", label: "Systèmes d’information", icon: "▣", roles: ALL_ROLES },
   { href: "/modules", label: "Modules de l'hôpital", icon: "▧", roles: ALL_ROLES },
   { href: "/tableaux-de-bord", label: "Tableaux de bord de l'encadrement", icon: "▥", roles: ["admin", "direction", "comptable", "medecin", "infirmier"] },
   { href: "/controle-interne", label: "Contrôle interne", icon: "⚑", roles: ["admin", "direction", "comptable"] },

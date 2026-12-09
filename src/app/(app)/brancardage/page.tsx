@@ -1,20 +1,20 @@
 import { Badge, Button, Card, Field, Input, Notice, PageHeader, Select, Stat } from "@/components/ui";
-import { requireRole } from "@/lib/session";
+import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { fullName, timeFr } from "@/lib/format";
-import { advanceTransport, cancelTransport, requestTransport } from "./actions";
+import { advanceTransport, confirmTransportReceipt, cancelTransport, requestTransport } from "./actions";
 
 export const metadata = { title: "Brancardage" };
 export const dynamic = "force-dynamic";
 const MODE: Record<string, string> = { lit: "Lit", brancard: "Brancard", fauteuil: "Fauteuil", a_pied: "À pied accompagné" };
 const PRIO: Record<string, [string, "danger" | "neutral" | "info"]> = { urgente: ["Urgent", "danger"], normale: ["Normal", "neutral"], programmee: ["Programmé", "info"] };
-const OK: Record<string, string> = { demande: "Demande de transport envoyée.", prise_en_charge: "Transport pris en charge.", arrivee: "Arrivée enregistrée.", annulee: "Transport annulé." };
+const OK: Record<string, string> = { demande: "Demande de transport envoyée.", prise_en_charge: "Transport pris en charge.", arrivee: "Arrivée enregistrée.", annulee: "Transport annulé.", reception: "Réception confirmée." };
 type R = { id: string; from_location: string; to_location: string; mode: string; priority: string; scheduled_for: string | null; isolation: boolean; oxygen: boolean; notes: string | null; status: string; requested_at: string; taken_at: string | null; arrived_at: string | null;
   patient: { first_name: string; last_name: string; file_number: string } | null; porter: { full_name: string } | null };
 const min = (a: string, b: string | null) => Math.round(((b ? Date.parse(b) : Date.now()) - Date.parse(a)) / 60000);
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
-  await requireRole(["admin", "medecin", "infirmier", "accueil", "imagerie", "labo", "technique", "direction"]);
+  const staff = await requireRole(["admin", "medecin", "infirmier", "accueil", "imagerie", "labo", "technique", "direction"]);
   const sp = await searchParams;
   const supabase = await createClient();
   const today = new Date(); today.setUTCHours(0, 0, 0, 0);
@@ -25,6 +25,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const waiting = rs.filter((r) => r.status === "demande").sort((a, b) => rank(a) - rank(b) || (a.scheduled_for ?? a.requested_at).localeCompare(b.scheduled_for ?? b.requested_at));
   const moving = rs.filter((r) => r.status === "prise_en_charge");
   const done7 = rs.filter((r) => r.status === "arrivee" && r.taken_at && r.arrived_at);
+  const { data: receipts, error: receiptError } = done7.length
+    ? await supabase.from("porter_receipts").select("request_id, received_at").in("request_id", done7.map((row) => row.id))
+    : { data: [], error: null };
+  const received = new Map((receipts ?? []).map((row) => [row.request_id, row.received_at]));
   const doneToday = done7.filter((r) => Date.parse(r.arrived_at!) >= today.getTime());
   const avg = (l: number[]) => (l.length ? Math.round(l.reduce((s, x) => s + x, 0) / l.length) : null);
   const card = (r: R) => (
@@ -65,6 +69,17 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           </form>
         </Card>
       </div>
+      <Card title="Remise au service destinataire (7 jours)" className="mt-6">
+        {receiptError ? <Notice tone="danger">Impossible de charger les confirmations.</Notice> :
+          <ul className="divide-y divide-line text-sm">{done7.map((row) => <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+            <span>{row.patient ? fullName(row.patient) : "Patient"} · {row.to_location}</span>
+            {received.has(row.id) ? <Badge tone="ok">Réception confirmée</Badge> : (
+              can(staff, ["admin","medecin","infirmier","imagerie","labo"])
+                ? <form action={confirmTransportReceipt.bind(null, row.id)}><Button variant="secondary">Confirmer la réception</Button></form>
+                : <Badge tone="warn">En attente de confirmation</Badge>
+            )}
+          </li>)}</ul>}
+      </Card>
     </>
   );
 }

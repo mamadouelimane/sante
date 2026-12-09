@@ -187,16 +187,12 @@ export async function applyFreeCare(invoiceId: string, f: FormData) {
 
 /** Soins externes : facture en une fois les analyses, examens d'imagerie, interventions et actes non encore facturés. */
 export async function billPending(patientId: string, back = "/factures/a-facturer") {
-  const staff = await requireRole(BILLING);
+  await requireRole(BILLING);
   const supabase = await createClient();
-  const { data, error } = await supabase.rpc("unbilled_items", { p_patient: patientId, p_admission: null });
+  const { data: id, error } = await supabase.rpc("bill_external_acts", { p_patient: patientId });
   if (error) redirect(`${back}?erreur=${enc(error.message)}`);
-  const lines: Line[] = ((data ?? []) as Unbilled[]).map((u) => ({ kind: u.kind, ref_id: u.ref_id, label: u.label, quantity: u.quantity, unit_price: u.unit_price, base_price: u.unit_price }));
-  if (!lines.length) redirect(`${back}?erreur=${enc("Rien à facturer pour ce patient.")}`);
-  const r = await insertInvoice(supabase, staff.id, staff.clinic_id, patientId, lines, {});
-  if (r.error) redirect(`${back}?erreur=${enc(r.error)}`);
   revalidatePath("/factures/a-facturer");
-  redirect(`/factures/${r.id}?ok=creee`);
+  redirect(`/factures/${id}?ok=creee`);
 }
 
 export async function seedActs() {
