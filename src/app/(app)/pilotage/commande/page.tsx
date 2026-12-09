@@ -22,6 +22,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const sp = await searchParams;
   const supabase = await createClient();
   const c = await commandSnapshot(supabase);
+  const scenarioCount = (value: string | undefined, maximum: number) => {
+    const count = Number(value ?? 0);
+    return Number.isSafeInteger(count) ? Math.min(maximum, Math.max(0, count)) : 0;
+  };
+  const expected = c.flow.dueToday + c.flow.overdue;
+  const closedBeds = scenarioCount(sp.lits, c.beds.free);
+  const delayedDischarges = scenarioCount(sp.sorties, expected);
+  const extraAdmissions = scenarioCount(sp.admissions, 10000);
+  const scenario = c.beds.projected - closedBeds - delayedDischarges - extraAdmissions;
   const t = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Dakar" });
   return (
     <>
@@ -39,6 +48,19 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       </div>
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="flex flex-col gap-6 lg:col-span-2">
+          <Card title="Simuler la capacité en lits à 24 h">
+            <form className="grid gap-3 sm:grid-cols-2">
+              <Field label="Lits libres rendus indisponibles"><Input name="lits" type="number" min={0} max={c.beds.free} defaultValue={closedBeds} /></Field>
+              <Field label="Sorties prévues reportées"><Input name="sorties" type="number" min={0} max={expected} defaultValue={delayedDischarges} /></Field>
+              <Field label="Admissions supplémentaires"><Input name="admissions" type="number" min={0} max={10000} defaultValue={extraAdmissions} /></Field>
+              <div className="self-end"><Submit variant="secondary">Calculer</Submit></div>
+            </form>
+            <dl className="mt-4 grid gap-2 sm:grid-cols-2">
+              <div><dt>Projection de référence</dt><dd className="text-2xl font-bold">{c.beds.projected}</dd></div>
+              <div><dt>Projection du scénario</dt><dd className="text-2xl font-bold">{scenario}</dd></div>
+            </dl>
+            <p className="mt-2 text-sm text-muted">Un solde négatif indique un déficit estimé de lits. La simulation est calculée à partir des données du centre de commande et reste sans effet sur les dossiers.</p>
+          </Card>
           <Card title="Lits par service">
             <table className="w-full text-sm" data-wards>
               <thead className="text-left text-muted"><tr><th className="py-1">Service</th><th>Occupation</th><th>Libres</th><th>Nettoyage</th><th>Sorties prévues</th><th>Demandes</th></tr></thead>
