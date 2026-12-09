@@ -45,7 +45,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               <Td className="font-bold">{can(me, ["admin","medecin"]) ? <Link className="text-primary underline" href={`/morgue/dossier?sejour=${m.id}`}>{m.drawer}</Link> : m.drawer}</Td>
               <Td>{m.patient ? fullName(m.patient) : m.external_name}{m.patient && <div className="text-xs text-muted">{m.patient.file_number}</div>}{!m.patient && <div className="text-xs text-muted">décès hors établissement</div>}</Td>
               <Td className="text-sm">{dateTimeFr(m.received_at)}<div className={`text-xs ${days(m.received_at) > 7 ? "font-semibold text-danger" : "text-muted"}`}>{days(m.received_at)} jour(s)</div></Td>
-              <Td>{m.death ? <Link className="text-primary" href={`/deces/${m.death.id}`}>n° {m.death.number}</Link> : "—"}{m.death?.medicolegal_obstacle && <div><Badge tone="danger">Obstacle médico-légal</Badge></div>}</Td>
+              <Td>{m.death ? <Link className="text-primary" href={`/deces/${m.death.id}`}>n° {m.death.number}</Link> : "—"}{m.death?.medicolegal_obstacle && <div><Badge tone="danger">Obstacle médico-légal</Badge>{can(me, ["admin","medecin"]) && <Link className="ml-2 text-primary underline" href={`/morgue/dossier?sejour=${m.id}`}>Consulter la levée d’obstacle</Link>}</div>}</Td>
               <Td>
                 {!m.identity_checked_by ? (
                   <form action={morgueCheck.bind(null, m.id)} className="mb-2 flex w-72 flex-col gap-1" data-identity-form>
@@ -65,7 +65,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                     <Input name="destination" placeholder="Lieu d'inhumation / transport" />
                     <fieldset className="grid gap-1 text-xs" data-documents>{DOCS.map((d) => <label key={d} className="flex items-center gap-1"><input type="checkbox" name="documents" value={d} />{d} remis</label>)}</fieldset>
                     {estimate(m.received_at) !== null && <p className="text-xs" data-frais>Frais de séjour à ce jour : {fcfaFmt(estimate(m.received_at)!)}</p>}
-                    <Textarea name="notes" placeholder={m.death?.medicolegal_obstacle ? "Référence de l'autorisation du procureur (obligatoire)" : "Observations"} className="min-h-12" />
+                    <Textarea name="notes" placeholder="Observations" className="min-h-12" />
                     <Submit className="py-1">Remettre le corps</Submit>
                   </form>
                 </details>
