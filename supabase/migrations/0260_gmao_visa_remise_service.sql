@@ -64,3 +64,20 @@ create trigger guard_maintenance_release before update of status on public.work_
 for each row execute function public.guard_maintenance_release();
 create trigger maintenance_release_review_audit after insert or update on public.maintenance_release_reviews
 for each row execute function public.trg_audit();
+-- Apply the same verification to an availability change from the asset screen.
+create function public.guard_vital_equipment_availability() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if old.criticality = 1 and old.status in ('en_panne','en_maintenance') and new.status = 'en_service'
+    and not exists (
+      select 1 from work_orders w join maintenance_release_reviews r on r.work_order_id = w.id
+      where w.clinic_id = old.clinic_id and r.clinic_id = old.clinic_id
+        and w.equipment_id = old.id and r.equipment_id = old.id
+        and w.status = 'termine' and w.equipment_outcome = 'en_service'
+        and w.finished_at >= old.status_since
+        and r.approved_at is not null and r.parts_snapshot = maintenance_parts_snapshot(w.id)
+    ) then raise exception 'Terminez une intervention avec un visa valide pour remettre cet appareil vital en service'; end if;
+  return new;
+end $$;
+create trigger guard_vital_equipment_availability before update of status on public.equipment
+for each row execute function public.guard_vital_equipment_availability();
