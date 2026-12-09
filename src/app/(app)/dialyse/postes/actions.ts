@@ -28,3 +28,11 @@ export async function makeup(session: string, f: FormData) {
   const { error } = await (await createClient()).rpc("dialysis_makeup", { p_session: session, p_day: str(f.get("day")), p_shift: str(f.get("shift")) });
   back(error, "rattrapage");
 }
+
+export async function reassignSession(session: string, form: FormData) {
+  await requireRole(["admin", "medecin", "infirmier"]);
+  const { error } = await (await createClient()).rpc("dialysis_reassign_unavailable_machine", {
+    p_session: session, p_machine: str(form.get("machine")), p_reason: str(form.get("reason")),
+  });
+  back(error, "reaffectee");
+}
