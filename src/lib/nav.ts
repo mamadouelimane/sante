@@ -77,6 +77,7 @@ export const NAV: { href: string; label: string; icon: string; roles: Role[] }[]
   { href: "/hygiene/aes", label: "Accident d'exposition au sang", icon: "✧", roles: ["admin", "medecin", "infirmier", "accueil", "labo", "caisse", "pharmacie", "direction", "imagerie", "technique", "comptable", "rh", "achats", "qualite", "secretariat", "communication", "archives"] },
   { href: "/communication", label: "Communication", icon: "✉", roles: ALL_ROLES },
   { href: "/archives", label: "Archives", icon: "▣", roles: ALL_ROLES },
+  { href: "/lits/sorties/taches", label: "Mes actions de sortie", icon: "✓", roles: ALL_ROLES },
   { href: "/mon-espace", label: "Mon espace", icon: "☻", roles: ALL_ROLES },
   { href: "/formation", label: "Formation à l'outil", icon: "✎", roles: ALL_ROLES },
   { href: "/formation-continue", label: "Formation continue", icon: "✎", roles: ALL_ROLES },
