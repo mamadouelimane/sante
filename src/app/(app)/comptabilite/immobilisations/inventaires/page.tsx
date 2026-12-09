@@ -9,6 +9,12 @@ import { saveInventory } from "./actions";
 
 export const metadata = { title: "Inventaires des immobilisations" };
 const labels: Record<string, string> = { present: "Retrouvé", deplace: "Déplacé", absent: "Non retrouvé", non_applicable: "Contrôle documentaire" };
+const decisions: Record<string, string> = {
+  regulariser_affectation: "Régulariser l’affectation",
+  recompter: "Demander un second comptage",
+  examiner_sortie: "Instruire une sortie d’actif",
+  maintenir: "Maintenir au registre avec justification",
+};
 const PAGE_SIZE = 50;
 
 export default async function Page({ searchParams }: {
@@ -24,17 +30,19 @@ export default async function Page({ searchParams }: {
   const offset = (page - 1) * PAGE_SIZE;
   const q = (sp.q ?? "").trim().slice(0, 120);
   let linesQuery = db.from("asset_inventory_lines")
-    .select("id, asset_id, asset_number, label, inventory_number, expected_location, gross_value, result, observed_location, note", { count: "exact" });
+    .select("id, asset_id, asset_number, label, inventory_number, expected_location, gross_value, result, observed_location, note, decision, decision_note, decided_at", { count: "exact" });
   if (id) linesQuery = linesQuery.eq("campaign_id", id);
   if (sp.vue === "ecarts") linesQuery = linesQuery.in("result", ["deplace", "absent"]);
   if (sp.vue === "attente") linesQuery = linesQuery.is("result", null);
   if (q) linesQuery = linesQuery.eq("inventory_number", q);
-  const [campaigns, campaign, departments, lines, pending] = await Promise.all([
+  const [campaigns, campaign, departments, lines, pending, unresolved] = await Promise.all([
     db.from("asset_inventory_campaigns").select("id,label,opened_at,submitted_at,approved_at").order("opened_at", { ascending: false }).limit(50),
     id ? db.from("asset_inventory_campaigns").select("*").eq("id", id).maybeSingle() : { data: null, error: null },
     writable ? db.from("departments").select("id,name").order("name") : { data: [], error: null },
     id ? linesQuery.order("asset_number").order("id").range(offset, offset + PAGE_SIZE - 1) : { data: [], count: 0, error: null },
     id ? db.from("asset_inventory_lines").select("id", { head: true, count: "exact" }).eq("campaign_id", id).is("result", null) : { count: 0, error: null },
+    id ? db.from("asset_inventory_lines").select("id", { head: true, count: "exact" }).eq("campaign_id", id)
+      .in("result", ["deplace", "absent"]).is("decision", null) : { count: 0, error: null },
   ]);
   const selected = campaign.data;
   const url = (target: number) => `?${new URLSearchParams({ campagne: id ?? "", vue: sp.vue ?? "", q, page: String(target) })}`;
@@ -43,7 +51,7 @@ export default async function Page({ searchParams }: {
     <AccountingNav current="/comptabilite/immobilisations/inventaires" />
     {sp.ok && <Notice tone="ok">Inventaire mis à jour.</Notice>}
     {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
-    {[campaigns,campaign,departments,lines,pending].some((entry) => entry.error) && <Notice tone="danger">Certaines données d’inventaire sont indisponibles.</Notice>}
+    {[campaigns,campaign,departments,lines,pending,unresolved].some((entry) => entry.error) && <Notice tone="danger">Certaines données d’inventaire sont indisponibles.</Notice>}
     {writable && <Card title="Ouvrir une campagne" className="mb-4">
       <form action={saveInventory} className="flex flex-wrap items-end gap-3">
         <Field label="Intitulé"><Input name="label" required minLength={3} maxLength={180} /></Field>
@@ -68,11 +76,24 @@ export default async function Page({ searchParams }: {
         <Field label="Code inventaire exact"><Input name="q" defaultValue={q} maxLength={120} /></Field>
         <Submit variant="secondary">Afficher</Submit>
       </form>
+      {selected.submitted_at && <p className="mb-3 text-sm">{unresolved.count ?? "—"} écart(s) à arbitrer.</p>}
       <Table head={["Bien", "Lieu attendu", "Valeur brute à l’ouverture", "Constat"]} empty="Aucune ligne dans cette vue.">
         {(lines.data ?? []).map((row) => <tr key={row.id}>
           <Td><Link className="text-primary underline" href={`/comptabilite/immobilisations/${row.asset_id}`}>{row.asset_number} · {row.label}</Link><div>{row.inventory_number}</div></Td>
           <Td>{row.expected_location ?? "—"}</Td><Td>{fcfa(Number(row.gross_value))}</Td>
           <Td>{row.result && <p className="mb-2">{labels[row.result]}{row.observed_location && ` · ${row.observed_location}`}{row.note && ` · ${row.note}`}</p>}
+            {row.decision && <p className="mb-2">{decisions[row.decision]} · {row.decision_note}{row.decided_at && ` · ${dateTimeFr(row.decided_at)}`}</p>}
+            {writable && selected.submitted_at && !selected.approved_at && ["deplace", "absent"].includes(row.result ?? "") &&
+              <form action={saveInventory} className="mb-2 flex flex-wrap gap-2">
+                <input type="hidden" name="campaign" value={selected.id} /><input type="hidden" name="line" value={row.id} />
+                <input type="hidden" name="step" value="arbitrer" />
+                <Select name="result" aria-label="Décision" required defaultValue={row.decision ?? ""}>
+                  <option value="">Choisir une décision</option>
+                  {Object.entries(decisions).map(([value,label]) => <option key={value} value={value}>{label}</option>)}
+                </Select>
+                <Input name="note" aria-label="Justification de la décision" required minLength={5} maxLength={1000} defaultValue={row.decision_note ?? ""} />
+                <Submit variant="secondary">Consigner la décision</Submit>
+              </form>}
             {writable && !selected.submitted_at && <form action={saveInventory} className="flex flex-wrap gap-2">
               <input type="hidden" name="campaign" value={selected.id} /><input type="hidden" name="line" value={row.id} /><input type="hidden" name="step" value="compter" />
               <Select aria-label="Résultat du constat" name="result" defaultValue={row.result ?? ""} required><option value="">Constat</option>
@@ -88,7 +109,7 @@ export default async function Page({ searchParams }: {
         {page > 1 && <Link href={url(page - 1)}>Précédente</Link>}
         {(lines.count ?? 0) > page * PAGE_SIZE && <Link href={url(page + 1)}>Suivante</Link>}
       </nav>
-      {writable && !selected.approved_at && (!selected.submitted_at ? pending.count === 0 : selected.submitted_by !== staff.id) &&
+      {writable && !selected.approved_at && (!selected.submitted_at ? pending.count === 0 : selected.submitted_by !== staff.id && unresolved.count === 0) &&
         <form action={saveInventory}>
           <input type="hidden" name="campaign" value={selected.id} />
           <input type="hidden" name="step" value={selected.submitted_at ? "viser" : "soumettre"} />
