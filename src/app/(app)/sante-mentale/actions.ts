@@ -6,6 +6,24 @@ import { requireRole } from "@/lib/session";
 import { str } from "@/lib/format";
 
 const err = (m: string): never => redirect(`/sante-mentale?erreur=${encodeURIComponent(m)}`);
+
+export async function recordFollowupContact(id: string, form: FormData) {
+  await requireRole(["admin", "medecin", "infirmier"]);
+  const params = new URLSearchParams({ relance: id });
+  if (form.get("verified") !== "on") {
+    params.set("erreur", "Confirmez la vérification du destinataire et de son autorisation.");
+    redirect(`/sante-mentale?${params}`);
+  }
+  const db = await createClient();
+  const { error } = await db.from("mh_followup_contacts").insert({
+    followup_id: id, channel: str(form.get("channel")), recipient: str(form.get("recipient")),
+    outcome: str(form.get("outcome")), next_attempt: str(form.get("next_attempt")),
+  });
+  if (error) params.set("erreur", "La relance n’a pas pu être enregistrée.");
+  else params.set("ok", "relance");
+  redirect(`/sante-mentale?${params}`);
+}
+
 async function patientId(f: FormData) {
   const supabase = await createClient();
   const { data } = await supabase.from("patients").select("id").eq("file_number", (str(f.get("file")) ?? "").toUpperCase()).maybeSingle();
