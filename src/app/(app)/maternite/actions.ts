@@ -46,40 +46,40 @@ export async function addAncVisit(id: string, lmp: string, f: FormData) {
 }
 
 export async function recordDelivery(id: string, f: FormData) {
-  const staff = await requireRole([...ROLES]);
+  await requireRole([...ROLES]);
   const supabase = await createClient();
-  const { data: preg } = await supabase.from("pregnancies").select("patient_id, lmp, status, patient:patients(first_name, last_name, address, phone, payer_id, coverage_rate, rights_until)").eq("id", id).single();
-  if (!preg || preg.status !== "en_cours") redirect(`/maternite/${id}?erreur=${enc("Grossesse déjà clôturée.")}`);
-  const at = str(f.get("delivered_at")) ? new Date(String(f.get("delivered_at"))).toISOString() : new Date().toISOString();
-  const { data: adm } = await supabase.from("admissions").select("id").eq("patient_id", preg!.patient_id).eq("status", "en_cours").maybeSingle();
-  const { data: d, error } = await supabase.from("deliveries").insert({
-    clinic_id: staff.clinic_id, pregnancy_id: id, admission_id: adm?.id ?? null, delivered_at: at, ga_weeks: gaWeeks(preg!.lmp, at).weeks,
-    mode: str(f.get("mode")) ?? "voie_basse", labour_onset: str(f.get("labour_onset")) ?? "spontane", presentation: str(f.get("presentation")) ?? "cephalique", amtsl: f.get("amtsl") === "1", blood_loss_ml: num(f.get("blood_loss_ml")),
-    perineum: str(f.get("perineum")), complications: list(f.get("complications")), attendant_id: staff.id, notes: str(f.get("notes")),
-  }).select("id").single();
-  if (error) redirect(`/maternite/${id}?erreur=${enc(error.message)}`);
-  const mother = preg!.patient as unknown as { first_name: string; last_name: string; address: string | null; phone: string | null };
-  const n = Math.min(4, Math.max(1, toInt(f.get("count"), 1)));
-  for (let i = 1; i <= n; i++) {
-    const alive = f.get(`alive_${i}`) !== "0";
+  const { data: preg } = await supabase.from("pregnancies").select("lmp, status").eq("id", id).maybeSingle();
+  if (!preg || preg.status !== "en_cours") redirect(`/maternite/${id}?erreur=${enc("Grossesse inaccessible ou déjà clôturée.")}`);
+
+  const submitted = str(f.get("delivered_at"));
+  const date = submitted ? new Date(submitted) : new Date();
+  if (!Number.isFinite(date.getTime())) redirect(`/maternite/${id}?erreur=${enc("Date de naissance invalide.")}`);
+  const at = date.toISOString();
+  const n = toInt(f.get("count"), 1);
+  if (!Number.isInteger(n) || n < 1 || n > 4) redirect(`/maternite/${id}?erreur=${enc("Saisissez un à quatre enfants.")}`);
+  const newborns = Array.from({ length: n }, (_, index) => {
+    const i = index + 1;
     const sex = str(f.get(`sex_${i}`));
-    let pid: string | null = null;
-    if (alive) {
-      // dossier de l'enfant, rattaché à sa mère
-      const { data: child } = await supabase.from("patients").insert({
-        clinic_id: staff.clinic_id, created_by: staff.id, file_number: "", first_name: `Bébé ${n > 1 ? i + " " : ""}de ${mother.first_name}`,
-        last_name: mother.last_name, sex: sex === "F" || sex === "M" ? sex : null, birth_date: at.slice(0, 10),
-        address: mother.address, phone: mother.phone, mother_id: preg!.patient_id,
-      }).select("id").single();
-      pid = child?.id ?? null;
-    }
-    await supabase.from("newborns").insert({
-      clinic_id: staff.clinic_id, delivery_id: d!.id, patient_id: pid, rank: i, sex: sex === "F" || sex === "M" ? sex : null, alive,
+    const alive = f.get(`alive_${i}`);
+    return {
+      alive: alive === "1" ? true : alive === "0" ? false : null,
+      sex: sex === "F" || sex === "M" ? sex : null,
       weight_g: num(f.get(`weight_${i}`)), apgar1: num(f.get(`apgar1_${i}`)), apgar5: num(f.get(`apgar5_${i}`)),
       resuscitated: f.get(`resus_${i}`) === "1", breastfed_1h: f.get(`breast_${i}`) === "1", vitamin_k: f.get(`vitk_${i}`) === "1",
       bcg: f.get(`bcg_${i}`) === "1", polio0: f.get(`polio_${i}`) === "1", hepb0: f.get(`hepb_${i}`) === "1",
-    });
-  }
+    };
+  });
+  const { error } = await supabase.rpc("record_delivery_with_newborns", {
+    p_pregnancy: id, p_newborns: newborns,
+    p_delivery: {
+      delivered_at: at, ga_weeks: gaWeeks(preg.lmp, at).weeks,
+      mode: str(f.get("mode")) ?? "voie_basse", labour_onset: str(f.get("labour_onset")) ?? "spontane",
+      presentation: str(f.get("presentation")) ?? "cephalique", amtsl: f.get("amtsl") === "1",
+      blood_loss_ml: num(f.get("blood_loss_ml")), perineum: str(f.get("perineum")),
+      complications: list(f.get("complications")), notes: str(f.get("notes")),
+    },
+  });
+  if (error) redirect(`/maternite/${id}?erreur=${enc(error.message)}`);
   revalidatePath("/maternite");
   redirect(`/maternite/${id}?ok=accouchement`);
 }

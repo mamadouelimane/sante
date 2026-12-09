@@ -113,7 +113,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 <Td>{b.rank}{!b.alive && <> <Badge tone="danger">mort-né</Badge></>}</Td><Td>{b.sex ?? "—"}</Td><Td>{b.weight_g ? `${b.weight_g} g` : "—"}</Td>
                 <Td>{b.apgar1 ?? "—"} / {b.apgar5 ?? "—"}</Td>
                 <Td className="text-xs">{[b.breastfed_1h && "allaité < 1 h", b.vitamin_k && "vitamine K", b.bcg && "BCG", b.polio0 && "polio 0"].filter(Boolean).join(" · ") || "—"}</Td>
-                <Td>{b.alive ? <Link className="text-primary" href={`/maternite/nouveau-ne/${b.id}`}>Surveillance</Link> : "—"}{b.patient_id && <> · <Link className="text-primary" href={`/patients/${b.patient_id}`}>Dossier</Link></>}</Td>
+                <Td>{b.alive ? <Link className="text-primary" href={`/maternite/nouveau-ne/${b.id}`}>Surveillance</Link> : "—"}{b.alive && <> · <Link className="text-primary" href={`/etat-civil?naissance=${b.id}`}>État civil</Link></>}{b.patient_id && <> · <Link className="text-primary" href={`/patients/${b.patient_id}`}>Dossier</Link></>}</Td>
               </tr>
             ))}
           </Table>
@@ -131,9 +131,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               <Field label="Périnée"><Input name="perineum" placeholder="intact, déchirure 1er degré…" /></Field>
               <Field label="Complications (virgules)" className="sm:col-span-2"><Input name="complications" /></Field>
               <label className="flex items-end gap-2 pb-2 text-sm"><input type="checkbox" name="amtsl" value="1" defaultChecked /> Délivrance active (ocytocine)</label>
-              {[1, 2].map((i) => (
+              {[1, 2, 3, 4].map((i) => (
                 <fieldset key={i} className="grid gap-2 rounded-lg border border-line p-3 sm:col-span-4 sm:grid-cols-6">
-                  <legend className="px-1 text-sm font-semibold">Enfant {i}{i > 1 ? " (si jumeaux)" : ""}</legend>
+                  <legend className="px-1 text-sm font-semibold">Enfant {i}{i > 1 ? " (si naissance multiple)" : ""}</legend>
                   <Field label="Sexe"><Select name={`sex_${i}`} defaultValue=""><option value="">—</option><option value="F">Fille</option><option value="M">Garçon</option></Select></Field>
                   <Field label="État"><Select name={`alive_${i}`} defaultValue="1"><option value="1">Vivant</option><option value="0">Mort-né</option></Select></Field>
                   <Field label="Poids (g)"><Input name={`weight_${i}`} type="number" /></Field>
