@@ -187,3 +187,15 @@ export async function reviewMaintenanceRelease(order: string, approve: boolean, 
   revalidatePath(`/maintenance/ot/${order}`);
   ot(order, error ? `erreur=${msg(error.message)}` : "ok=visa");
 }
+
+export async function saveRepairStep(order: string, step: "test" | "purchase", form: FormData) {
+  await requireRole(TECH);
+  const db = await createClient();
+  const result = step === "test"
+    ? await db.rpc("record_repair_test", { p_order: order, p_detail: str(form.get("detail")) })
+    : await db.rpc("request_repair_part", {
+        p_order: order, p_part: str(form.get("part_id")), p_quantity: toInt(form.get("quantity")), p_reason: str(form.get("detail")),
+      });
+  revalidatePath(`/maintenance/ot/${order}`);
+  ot(order, result.error ? `erreur=${msg(result.error.message)}` : "ok=etape");
+}
