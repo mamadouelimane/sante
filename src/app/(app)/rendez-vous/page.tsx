@@ -6,10 +6,10 @@ import { createClient } from "@/lib/supabase/server";
 import { fullName, timeFr, todayISO } from "@/lib/format";
 import { APPT_STATUS } from "@/lib/labels";
 import { FRONT } from "@/lib/types";
-import { createAppointment, setAppointmentStatus } from "./actions";
+import { createAppointment, reallocateAppointment, setAppointmentStatus } from "./actions";
 
 export const metadata = { title: "Rendez-vous" };
-const OK: Record<string, string> = { cree: "Rendez-vous créé.", arrive: "Patient arrivé : il est en salle d'attente.", annule: "Rendez-vous annulé.", absent: "Patient noté absent." };
+const OK: Record<string, string> = { reattribue: "Créneau réattribué et accord enregistré.", cree: "Rendez-vous créé.", arrive: "Patient arrivé : il est en salle d'attente.", annule: "Rendez-vous annulé.", absent: "Patient noté absent." };
 const ERR: Record<string, string> = { champs: "Choisissez le patient, le médecin, la date et l'heure.", chevauchement: "Ce médecin a déjà un rendez-vous sur ce créneau." };
 
 function shift(date: string, days: number) {
@@ -33,9 +33,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const { data } = await query;
   type A = { id: string; start_at: string; end_at: string; status: string; reason: string | null; source: string; patient: { id: string; first_name: string; last_name: string; phone: string | null } | null; doctor: { id: string; full_name: string } | null };
   const appts = (data ?? []) as unknown as A[];
+  const cancelled = appts.filter((a) => a.status === "annule" && Date.parse(a.start_at) > Date.now());
+  const { data: allocations } = cancelled.length ? await supabase.from("appointment_reallocations").select("original_id").in("original_id", cancelled.map((a) => a.id)) : { data: [] };
+  const used = new Set((allocations ?? []).map((a) => a.original_id));
+  const slot = cancelled.find((a) => a.id === sp.creneau && !used.has(a.id));
 
   // panneau « nouveau RDV »
-  const showNew = sp.nouveau === "1";
+  const showNew = sp.nouveau === "1" || !!slot;
+  const newParams = new URLSearchParams({ nouveau: "1", date, ...(slot ? { creneau: slot.id } : {}) });
   let chosen: { id: string; first_name: string; last_name: string; file_number: string } | null = null;
   let matches: { id: string; first_name: string; last_name: string; file_number: string }[] = [];
   if (showNew && sp.patient) {
@@ -53,17 +58,17 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <PageHeader title="Rendez-vous" subtitle={dayLabel}
-        actions={<><LinkButton variant="secondary" href="/rendez-vous/planning">Planning</LinkButton><LinkButton variant="secondary" href="/rendez-vous/non-honores">Non honorés</LinkButton><LinkButton variant="secondary" href="/rendez-vous/rappels">Rappels SMS</LinkButton>{!showNew && <LinkButton href={`/rendez-vous?nouveau=1&date=${date}`}>+ Nouveau rendez-vous</LinkButton>}</>} />
+        actions={<><LinkButton variant="secondary" href="/rendez-vous/planning">Planning</LinkButton><LinkButton variant="secondary" href="/rendez-vous/non-honores">Non honorés</LinkButton><LinkButton variant="secondary" href="/rendez-vous/rappels">Rappels SMS</LinkButton>{!showNew && <LinkButton href={`/rendez-vous?${newParams}`}>+ Nouveau rendez-vous</LinkButton>}</>} />
       {sp.ok && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger">{ERR[sp.erreur] ?? sp.erreur}</Notice>}
 
       {showNew && (
-        <Card title="Nouveau rendez-vous" className="mb-6" actions={<Link href={`/rendez-vous?date=${date}`} className="text-sm text-muted">Fermer</Link>}>
+        <Card title={slot ? `Réattribuer le créneau de ${timeFr(slot.start_at)}` : "Nouveau rendez-vous"} className="mb-6" actions={<Link href={`/rendez-vous?date=${date}`} className="text-sm text-muted">Fermer</Link>}>
           {!chosen ? (
             <>
               <form className="flex gap-2">
                 <input type="hidden" name="nouveau" value="1" /><input type="hidden" name="date" value={date} />
-                <Input name="q" defaultValue={sp.q ?? ""} placeholder="Rechercher le patient : nom, téléphone, n° de dossier" autoFocus />
+                {slot && <input type="hidden" name="creneau" value={slot.id} />}<Input name="q" defaultValue={sp.q ?? ""} placeholder="Rechercher le patient : nom, téléphone, n° de dossier" autoFocus />
                 <Button variant="secondary" type="submit">Chercher</Button>
               </form>
               {sp.q && (
@@ -72,16 +77,27 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                   {matches.map((m) => (
                     <li key={m.id} className="flex items-center justify-between px-3 py-2">
                       <span><b>{fullName(m)}</b> <span className="text-muted">· {m.file_number}</span></span>
-                      <Link className="font-semibold text-primary" href={`/rendez-vous?nouveau=1&date=${date}&patient=${m.id}`}>Choisir</Link>
+                      <Link className="font-semibold text-primary" href={`/rendez-vous?${newParams}&patient=${m.id}`}>Choisir</Link>
                     </li>
                   ))}
                 </ul>
               )}
             </>
           ) : (
-            <form action={createAppointment} className="grid gap-4 sm:grid-cols-3">
+            slot ? (
+            <form action={reallocateAppointment.bind(null, slot.id, date)} className="grid gap-4 sm:grid-cols-2">
               <input type="hidden" name="patient_id" value={chosen.id} />
-              <div className="sm:col-span-3 text-sm">Patient : <b>{fullName(chosen)}</b> <span className="text-muted">({chosen.file_number})</span> · <Link className="text-primary" href={`/rendez-vous?nouveau=1&date=${date}`}>changer</Link></div>
+              <p className="sm:col-span-2"><b>{fullName(chosen)}</b> · {chosen.file_number} · {slot.doctor?.full_name}</p>
+              <Field label="Motif"><Input name="reason" maxLength={200} /></Field>
+              <Field label="Accord du patient recueilli"><Select name="contact" required defaultValue="">
+                <option value="" disabled>Choisir le canal</option>
+                <option value="telephone">Par téléphone</option><option value="guichet">Au guichet</option>
+              </Select></Field>
+              <Submit>Enregistrer le nouveau rendez-vous</Submit>
+            </form>
+          ) : (<form action={createAppointment} className="grid gap-4 sm:grid-cols-3">
+              <input type="hidden" name="patient_id" value={chosen.id} />
+              <div className="sm:col-span-3 text-sm">Patient : <b>{fullName(chosen)}</b> <span className="text-muted">({chosen.file_number})</span> · <Link className="text-primary" href={`/rendez-vous?${newParams}`}>changer</Link></div>
               <Field label="Médecin">
                 <Select name="doctor_id" required defaultValue={doctorFilter}>
                   <option value="">— Choisir —</option>
@@ -94,7 +110,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               <Field label="Motif" className="sm:col-span-2"><Input name="reason" placeholder="Consultation, contrôle, résultats…" /></Field>
               <div className="sm:col-span-3"><Submit>Créer le rendez-vous</Submit></div>
             </form>
-          )}
+          ))}
           {(doctors ?? []).length === 0 && <p className="mt-3 text-sm text-warn">Aucun médecin actif. Ajoutez-en dans <Link className="underline" href="/parametres/personnel">Paramètres › Personnel</Link>.</p>}
         </Card>
       )}
@@ -122,6 +138,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             <Td className="text-muted">{a.reason ?? "—"}{a.source !== "accueil" && <span className="ml-2 rounded bg-info-soft px-1.5 py-0.5 text-xs font-semibold text-info" data-en-ligne={a.source}>en ligne ({a.source === "ussd" ? "USSD" : "portail"})</span>}</Td>
             <Td><Badge tone={APPT_STATUS[a.status]?.tone}>{APPT_STATUS[a.status]?.label}</Badge></Td>
             <Td>
+              {a.status === "annule" && Date.parse(a.start_at) > Date.now() && (used.has(a.id)
+                ? <span className="text-sm text-muted">Créneau réattribué</span>
+                : <Link className="text-primary underline" href={`/rendez-vous?date=${date}&creneau=${a.id}`}>Réattribuer</Link>)}
               {a.status === "prevu" && (
                 <div className="flex justify-end gap-1">
                   <form action={setAppointmentStatus.bind(null, a.id, "arrive", date)}><Submit className="px-3 py-1" pendingText="…">Arrivé</Submit></form>
