@@ -66,6 +66,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                   {relanced.has(`relance:${a.id}`) ? <Badge tone="ok">relancé</Badge>
                     : a.patient?.phone && <form action={remind.bind(null, a.id)}><Submit variant="secondary" className="px-2 py-1" pendingText="…">Relancer par SMS</Submit></form>}
                   <Link className="text-primary" href={`/rendez-vous?nouveau=1&patient=${a.patient_id}`}>Nouveau rendez-vous</Link>
+                  <Link className="text-primary" href={`/suivi-communautaire?${new URLSearchParams({ source: "rendez_vous", relancer: `rendez_vous:${a.id}` })}`}>Suivre la relance</Link>
                 </span>
               </li>);
           })}</ul>)}

@@ -44,7 +44,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const OK: Record<string, string> = { relance: "Relance SMS mise en file d'envoi.", relances: `${sp.n ?? 0} relance(s) mise(s) en file d'envoi.`, rattrape: `${sp.n ?? 0} dose(s) de rattrapage enregistrée(s).` };
   return (
     <>
-      <PageHeader title="Rattrapage vaccinal" subtitle="Enfants en retard selon le calendrier du PEV et couverture vaccinale" />
+      <PageHeader title="Rattrapage vaccinal" subtitle="Enfants en retard selon le calendrier du PEV et couverture vaccinale"
+        actions={<LinkButton variant="secondary" href="/suivi-communautaire?vue=pediatrie">Rendez-vous manqués</LinkButton>} />
       {sp.ok && OK[sp.ok] && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
       <div className="mb-4 grid gap-3 sm:grid-cols-5" data-kpi>
