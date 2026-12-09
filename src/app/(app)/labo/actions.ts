@@ -206,3 +206,15 @@ export async function finishCriticalFollowup(call: string, form: FormData) {
   });
   redirect(`/labo/alertes-critiques?${new URLSearchParams(error ? { vue: "acquittees", erreur: error.message } : { vue: "traitees" })}`);
 }
+
+export async function assignCriticalFollowup(call: string, form: FormData) {
+  await requireRole(["admin", "medecin"]);
+  const db = await createClient();
+  const date = new Date(`${String(form.get("due") ?? "")}Z`);
+  const { error } = Number.isFinite(date.getTime())
+    ? await db.rpc("assign_lab_critical_followup", {
+        p_call: call, p_delegate: String(form.get("delegate") ?? "") || null, p_due: date.toISOString(),
+      })
+    : { error: { message: "Échéance invalide." } };
+  redirect(`/labo/alertes-critiques?${new URLSearchParams({ vue: "acquittees", ...(error ? { erreur: error.message } : {}) })}`);
+}
