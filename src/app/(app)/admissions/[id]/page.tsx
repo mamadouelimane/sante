@@ -88,6 +88,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </>}
       />
       {sp.ok && <Notice tone="ok">{OK[sp.ok] ?? "Enregistré."}</Notice>}
+      {writable && <Link href={`/lits/sorties/taches?sejour=${id}`} className="mb-4 inline-block text-primary underline">Plan de sortie</Link>}
       {handoff && <Card title="Remise du patient par les urgences" className="mb-4">
         {handoff.ward_handoff_received_at
           ? <p>Arrivée confirmée le {dateTimeFr(handoff.ward_handoff_received_at)}.</p>
