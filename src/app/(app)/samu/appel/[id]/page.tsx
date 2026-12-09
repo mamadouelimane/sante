@@ -69,6 +69,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           {regulator && !["arrive", "clos", "annule"].includes(c.status) && (
             <Card title="Pré-alerte des urgences">
               {c.prealert && <p className="mb-2 text-sm" data-prealert={c.prealert}><Badge tone="danger">Filière {PATHWAYS[c.prealert].label}</Badge>{c.onset_at ? ` · début à ${timeFr(c.onset_at)}` : ""}</p>}
+              {c.prealert_received_at && <p className="mb-2 text-sm">Réception confirmée à {timeFr(c.prealert_received_at)} · {c.prealert_destination}</p>}
               <form action={prealert.bind(null, id)} className="flex flex-wrap items-end gap-2" data-prealert-form>
                 <Field label="Filière"><Select name="kind" defaultValue={c.prealert ?? ""}><option value="">Aucune</option>{Object.entries(PATHWAYS).map(([k, d]) => <option key={k} value={k}>{d.label}</option>)}</Select></Field>
                 <Field label="Début des symptômes"><Input type="datetime-local" name="onset_at" /></Field>

@@ -6,14 +6,14 @@ import { createClient } from "@/lib/supabase/server";
 import { fullName, minutesSince, timeFr } from "@/lib/format";
 import { ER_ORIENT, ER_STATUS, TRIAGE } from "@/lib/labels";
 import { CLINICAL, ER_ROLES } from "@/lib/types";
-import { orientPatient, reevaluate, registerArrival, takeCharge, updateEr } from "./actions";
+import { confirmPrealert, orientPatient, reevaluate, registerArrival, takeCharge, updateEr } from "./actions";
 import { VitalsFields } from "./vitals-fields";
 import { isChild, vitalsLine } from "@/lib/er-scores";
 import { NEWS_LABEL } from "@/lib/news2";
 import { PATHWAYS, REEVAL, SATURATION } from "@/lib/er-pathways";
 
 export const metadata = { title: "Urgences" };
-const OK: Record<string, string> = { arrivee: "Arrivée enregistrée et triée.", sorti: "Sortie des urgences enregistrée.", maj: "Passage mis à jour.", reevalue: "Réévaluation enregistrée." };
+const OK: Record<string, string> = { prealerte: "Réception SAMU confirmée.", arrivee: "Arrivée enregistrée et triée.", sorti: "Sortie des urgences enregistrée.", maj: "Passage mis à jour.", reevalue: "Réévaluation enregistrée." };
 const newsTone = (n: number | null) => (n === null ? "neutral" : n >= 7 ? "danger" : n >= 5 ? "warn" : "ok") as "neutral" | "danger" | "warn" | "ok";
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
@@ -57,6 +57,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const writable = can(staff, ER_ROLES);
   const patient = chosen.data;
 
+  const prealerts = clinical ? await supabase.rpc("pending_er_prealerts") : null;
   return (
     <>
       <PageHeader title="Urgences" subtitle="Tri à l'arrivée, prise en charge et orientation"
@@ -67,6 +68,22 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       {sp.ok && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.soustri && <Notice tone="danger"><span data-soustri={sp.soustri}>Les constantes suggèrent un tri <b>{TRIAGE[Number(sp.soustri)]?.label}</b> ({sp.motifs}) : vérifiez le niveau de tri.</span></Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
+      {prealerts?.error && <Notice tone="danger">Préalertes SAMU indisponibles.</Notice>}
+      {prealerts?.data?.length ? <Card title="Préalertes SAMU en cours" className="mb-4">
+        <ul className="divide-y divide-line">
+          {(prealerts.data as { id: string; prealert: string; onset_at: string | null; received_at: string | null; destination: string | null }[]).map((alert) =>
+            <li key={alert.id} className="flex flex-wrap items-end gap-3 py-2 text-sm">
+              <Badge tone="danger">{PATHWAYS[alert.prealert]?.label ?? alert.prealert}</Badge>
+              {alert.onset_at && <span>Début des symptômes à {timeFr(alert.onset_at)}</span>}
+              {alert.received_at ? <span>Confirmée à {timeFr(alert.received_at)} · {alert.destination}</span>
+                : <form action={confirmPrealert.bind(null, alert.id, alert.prealert, alert.onset_at)} className="flex flex-wrap items-end gap-2">
+                  <Field label="Zone d’accueil"><Input name="destination" required minLength={2} maxLength={100} /></Field>
+                  <Submit>Confirmer la réception</Submit>
+                </form>}
+            </li>
+          )}
+        </ul>
+      </Card> : null}
       {overdueReviews.length > 0 && <Card title={`Réévaluations en retard (${overdueReviews.length})`} className="mb-4">
         <ul className="divide-y divide-line">
           {overdueReviews.map(({ row, delay }) => <li key={row.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
