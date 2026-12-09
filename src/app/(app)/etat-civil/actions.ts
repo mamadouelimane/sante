@@ -9,10 +9,23 @@ const back = (q: string): never => redirect(`/etat-civil?${q}`);
 
 export async function prepareBirth(f: FormData) {
   await requireRole([...R]);
-  const { data, error } = await (await createClient()).rpc("prepare_birth_declaration", { p_newborn: String(f.get("newborn")), p_extra: {
-    enfant_prenom: String(f.get("enfant_prenom") ?? ""), enfant_nom: String(f.get("enfant_nom") ?? ""), pere_prenom: String(f.get("pere_prenom") ?? ""), pere_nom: String(f.get("pere_nom") ?? ""), pere_nin: String(f.get("pere_nin") ?? ""),
+  const newborn = String(f.get("newborn") ?? "");
+  const db = await createClient();
+  const existing = () => db.from("civil_declarations").select("id").eq("newborn_id", newborn).maybeSingle();
+  const { data: prepared } = await existing();
+  if (prepared) redirect(`/etat-civil/${prepared.id}`);
+  const value = (key: string) => String(f.get(key) ?? "").trim();
+  const first = value("enfant_prenom");
+  const last = value("enfant_nom");
+  if (!first || !last) back(new URLSearchParams({ naissance: newborn, erreur: "Renseignez le prénom et le nom confirmés de l’enfant." }).toString());
+  const { data, error } = await db.rpc("prepare_birth_declaration", { p_newborn: newborn, p_extra: {
+    enfant_prenom: first, enfant_nom: last, pere_prenom: value("pere_prenom"), pere_nom: value("pere_nom"), pere_nin: value("pere_nin"),
   } });
-  if (error) back(`erreur=${encodeURIComponent(error.message)}`);
+  if (error?.code === "23505") {
+    const { data: concurrent } = await existing();
+    if (concurrent) redirect(`/etat-civil/${concurrent.id}`);
+  }
+  if (error) back(new URLSearchParams({ naissance: newborn, erreur: error.message }).toString());
   redirect(`/etat-civil/${data}?ok=prepare`);
 }
 export async function prepareDeath(f: FormData) {
