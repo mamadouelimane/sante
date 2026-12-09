@@ -24,7 +24,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     supabase.rpc("monthly_closing_totals", { p_start: months[11], p_end: endOfMonth }),
   ]);
   const P = new Map((periods ?? []).map((p) => [p.month, p as unknown as { closed_at: string | null; closer: { full_name: string } | null }]));
-  const stats = new Map((totals ?? []).map((row: { month: string; entries: number; drafts: number; debit: number }) => [row.month, row] as const));
+  const stats = new Map<string, { entries: number; drafts: number; debit: number }>((totals ?? []).map((row: { month: string; entries: number; drafts: number; debit: number }) => [row.month, row] as const));
   return (
     <>
       <PageHeader title="Clôtures mensuelles" subtitle="Une période close n'accepte plus aucune écriture ; seul l'administrateur peut la rouvrir" />
