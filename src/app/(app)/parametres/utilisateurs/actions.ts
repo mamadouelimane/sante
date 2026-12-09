@@ -52,7 +52,8 @@ export async function saveAccess(f: FormData) {
   const { error } = await supabase.rpc("set_user_access", { p_user: id, p_role: String(f.get("role")), p_extra: roles(f.getAll("extra_roles")), p_active: active, p_reason: String(f.get("reason") ?? "") || null });
   if (error) person(id, { erreur: error.message });
   // suspension : la session en cours ne peut plus être renouvelée
-  await createServiceClient().auth.admin.updateUserById(id, { ban_duration: active ? "none" : "876000h" });
+  const { error: authError } = await createServiceClient().auth.admin.updateUserById(id, { ban_duration: active ? "none" : "876000h" });
+  if (authError) person(id, { erreur: "Droits enregistrés dans Gravity Santé. La synchronisation avec le service de connexion a échoué." });
   person(id, { ok: active ? "droits" : "suspendu" });
 }
 
@@ -69,7 +70,8 @@ export async function reissueAccess(f: FormData) {
   const { admin, p } = await ownUser(String(f.get("id")), me.clinic_id);
   if (!p.email) go("comptes", { erreur: "Compte sans adresse e-mail." });
   if (p.id === me.id) person(p.id, { erreur: "Pour votre propre compte, changez votre mot de passe depuis « Sécurité du compte »." });
-  await admin.auth.admin.updateUserById(p.id, { password: unusablePassword() });
+  const { error } = await admin.auth.admin.updateUserById(p.id, { password: unusablePassword() });
+  if (error) person(p.id, { erreur: "Impossible de réinitialiser cet accès." });
   const link = await createActivation(admin, { email: p.email!, userId: p.id, kind: "personnel", clinicId: me.clinic_id, createdBy: me.id });
   await admin.from("admin_actions").insert({ actor_id: me.id, actor_email: me.email, clinic_id: me.clinic_id, action: "acces_reinitialise", target_type: "compte", target_id: p.id, target_label: p.full_name });
   person(p.id, { lien: link, pour: p.full_name });
@@ -80,8 +82,12 @@ export async function removeMfa(f: FormData) {
   const { admin, p } = await ownUser(String(f.get("id")), me.clinic_id);
   const reason = String(f.get("reason") ?? "").trim();
   if (!reason) person(p.id, { erreur: "Indiquez le motif (ex. téléphone perdu)." });
-  const { data } = await admin.auth.admin.mfa.listFactors({ userId: p.id });
-  for (const fa of data?.factors ?? []) await admin.auth.admin.mfa.deleteFactor({ userId: p.id, id: fa.id });
+  const { data, error } = await admin.auth.admin.mfa.listFactors({ userId: p.id });
+  if (error) person(p.id, { erreur: "Impossible de vérifier les facteurs de sécurité." });
+  const results = await Promise.all((data?.factors ?? []).map((factor) =>
+    admin.auth.admin.mfa.deleteFactor({ userId: p.id, id: factor.id }),
+  ));
+  if (results.some((result) => result.error)) person(p.id, { erreur: "Certains facteurs n’ont pas pu être retirés. Vérifiez l’état du compte." });
   await admin.from("admin_actions").insert({ actor_id: me.id, actor_email: me.email, clinic_id: me.clinic_id, action: "mfa_retiree", target_type: "compte", target_id: p.id, target_label: p.full_name, details: { motif: reason } });
   person(p.id, { ok: "mfa" });
 }
@@ -102,14 +108,12 @@ export async function savePolicy(f: FormData) {
 
 /** Services dont un(e) secrétaire médical(e) tient le secrétariat (en plus de son service de rattachement). */
 export async function saveSecretariatScopes(f: FormData) {
-  const me = await requireRole(["admin"]);
+  await requireRole(["admin"]);
   const id = String(f.get("id"));
-  const { admin, p } = await ownUser(id, me.clinic_id);
-  const wanted = f.getAll("dept").map(String).filter(Boolean);
-  const { data: deps } = await admin.from("departments").select("id").eq("clinic_id", me.clinic_id).in("id", wanted.length ? wanted : ["00000000-0000-0000-0000-000000000000"]);
-  const ok = (deps ?? []).map((d) => d.id);
-  await admin.from("secretariat_scopes").delete().eq("profile_id", id);
-  if (ok.length) await admin.from("secretariat_scopes").insert(ok.map((d) => ({ profile_id: id, department_id: d, clinic_id: me.clinic_id })));
-  await admin.from("admin_actions").insert({ actor_id: me.id, actor_email: me.email, clinic_id: me.clinic_id, action: "secretariat_services", target_type: "compte", target_id: id, target_label: p.full_name, details: { services: ok.length } });
-  person(id, { ok: "secretariat" });
+  const supabase = await createClient();
+  const scopes = [...new Set(f.getAll("dept").map(String))].map((department_id) => ({
+    department_id, valid_until: String(f.get(`until_${department_id}`) ?? "") || null,
+  }));
+  const { error } = await supabase.rpc("replace_secretariat_scopes", { p_user: id, p_scopes: scopes });
+  person(id, error ? { erreur: error.message } : { ok: "secretariat" });
 }

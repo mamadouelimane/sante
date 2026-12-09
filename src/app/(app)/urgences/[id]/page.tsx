@@ -33,7 +33,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   return (
     <>
       <PageHeader title={fullName(p)} subtitle={`${p.file_number}${p.birth_date ? ` · ${age(p.birth_date)} ans` : ""} · arrivé à ${timeFr(v.arrived_at)} · ${v.complaint}`}
-        actions={<><LinkButton variant="secondary" href={`/patients/${p.id}`}>Dossier</LinkButton><LinkButton variant="secondary" href="/urgences">Urgences</LinkButton></>} />
+        actions={<><LinkButton variant="secondary" href={`/patients/${p.id}`}>Dossier</LinkButton><LinkButton variant="secondary" href="/urgences">Urgences</LinkButton>
+          {v.admission_id && <LinkButton variant="secondary" href={`/admissions/${v.admission_id}`}>Séjour lié</LinkButton>}
+          {can(staff, ["admin", "accueil"]) && <LinkButton variant="secondary" href={`/caisse/encaisser?patient=${p.id}`}>Compte financier</LinkButton>}</>} />
       {sp.ok && OK[sp.ok] && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
       <div className="mb-6 flex flex-wrap gap-2 text-sm" data-er-head>

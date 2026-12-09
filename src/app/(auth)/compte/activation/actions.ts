@@ -14,12 +14,17 @@ export async function activateAccount(f: FormData) {
   const admin = createServiceClient();
   const a = await findActivation(admin, code);
   if (!a) redirect(`/compte/activation?code=${encodeURIComponent(code)}`);
+  if (a.kind === "personnel") {
+    const { data: profile } = await admin.from("profiles").select("active")
+      .eq("id", a.user_id ?? "").eq("clinic_id", a.clinic_id ?? "").maybeSingle();
+    if (!profile?.active) back("Le compte est suspendu ou son affectation est indisponible.");
+  }
   // le lien est consommé avant toute autre opération : un double envoi du formulaire ne peut pas le réutiliser
   const { data: used } = await admin.from("account_activations").update({ used_at: new Date().toISOString() }).eq("id", a.id).is("used_at", null).select("id");
   if (!used?.length) redirect(`/compte/activation?code=${encodeURIComponent(code)}`);
   let userId = a.user_id ?? (await findAuthUser(admin, a.email));
   if (userId) {
-    const { error } = await admin.auth.admin.updateUserById(userId, { password, email_confirm: true, ban_duration: "none" });
+    const { error } = await admin.auth.admin.updateUserById(userId, { password, email_confirm: true, ...(a.kind === "operateur" ? { ban_duration: "none" } : {}) });
     if (error) back(error.message);
   } else {
     const { data, error } = await admin.auth.admin.createUser({ email: a.email, password, email_confirm: true });

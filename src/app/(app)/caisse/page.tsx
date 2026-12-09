@@ -32,7 +32,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
 
   return (
     <>
-      <PageHeader title="Caisse" subtitle={open ? `Caisse ouverte depuis ${timeFr(open.opened_at)}${open.auto_opened ? " (ouverte automatiquement au premier encaissement)" : ""}` : "Ouvrez votre caisse en début de poste, clôturez-la en fin de poste"} actions={<div className="flex gap-4"><Link className="text-sm font-semibold text-primary" href="/caisse/mobile">Paiements Wave et Orange Money →</Link>{["admin", "direction"].includes(staff.role) && <Link className="text-sm text-primary" href="/caisse/supervision">Supervision des caisses</Link>}</div>} />
+      <PageHeader title="Caisse" subtitle={open ? `Caisse ouverte depuis ${timeFr(open.opened_at)}${open.auto_opened ? " (ouverte automatiquement au premier encaissement)" : ""}` : "Ouvrez votre caisse en début de poste, clôturez-la en fin de poste"} actions={<div className="flex gap-4">{cashier && <Link className="text-sm font-semibold text-primary" href="/caisse/encaisser">Encaisser plusieurs factures</Link>}<Link className="text-sm font-semibold text-primary" href="/caisse/mobile">Paiements Wave et Orange Money →</Link>{["admin", "direction"].includes(staff.role) && <Link className="text-sm text-primary" href="/caisse/supervision">Supervision des caisses</Link>}</div>} />
       {sp.ok && <Notice tone="ok">Enregistré.</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
 

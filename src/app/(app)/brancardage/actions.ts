@@ -35,3 +35,11 @@ export async function cancelTransport(id: string, f: FormData) {
   if (error) redirect(`/brancardage?erreur=${msg(error.message.includes("check") ? "Motif d'annulation obligatoire." : error.message)}`);
   revalidatePath("/brancardage"); redirect("/brancardage?ok=annulee");
 }
+
+export async function confirmTransportReceipt(id: string) {
+  await requireRole(["admin", "medecin", "infirmier", "imagerie", "labo"]);
+  const db = await createClient();
+  const { error } = await db.rpc("confirm_porter_receipt", { p_request: id });
+  revalidatePath("/brancardage");
+  redirect(error ? `/brancardage?erreur=${msg(error.message)}` : "/brancardage?ok=reception");
+}
