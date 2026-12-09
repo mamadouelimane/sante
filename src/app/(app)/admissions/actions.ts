@@ -75,12 +75,13 @@ export async function dischargePatient(id: string, f: FormData) {
   redirect(`/admissions/${id}?ok=sorti`);
 }
 
-export async function setBedStatus(bedId: string, status: "libre" | "nettoyage" | "bloque") {
+export async function setBedStatus(bedId: string, status: "libre" | "nettoyage" | "bloque", form: FormData) {
   await requireRole(WARD_ROLES);
   const supabase = await createClient();
-  const { data: b } = await supabase.from("beds").select("status").eq("id", bedId).maybeSingle();
-  if (!b || b.status === "occupe") redirect(`/lits?erreur=${msg("Un lit occupé ne peut être modifié que par la sortie ou le transfert du patient.")}`);
-  await supabase.from("beds").update({ status }).eq("id", bedId);
+  const { error } = await supabase.rpc("change_bed_availability", {
+    p_bed: bedId, p_status: status, p_note: str(form.get("note")),
+  });
+  if (error) redirect(`/lits?erreur=${msg(error.message)}`);
   revalidatePath("/lits");
   redirect("/lits");
 }

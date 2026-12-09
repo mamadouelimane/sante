@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Badge, LinkButton, Notice, PageHeader, Stat } from "@/components/ui";
+import { Badge, Input, LinkButton, Notice, PageHeader, Stat } from "@/components/ui";
 import { Submit } from "@/components/submit";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
@@ -24,13 +24,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const staff = await requireRole([...WARD_ROLES, "direction"]);
   const sp = await searchParams;
   const supabase = await createClient();
-  const [{ data: wards }, { data: beds }, { data: stays }, { data: mgmt }, { data: requests }] = await Promise.all([
+  const [{ data: wards }, { data: beds }, { data: stays }, { data: mgmt }, { data: requests }, { data: reservations }] = await Promise.all([
     supabase.from("wards").select("id, name, kind").eq("active", true).order("name"),
     supabase.from("beds").select("id, ward_id, number, room, status, status_since").order("number"),
     supabase.from("admissions").select("id, patient_id, bed_id, admitted_at, expected_discharge, patient:patients(first_name, last_name, allergies)").eq("status", "en_cours").order("admitted_at"),
     supabase.rpc("bed_management"),
     supabase.from("bed_requests").select("id, origin, priority, reason, requested_at, patient:patients(id, first_name, last_name, file_number), ward:wards(name), by:profiles!bed_requests_requested_by_fkey(full_name)")
       .eq("status", "en_attente").order("priority", { ascending: false }).order("requested_at"),
+    supabase.from("ward_transfers").select("bed_id").eq("status", "acceptee").not("bed_id", "is", null),
   ]);
   type S = { id: string; patient_id: string; bed_id: string | null; admitted_at: string; expected_discharge: string | null; patient: { first_name: string; last_name: string; allergies: string[] } | null };
   type R = { id: string; origin: string; priority: string; reason: string; requested_at: string; patient: { id: string; first_name: string; last_name: string; file_number: string } | null; ward: { name: string } | null; by: { full_name: string } | null };
@@ -42,6 +43,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const all = beds ?? [];
   const count = (st: string) => all.filter((b) => b.status === st).length;
   const writable = can(staff, WARD_ROLES);
+  const reserved = new Set((reservations ?? []).map((row) => row.bed_id));
 
   return (
     <>
@@ -87,7 +89,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <Stat label="Occupés" value={count("occupe")} hint={all.length ? `${Math.round((count("occupe") * 100) / all.length)} % d'occupation` : undefined} />
         <Stat label="Libres" value={count("libre")} />
         <Stat label="En nettoyage" value={count("nettoyage")} hint="à remettre en service" />
-        <Stat label="Bloqués" value={count("bloque")} hint="travaux, panne, isolement" />
+        <Stat label="Bloqués ou réservés" value={count("bloque")} hint={`${all.filter((bed) => reserved.has(bed.id)).length} réservé(s) pour un transfert`} />
       </div>
       <div className="flex flex-col gap-6">
         {(wards ?? []).map((w) => {
@@ -106,7 +108,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                     <div key={b.id} data-bed={b.number} className={`flex min-h-24 flex-col rounded-lg border p-2 text-xs ${CELL[b.status]} ${s?.expected_discharge && s.expected_discharge <= today ? "ring-2 ring-info" : ""}`}>
                       <div className="flex items-center justify-between">
                         <span className="text-sm font-bold">{b.number}</span>
-                        <Badge tone={BED_STATUS[b.status]?.tone}>{BED_STATUS[b.status]?.label}</Badge>
+                        {reserved.has(b.id) ? <Badge tone="info">Réservé</Badge> : <Badge tone={BED_STATUS[b.status]?.tone}>{BED_STATUS[b.status]?.label}</Badge>}
                       </div>
                       {s ? (
                         <Link href={`/admissions/${s.id}`} className="mt-1 font-semibold text-primary">
@@ -115,9 +117,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                           {(s.patient?.allergies ?? []).length > 0 && <span className="block text-danger">⚠ allergie</span>}
                         </Link>
                       ) : <span className="mt-1 text-muted">{b.room ?? ""}{b.status === "nettoyage" && <span className={`block ${minutesSince(b.status_since) > 120 ? "font-semibold text-danger" : ""}`} data-nettoyage={b.number}>depuis {dur(minutesSince(b.status_since))}</span>}</span>}
-                      {writable && b.status !== "occupe" && (
+                      {writable && b.status !== "occupe" && !reserved.has(b.id) && (
                         <div className="mt-auto flex flex-wrap gap-1 pt-2">
-                          {b.status !== "libre" && <form action={setBedStatus.bind(null, b.id, "libre")}><Submit variant="secondary" className="px-2 py-0.5 text-xs" pendingText="…">{b.status === "nettoyage" ? "Nettoyé" : "Débloquer"}</Submit></form>}
+                          {b.status === "nettoyage" && <form action={setBedStatus.bind(null, b.id, "libre")} className="space-y-1">
+                            <Input name="note" aria-label="Résultat du contrôle du nettoyage" placeholder="Contrôle du nettoyage" required minLength={3} maxLength={300} className="h-8 text-xs" />
+                            <Submit variant="secondary" className="px-2 py-0.5 text-xs" pendingText="…">Valider et libérer</Submit>
+                          </form>}
+                          {b.status === "bloque" && <form action={setBedStatus.bind(null, b.id, "libre")}><Submit variant="secondary" className="px-2 py-0.5 text-xs" pendingText="…">Débloquer</Submit></form>}
                           {b.status === "libre" && <form action={setBedStatus.bind(null, b.id, "bloque")}><Submit variant="ghost" className="px-2 py-0.5 text-xs" pendingText="…">Bloquer</Submit></form>}
                         </div>
                       )}
