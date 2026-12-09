@@ -31,7 +31,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <PageHeader title="Cuisine : plan HACCP" subtitle="Températures aux points critiques, réception des marchandises, plats témoins — 30 derniers jours"
-        actions={<><Link className="text-sm font-semibold text-primary" href="/restauration/menus">Menus</Link><Link className="text-sm font-semibold text-primary" href="/restauration/cuisine">Commande de la cuisine</Link><Link className="text-sm text-primary" href="/restauration">← Restauration</Link></>} />
+        actions={<>{can(staff, ["admin","technique","qualite","direction","achats"]) && <Link className="text-sm text-primary" href="/restauration/securite">Suivi des écarts</Link>}<Link className="text-sm font-semibold text-primary" href="/restauration/menus">Menus</Link><Link className="text-sm font-semibold text-primary" href="/restauration/cuisine">Commande de la cuisine</Link><Link className="text-sm text-primary" href="/restauration">← Restauration</Link></>} />
       {sp.ok && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
       <div className="mb-6 grid gap-4 sm:grid-cols-4" data-haccp-stats>
