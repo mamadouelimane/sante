@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Badge, LinkButton, PageHeader, Table, Td } from "@/components/ui";
+import { Badge, LinkButton, Notice, PageHeader, Table, Td } from "@/components/ui";
 import { getStaff } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr } from "@/lib/format";
@@ -7,16 +7,30 @@ import { CATEGORY, PRIORITY, STATUS, late, type Ticket } from "@/lib/support";
 
 export const metadata = { title: "Assistance" };
 
-export default async function Page() {
+export default async function Page({ searchParams }: { searchParams: Promise<{ vue?: string }> }) {
   await getStaff();
   const supabase = await createClient();
-  const { data } = await supabase.from("support_tickets").select("*").order("created_at", { ascending: false }).limit(100);
+  const { vue } = await searchParams;
+  let query = supabase.from("support_tickets").select("*");
+  if (vue === "en-cours") query = query.in("status", ["ouvert", "pris_en_charge", "attente_client"]);
+  if (vue === "en-retard") {
+    const now = new Date().toISOString();
+    query = query.in("status", ["ouvert", "pris_en_charge", "attente_client"])
+      .or(`and(first_response_at.is.null,due_response_at.lt.${now}),due_resolution_at.lt.${now}`);
+  }
+  const { data, error } = await query.order(vue === "en-retard" ? "due_resolution_at" : "created_at", { ascending: vue === "en-retard" }).limit(100);
   const T = (data ?? []) as Ticket[];
   return (
     <>
-      <PageHeader title="Assistance" subtitle="Vos demandes au support de Gravity Santé, avec des délais de prise en charge garantis" actions={<LinkButton href="/support/nouvelle">Nouvelle demande</LinkButton>} />
+      <PageHeader title="Assistance" subtitle="Vos demandes au support de Gravity Santé, avec les échéances de prise en charge et de résolution" actions={<LinkButton href="/support/nouvelle">Nouvelle demande</LinkButton>} />
       <div className="mb-6 grid gap-3 sm:grid-cols-4">{Object.entries(PRIORITY).map(([k, p]) => <div key={k} className="rounded-lg border border-line bg-surface p-3 text-sm"><Badge tone={p.tone}>{p.label}</Badge><div className="mt-1 text-xs text-muted">{p.sla}</div></div>)}</div>
-      <Table head={["Demande", "Catégorie", "Priorité", "État", "Ouverte le"]} empty="Aucune demande. En cas de problème, cliquez sur « Nouvelle demande » ou sur « Signaler un problème » dans l'aide.">
+      <nav className="mb-4 flex flex-wrap gap-3" aria-label="Filtres des demandes">
+        <Link href="/support" className="text-primary underline">Toutes</Link>
+        <Link href="/support?vue=en-cours" className="text-primary underline">En cours</Link>
+        <Link href="/support?vue=en-retard" className="text-primary underline">En retard</Link>
+      </nav>
+      {error && <Notice tone="danger">Impossible de charger les demandes.</Notice>}
+      <Table head={["Demande", "Catégorie", "Priorité", "État", "Ouverte le"]} empty="Aucune demande dans cette vue.">
         {T.map((t) => { const l = late(t); return (
           <tr key={t.id} data-ticket={t.number}>
             <Td><Link className="font-medium hover:underline" href={`/support/${t.id}`}>{t.number} · {t.subject}</Link></Td>

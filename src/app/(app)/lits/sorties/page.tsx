@@ -12,7 +12,7 @@ type A = { id: string; admitted_at: string; expected_discharge: string | null; w
   patient: { first_name: string; last_name: string; file_number: string } | null };
 const ITEMS = [["ordonnance", "Ordonnance de sortie"], ["compte_rendu", "Compte rendu de sortie"], ["rendez_vous", "Rendez-vous de suivi"], ["education", "Consignes expliquées au patient"],
   ["transport", "Transport organisé"], ["facture", "Facture réglée ou prise en charge"]] as const;
-const GROUPS = [["retard", "Sortie prévue dépassée"], ["aujourdhui", "Sorties prévues aujourd'hui"], ["demain", "Sorties prévues demain"], ["sans", "Sans date de sortie prévue"]] as const;
+const GROUPS = [["retard", "Sortie prévue dépassée"], ["aujourdhui", "Sorties prévues aujourd'hui"], ["demain", "Sorties prévues demain"], ["plus_tard", "Sorties prévues après demain"], ["sans", "Sans date de sortie prévue"]] as const;
 
 /** Sortie anticipée : date de sortie prévue, check-list de sortie préparée la veille, salon de sortie (lit libéré). */
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
@@ -28,7 +28,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const ids = adms.map((a) => a.id);
   const { data: plans } = ids.length ? await supabase.from("discharge_plans").select("admission_id, items, lounge_at").in("admission_id", ids) : { data: [] };
   const P = new Map((plans ?? []).map((p) => [p.admission_id as string, p as { items: string[]; lounge_at: string | null }]));
-  const group = (a: A) => !a.expected_discharge ? "sans" : a.expected_discharge < today ? "retard" : a.expected_discharge === today ? "aujourdhui" : a.expected_discharge === tomorrow ? "demain" : null;
+  const group = (a: A) => !a.expected_discharge ? "sans" : a.expected_discharge < today ? "retard" : a.expected_discharge === today ? "aujourdhui" : a.expected_discharge === tomorrow ? "demain" : "plus_tard";
   const qs = sp.unite ? `unite=${sp.unite}` : "";
   const stay = (a: A) => Math.max(0, Math.round((Date.now() - +new Date(a.admitted_at)) / 86_400_000));
   return (
@@ -62,7 +62,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                         {ITEMS.map(([k, l]) => <label key={k} className="flex items-center gap-1.5"><input type="checkbox" name="item" value={k} defaultChecked={p?.items.includes(k)} />{l}</label>)}
                         <Submit variant="secondary" className="h-8 px-2 py-0 text-xs" pendingText="…">Enregistrer</Submit>
                       </form>
-                      {a.bed && g !== "demain" && <form action={toLounge.bind(null, a.id, qs)}><Submit variant="ghost" className="h-8 px-2 py-0 text-xs" pendingText="…">Au salon de sortie (libérer le lit)</Submit></form>}
+                      {a.bed && (g === "aujourdhui" || g === "retard") && <form action={toLounge.bind(null, a.id, qs)}><Submit variant="ghost" className="h-8 px-2 py-0 text-xs" pendingText="…">Au salon de sortie (libérer le lit)</Submit></form>}
                       {done === ITEMS.length && <Link className="text-sm font-semibold text-primary" href={`/admissions/${a.id}#sortie`}>Prononcer la sortie →</Link>}
                     </div>)}
                 </li>);
