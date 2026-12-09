@@ -27,6 +27,20 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const rs = (rds ?? []) as { id: string; point_id: string; at: string; value_c: number; compliant: boolean; corrective_action: string | null }[];
   const today = todayISO();
   const w = can(staff, ["admin", "technique", "achats"]);
+  const [suppliers, orders] = w ? await Promise.all([
+    supabase.from("suppliers").select("id, name").eq("clinic_id", staff.clinic_id).order("name"),
+    supabase.from("purchase_orders").select("id, number, supplier_id").eq("clinic_id", staff.clinic_id)
+      .in("status", ["approuve", "envoye", "partiel", "recu"]).order("order_date", { ascending: false }).limit(100),
+  ]) : [{ data: [], error: null }, { data: [], error: null }];
+  const supplierReview = new Map<string, { name: string; total: number; refused: number; unmatched: number }>();
+  for (const receipt of recs ?? []) {
+    const key = receipt.supplier_id ?? receipt.supplier;
+    const row = supplierReview.get(key) ?? { name: receipt.supplier, total: 0, refused: 0, unmatched: 0 };
+    row.total++;
+    if (!receipt.accepted) row.refused++;
+    if (!receipt.order_id) row.unmatched++;
+    supplierReview.set(key, row);
+  }
   const samples = (smp ?? []) as { id: string; meal_date: string; meal: string; dish: string; keep_until: string }[];
   return (
     <>
@@ -55,17 +69,37 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       </div>
       <div className="grid gap-6 xl:grid-cols-2">
         <Card title="Réception des marchandises">
+          {(suppliers.error || orders.error) && <Notice tone="danger">Référentiel achats indisponible.</Notice>}
           {w && (
             <form action={addReception} className="mb-3 grid gap-2 sm:grid-cols-3" data-form-reception-marchandise>
-              <Field label="Fournisseur"><Input name="supplier" required /></Field><Field label="Produit"><Input name="product" required /></Field><Field label="Lot"><Input name="lot" /></Field>
+              <Field label="Fournisseur référencé"><Select name="supplier_id" required><option value="">Choisir un fournisseur</option>
+                {(suppliers.data ?? []).map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
+              </Select></Field>
+              <Field label="Commande d’achat"><Select name="order_id"><option value="">Sans commande</option>
+                {(orders.data ?? []).map((order) => <option key={order.id} value={order.id}>{order.number ?? order.id} · {suppliers.data?.find((supplier) => supplier.id === order.supplier_id)?.name}</option>)}
+              </Select></Field>
+              <Field label="Référence du bon de livraison"><Input name="delivery_reference" required /></Field>
+              <Field label="Quantité reçue"><Input name="quantity" type="number" min="0.001" step="0.001" required /></Field>
+              <Field label="Unité"><Select name="unit"><option value="kg">kg</option><option value="l">L</option><option value="unite">Unité</option><option value="colis">Colis</option></Select></Field>
+              <Field label="Motif si réception sans commande"><Input name="exception_reason" /></Field><Field label="Produit"><Input name="product" required /></Field><Field label="Lot"><Input name="lot" /></Field>
               <Field label="À consommer jusqu'au"><Input name="use_by" type="date" /></Field><Field label="Température (°C)"><Input name="temperature_c" inputMode="decimal" /></Field>
               <Field label="Décision"><Select name="accepted" defaultValue="oui"><option value="oui">Acceptée</option><option value="non">Refusée</option></Select></Field>
               <Field label="Motif du refus" className="sm:col-span-2"><Input name="refusal_reason" /></Field><div className="flex items-end"><Button variant="secondary">Enregistrer</Button></div>
             </form>)}
           <Table head={["Date", "Fournisseur", "Produit", "Lot / DLC", "T°", "Décision"]} empty="Aucune réception.">
-            {((recs ?? []) as { id: string; received_at: string; supplier: string; product: string; lot: string | null; use_by: string | null; temperature_c: number | null; accepted: boolean; refusal_reason: string | null }[]).map((r) => (
-              <tr key={r.id} data-reception-marchandise={r.product}><Td>{dateFr(r.received_at)}</Td><Td className="text-sm">{r.supplier}</Td><Td>{r.product}</Td><Td className="text-sm">{r.lot}{r.use_by ? ` · ${dateFr(r.use_by)}` : ""}</Td><Td>{r.temperature_c !== null ? `${r.temperature_c} °C` : ""}</Td>
+            {((recs ?? []) as { id: string; received_at: string; supplier: string; supplier_id: string | null; order_id: string | null; delivery_reference: string | null; quantity: number | null; unit: string | null; exception_reason: string | null; product: string; lot: string | null; use_by: string | null; temperature_c: number | null; accepted: boolean; refusal_reason: string | null }[]).map((r) => (
+              <tr key={r.id} data-reception-marchandise={r.product}><Td>{dateFr(r.received_at)}</Td><Td className="text-sm">{r.supplier}</Td><Td>{r.product}{r.quantity !== null && <div className="text-xs">{r.quantity} {r.unit}</div>}
+                {r.delivery_reference && <div className="text-xs">Bon {r.delivery_reference}</div>}
+                {r.order_id ? <div className="text-xs">Commande {orders.data?.find((order) => order.id === r.order_id)?.number ?? r.order_id}</div> :
+                  r.supplier_id && <div className="text-xs text-warning">Sans commande · {r.exception_reason}</div>}</Td><Td className="text-sm">{r.lot}{r.use_by ? ` · ${dateFr(r.use_by)}` : ""}</Td><Td>{r.temperature_c !== null ? `${r.temperature_c} °C` : ""}</Td>
                 <Td>{r.accepted ? <Badge tone="ok">Acceptée</Badge> : <><Badge tone="danger">Refusée</Badge> <span className="text-xs">{r.refusal_reason}</span></>}</Td></tr>))}
+          </Table>
+        </Card>
+        <Card title="Suivi des fournisseurs · 30 jours">
+          <Table head={["Fournisseur", "Lignes reçues", "Refusées", "Sans commande liée"]} empty="Aucune réception.">
+            {[...supplierReview.entries()].sort(([, a], [, b]) => b.unmatched - a.unmatched || b.refused - a.refused).map(([key, row]) => (
+              <tr key={key}><Td>{row.name}</Td><Td>{row.total}</Td><Td>{row.refused}</Td><Td>{row.unmatched}</Td></tr>
+            ))}
           </Table>
         </Card>
         <Card title="Plats témoins">
