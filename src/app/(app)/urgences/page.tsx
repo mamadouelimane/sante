@@ -50,6 +50,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const avgWait = seen.length ? Math.round(seen.reduce((s, d) => s + minutesSince(d.arrived_at, d.seen_at), 0) / seen.length) : null;
   const psp = (done ?? []).filter((d) => d.orientation === "parti_sans_soins").length;
   const clinical = can(staff, CLINICAL);
+  const overdueReviews = clinical ? rows.flatMap((row) => {
+    const delay = minutesSince(row.reevaluated_at ?? row.arrived_at) - REEVAL[row.triage];
+    return delay > 0 ? [{ row, delay }] : [];
+  }).sort((a, b) => a.row.triage - b.row.triage || b.delay - a.delay) : [];
   const writable = can(staff, ER_ROLES);
   const patient = chosen.data;
 
@@ -63,6 +67,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       {sp.ok && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.soustri && <Notice tone="danger"><span data-soustri={sp.soustri}>Les constantes suggèrent un tri <b>{TRIAGE[Number(sp.soustri)]?.label}</b> ({sp.motifs}) : vérifiez le niveau de tri.</span></Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
+      {overdueReviews.length > 0 && <Card title={`Réévaluations en retard (${overdueReviews.length})`} className="mb-4">
+        <ul className="divide-y divide-line">
+          {overdueReviews.map(({ row, delay }) => <li key={row.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+            <Link href={`#passage-${row.id}`} className="font-semibold text-primary underline">{fullName(row.patient)}</Link>
+            <Badge tone={TRIAGE[row.triage].tone}>{TRIAGE[row.triage].label}</Badge>
+            <span>{delay} min de retard · {row.box ?? "Sans box"} · {row.doctor?.full_name ?? "Médecin non attribué"}</span>
+          </li>)}
+        </ul>
+      </Card>}
       {s.level && <div className={`mb-4 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm ${s.level === "saturation" ? "border-danger bg-danger-soft" : s.level === "tension" ? "border-warn bg-warn-soft" : "border-line"}`} data-saturation={s.level}>
         <Badge tone={SATURATION[s.level].tone}>{SATURATION[s.level].label}</Badge> Indice {s.index} · {s.present} présent(s) pour {s.beds} place(s) · {s.boarding} en attente d&apos;un lit
         {s.level === "saturation" && <Link className="ml-auto font-semibold text-danger underline" href="/urgences/plan-blanc">Envisager le plan blanc</Link>}
@@ -125,7 +138,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           const wait = minutesSince(r.arrived_at, r.seen_at);
           const over = r.status === "attente" && wait > TRIAGE[r.triage].delay;
           return (
-            <tr key={r.id} className={over ? "bg-danger-soft/50" : ""}>
+            <tr key={r.id} id={`passage-${r.id}`} className={over ? "bg-danger-soft/50" : ""}>
               <Td><Badge tone={TRIAGE[r.triage].tone}>{TRIAGE[r.triage].label}</Badge></Td>
               <Td>
                 {r.patient ? <Link className="font-semibold text-primary" href={`/urgences/${r.id}`} data-er-link>{fullName(r.patient)}</Link> : "—"}

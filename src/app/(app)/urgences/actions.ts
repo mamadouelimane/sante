@@ -69,7 +69,8 @@ export async function updateEr(id: string, f: FormData) {
   const patch: Record<string, unknown> = { notes: str(f.get("notes")), box: str(f.get("box")) };
   if (triage >= 1 && triage <= 5) patch.triage = triage;
   if (f.get("observation") === "1") patch.status = "observation";
-  await supabase.from("er_visits").update(patch).eq("id", id);
+  const { error } = await supabase.from("er_visits").update(patch).eq("id", id);
+  if (error) err(error.message);
   revalidatePath("/urgences");
   redirect("/urgences?ok=maj");
 }
@@ -99,7 +100,8 @@ export async function reevaluate(id: string, f: FormData) {
   if (![v.sys, v.hr, v.rr, v.spo2, v.temp, v.gcs].some((x) => x !== null && x !== undefined)) err("Saisissez au moins une constante.");
   const sc = erScores(v, { child: isChild((er!.patient as unknown as { birth_date: string | null } | null)?.birth_date) });
   const vitals = Object.fromEntries(Object.entries(v).filter(([, x]) => x !== null && x !== undefined && x !== false));
-  await supabase.from("er_visits").update({ vitals, news2: sc.news2, gcs: sc.gcs, suggested_triage: sc.suggested, reevaluated_at: new Date().toISOString() }).eq("id", id);
+  const { data: saved, error } = await supabase.from("er_visits").update({ vitals, news2: sc.news2, gcs: sc.gcs, suggested_triage: sc.suggested, reevaluated_at: new Date().toISOString() }).eq("id", id).neq("status", "sorti").select("id").maybeSingle();
+  if (error || !saved) err("Réévaluation non enregistrée. Vérifiez que le passage est toujours ouvert.");
   await recordVitals(supabase, staff.clinic_id, staff.id, er!.patient_id, id, v, sc.news2);
   revalidatePath("/urgences");
   const worse = sc.suggested && sc.suggested < er!.triage;

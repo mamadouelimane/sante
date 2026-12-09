@@ -4,7 +4,7 @@ import { Badge, Card, Field, Input, LinkButton, Notice, PageHeader, Select } fro
 import { Submit } from "@/components/submit";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
-import { age, fullName, minutesSince, timeFr } from "@/lib/format";
+import { age, dateTimeFr, fullName, minutesSince, timeFr } from "@/lib/format";
 import { ER_STATUS, TRIAGE } from "@/lib/labels";
 import { vitalsLine } from "@/lib/er-scores";
 import { PATHWAYS, REEVAL } from "@/lib/er-pathways";
@@ -24,6 +24,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { data: paths } = await supabase.from("er_pathways").select("*").eq("er_visit_id", id).order("activated_at");
   const p = v.patient as { id: string; first_name: string; last_name: string; file_number: string; birth_date: string | null; sex: string | null; allergies: string[] };
   const clinical = can(staff, ["admin", "medecin", "infirmier"]);
+  const history = clinical ? await supabase.from("er_triage_history")
+    .select("id, event, previous_triage, triage, suggested_triage, vitals, recorded_at, author:profiles(full_name)")
+    .eq("er_visit_id", id).order("recorded_at", { ascending: false }).limit(50) : null;
   const doctor = can(staff, ["admin", "medecin"]);
   const open = v.status !== "sorti";
   const lastEval = v.reevaluated_at ?? v.arrived_at;
@@ -49,6 +52,27 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </div>
 
       <div className="flex flex-col gap-6">
+        {history && <Card title="Historique du tri et des réévaluations">
+          {history.error ? <Notice tone="danger">Historique indisponible.</Notice>
+            : !history.data?.length ? <p className="text-sm text-muted">Aucun événement enregistré depuis l’activation de l’historique.</p>
+            : <ol className="divide-y divide-line">
+              {history.data.map((item) => { const author = item.author as unknown as { full_name: string } | null; return (
+                <li key={item.id} className="py-2 text-sm">
+                  <p>
+                    <strong>{item.event === "initial" ? "Tri initial" : item.event === "triage" ? "Changement de tri" : "Réévaluation"}</strong>
+                    {" · "}{dateTimeFr(item.recorded_at)}
+                    {author?.full_name && ` · ${author.full_name}`}
+                  </p>
+                  <p className="text-muted">
+                    {item.previous_triage != null && item.previous_triage !== item.triage && `Niveau ${item.previous_triage} → `}
+                    {TRIAGE[item.triage]?.label}
+                    {item.suggested_triage != null && ` · Niveau suggéré ${item.suggested_triage}`}
+                    {" · "}{vitalsLine(item.vitals)}
+                  </p>
+                </li>
+              ); })}
+            </ol>}
+        </Card>}
         {(paths ?? []).map((w) => {
           const def = PATHWAYS[w.kind];
           const steps = w.steps as Record<string, { at: string; value: string | null; note: string | null }>;
