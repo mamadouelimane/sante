@@ -108,11 +108,11 @@ export async function reevaluate(id: string, f: FormData) {
   redirect(worse ? `/urgences?ok=reevalue&soustri=${sc.suggested}&motifs=${encodeURIComponent(sc.reasons.join(", "))}` : "/urgences?ok=reevalue");
 }
 
-export async function confirmPrealert(id: string, kind: string, onset: string | null, form: FormData) {
+export async function confirmPrealert(id: string, revision: string, form: FormData) {
   await requireRole(CLINICAL);
   const db = await createClient();
-  const { error } = await db.rpc("receive_er_prealert", {
-    p_id: id, p_kind: kind, p_onset: onset, p_destination: str(form.get("destination")),
+  const { error } = await db.rpc("confirm_er_prealert_transmission", {
+    p_id: id, p_revision: revision, p_destination: str(form.get("destination")),
   });
   if (error) err(error.message);
   redirect("/urgences?ok=prealerte");

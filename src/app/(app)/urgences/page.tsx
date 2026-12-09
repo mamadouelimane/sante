@@ -57,7 +57,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const writable = can(staff, ER_ROLES);
   const patient = chosen.data;
 
-  const prealerts = clinical ? await supabase.rpc("pending_er_prealerts") : null;
+  const prealerts = clinical ? await supabase.rpc("list_er_prealert_transmissions") : null;
   return (
     <>
       <PageHeader title="Urgences" subtitle="Tri à l'arrivée, prise en charge et orientation"
@@ -71,12 +71,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       {prealerts?.error && <Notice tone="danger">Préalertes SAMU indisponibles.</Notice>}
       {prealerts?.data?.length ? <Card title="Préalertes SAMU en cours" className="mb-4">
         <ul className="divide-y divide-line">
-          {(prealerts.data as { id: string; prealert: string; onset_at: string | null; received_at: string | null; destination: string | null }[]).map((alert) =>
+          {(prealerts.data as { id: string; prealert: string; onset_at: string | null; received_at: string | null; destination: string | null; eta: string | null; needs: string | null; revision: string }[]).map((alert) =>
             <li key={alert.id} className="flex flex-wrap items-end gap-3 py-2 text-sm">
               <Badge tone="danger">{PATHWAYS[alert.prealert]?.label ?? alert.prealert}</Badge>
               {alert.onset_at && <span>Début des symptômes à {timeFr(alert.onset_at)}</span>}
+              {alert.eta && <span>Arrivée estimée à {timeFr(alert.eta)}</span>}
+              {alert.needs && <span>Besoins signalés · {alert.needs}</span>}
               {alert.received_at ? <span>Confirmée à {timeFr(alert.received_at)} · {alert.destination}</span>
-                : <form action={confirmPrealert.bind(null, alert.id, alert.prealert, alert.onset_at)} className="flex flex-wrap items-end gap-2">
+                : <form action={confirmPrealert.bind(null, alert.id, alert.revision)} className="flex flex-wrap items-end gap-2">
                   <Field label="Zone d’accueil"><Input name="destination" required minLength={2} maxLength={100} /></Field>
                   <Submit>Confirmer la réception</Submit>
                 </form>}

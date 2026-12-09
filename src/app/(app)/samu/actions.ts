@@ -82,7 +82,11 @@ export async function prealert(id: string, f: FormData) {
   await requireRole([...SAMU]);
   const supabase = await createClient();
   const onset = str(f.get("onset_at"));
-  const { error } = await supabase.rpc("samu_prealert", { p_call: id, p_kind: str(f.get("kind")), p_onset: onset ? new Date(`${onset}:00Z`).toISOString() : null });
+  const eta = str(f.get("eta_minutes"));
+  const { error } = await supabase.rpc("samu_send_prealert", {
+    p_call: id, p_kind: str(f.get("kind")), p_onset: onset ? new Date(`${onset}:00Z`).toISOString() : null,
+    p_eta_minutes: eta === null ? null : Number(eta), p_needs: str(f.get("needs")),
+  });
   if (error) back(id, `erreur=${enc(error.message)}`);
   back(id, "ok=prealerte");
 }
