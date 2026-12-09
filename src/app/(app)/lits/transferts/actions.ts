@@ -17,6 +17,16 @@ export async function requestTransfer(f: FormData) {
     reason: str(f.get("reason")) ?? "", handover: str(f.get("handover")) });
   back(error, "demande");
 }
+export async function requestIcuTransfer(admission: string, form: FormData) {
+  await requireRole([...CARE]);
+  const { error } = await (await createClient()).rpc("request_icu_transfer", {
+    p_admission: admission, p_destination: str(form.get("to_ward_id")), p_reason: str(form.get("reason")),
+    p_monitoring: str(form.get("monitoring")), p_pending: str(form.get("pending")),
+  });
+  if (error) redirect(`/lits/transferts?${new URLSearchParams({ rea: admission, erreur: error.code === "23505"
+    ? "Une demande de transfert est déjà en cours." : error.message })}`);
+  back(null, "demande");
+}
 export async function answerTransfer(id: string, accept: boolean, f: FormData) {
   await requireRole([...CARE]);
   const { error } = await (await createClient()).rpc("ward_transfer_answer", { p_id: id, p_accept: accept, p_bed: str(f.get("bed_id")), p_reason: str(f.get("reason")) ?? "" });
