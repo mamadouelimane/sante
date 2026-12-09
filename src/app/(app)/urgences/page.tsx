@@ -6,14 +6,14 @@ import { createClient } from "@/lib/supabase/server";
 import { fullName, minutesSince, timeFr } from "@/lib/format";
 import { ER_ORIENT, ER_STATUS, TRIAGE } from "@/lib/labels";
 import { CLINICAL, ER_ROLES } from "@/lib/types";
-import { orientPatient, reevaluate, registerArrival, takeCharge, updateEr } from "./actions";
+import { confirmPrealert, orientPatient, reevaluate, registerArrival, takeCharge, updateEr } from "./actions";
 import { VitalsFields } from "./vitals-fields";
 import { isChild, vitalsLine } from "@/lib/er-scores";
 import { NEWS_LABEL } from "@/lib/news2";
 import { PATHWAYS, REEVAL, SATURATION } from "@/lib/er-pathways";
 
 export const metadata = { title: "Urgences" };
-const OK: Record<string, string> = { arrivee: "Arrivée enregistrée et triée.", sorti: "Sortie des urgences enregistrée.", maj: "Passage mis à jour.", reevalue: "Réévaluation enregistrée." };
+const OK: Record<string, string> = { prealerte: "Réception SAMU confirmée.", arrivee: "Arrivée enregistrée et triée.", sorti: "Sortie des urgences enregistrée.", maj: "Passage mis à jour.", reevalue: "Réévaluation enregistrée." };
 const newsTone = (n: number | null) => (n === null ? "neutral" : n >= 7 ? "danger" : n >= 5 ? "warn" : "ok") as "neutral" | "danger" | "warn" | "ok";
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
@@ -50,9 +50,23 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const avgWait = seen.length ? Math.round(seen.reduce((s, d) => s + minutesSince(d.arrived_at, d.seen_at), 0) / seen.length) : null;
   const psp = (done ?? []).filter((d) => d.orientation === "parti_sans_soins").length;
   const clinical = can(staff, CLINICAL);
+  const overdueReviews = clinical ? rows.flatMap((row) => {
+    const delay = minutesSince(row.reevaluated_at ?? row.arrived_at) - REEVAL[row.triage];
+    return delay > 0 ? [{ row, delay }] : [];
+  }).sort((a, b) => a.row.triage - b.row.triage || b.delay - a.delay) : [];
   const writable = can(staff, ER_ROLES);
   const patient = chosen.data;
 
+  const { data: handoffs, error: handoffError } = clinical
+    ? await supabase.from("er_visits").select("id, admission_id, decision_at, ward_handoff_started_at, patient:patients(first_name, last_name), admission:admissions!inner(status)")
+        .not("ward_handoff_started_at", "is", null).is("ward_handoff_received_at", null)
+        .eq("admission.status", "en_cours").order("ward_handoff_started_at").limit(100)
+    : { data: [], error: null };
+  const pending = (handoffs ?? []) as unknown as {
+    id: string; admission_id: string; decision_at: string | null; ward_handoff_started_at: string;
+    patient: { first_name: string; last_name: string } | null;
+  }[];
+  const prealerts = clinical ? await supabase.rpc("list_er_prealert_transmissions") : null;
   return (
     <>
       <PageHeader title="Urgences" subtitle="Tri à l'arrivée, prise en charge et orientation"
@@ -63,6 +77,42 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       {sp.ok && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.soustri && <Notice tone="danger"><span data-soustri={sp.soustri}>Les constantes suggèrent un tri <b>{TRIAGE[Number(sp.soustri)]?.label}</b> ({sp.motifs}) : vérifiez le niveau de tri.</span></Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
+      {handoffError && <Notice tone="danger">Suivi des arrivées en unité indisponible.</Notice>}
+      {pending.length > 0 && <Card title={`Admissions en attente de confirmation (${pending.length})`} className="mb-4">
+        <ul className="divide-y divide-line">
+          {pending.map((entry) => <li key={entry.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
+            <Link href={`/admissions/${entry.admission_id}`} className="text-primary underline">{entry.patient ? fullName(entry.patient) : "Ouvrir le séjour"}</Link>
+            <span>{minutesSince(entry.decision_at ?? entry.ward_handoff_started_at)} min depuis {entry.decision_at ? "la décision" : "la création du séjour"}</span>
+          </li>)}
+        </ul>
+      </Card>}
+      {prealerts?.error && <Notice tone="danger">Préalertes SAMU indisponibles.</Notice>}
+      {prealerts?.data?.length ? <Card title="Préalertes SAMU en cours" className="mb-4">
+        <ul className="divide-y divide-line">
+          {(prealerts.data as { id: string; prealert: string; onset_at: string | null; received_at: string | null; destination: string | null; eta: string | null; needs: string | null; revision: string }[]).map((alert) =>
+            <li key={alert.id} className="flex flex-wrap items-end gap-3 py-2 text-sm">
+              <Badge tone="danger">{PATHWAYS[alert.prealert]?.label ?? alert.prealert}</Badge>
+              {alert.onset_at && <span>Début des symptômes à {timeFr(alert.onset_at)}</span>}
+              {alert.eta && <span>Arrivée estimée à {timeFr(alert.eta)}</span>}
+              {alert.needs && <span>Besoins signalés · {alert.needs}</span>}
+              {alert.received_at ? <span>Confirmée à {timeFr(alert.received_at)} · {alert.destination}</span>
+                : <form action={confirmPrealert.bind(null, alert.id, alert.revision)} className="flex flex-wrap items-end gap-2">
+                  <Field label="Zone d’accueil"><Input name="destination" required minLength={2} maxLength={100} /></Field>
+                  <Submit>Confirmer la réception</Submit>
+                </form>}
+            </li>
+          )}
+        </ul>
+      </Card> : null}
+      {overdueReviews.length > 0 && <Card title={`Réévaluations en retard (${overdueReviews.length})`} className="mb-4">
+        <ul className="divide-y divide-line">
+          {overdueReviews.map(({ row, delay }) => <li key={row.id} className="flex flex-wrap items-center gap-2 py-2 text-sm">
+            <Link href={`#passage-${row.id}`} className="font-semibold text-primary underline">{fullName(row.patient)}</Link>
+            <Badge tone={TRIAGE[row.triage].tone}>{TRIAGE[row.triage].label}</Badge>
+            <span>{delay} min de retard · {row.box ?? "Sans box"} · {row.doctor?.full_name ?? "Médecin non attribué"}</span>
+          </li>)}
+        </ul>
+      </Card>}
       {s.level && <div className={`mb-4 flex flex-wrap items-center gap-2 rounded-lg border px-3 py-2 text-sm ${s.level === "saturation" ? "border-danger bg-danger-soft" : s.level === "tension" ? "border-warn bg-warn-soft" : "border-line"}`} data-saturation={s.level}>
         <Badge tone={SATURATION[s.level].tone}>{SATURATION[s.level].label}</Badge> Indice {s.index} · {s.present} présent(s) pour {s.beds} place(s) · {s.boarding} en attente d&apos;un lit
         {s.level === "saturation" && <Link className="ml-auto font-semibold text-danger underline" href="/urgences/plan-blanc">Envisager le plan blanc</Link>}
@@ -125,7 +175,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           const wait = minutesSince(r.arrived_at, r.seen_at);
           const over = r.status === "attente" && wait > TRIAGE[r.triage].delay;
           return (
-            <tr key={r.id} className={over ? "bg-danger-soft/50" : ""}>
+            <tr key={r.id} id={`passage-${r.id}`} className={over ? "bg-danger-soft/50" : ""}>
               <Td><Badge tone={TRIAGE[r.triage].tone}>{TRIAGE[r.triage].label}</Badge></Td>
               <Td>
                 {r.patient ? <Link className="font-semibold text-primary" href={`/urgences/${r.id}`} data-er-link>{fullName(r.patient)}</Link> : "—"}

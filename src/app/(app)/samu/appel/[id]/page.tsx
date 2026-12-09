@@ -69,9 +69,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           {regulator && !["arrive", "clos", "annule"].includes(c.status) && (
             <Card title="Pré-alerte des urgences">
               {c.prealert && <p className="mb-2 text-sm" data-prealert={c.prealert}><Badge tone="danger">Filière {PATHWAYS[c.prealert].label}</Badge>{c.onset_at ? ` · début à ${timeFr(c.onset_at)}` : ""}</p>}
+              {c.prealert && c.prealert_eta && <p className="mb-2 text-sm">Arrivée estimée à {timeFr(c.prealert_eta)}</p>}
+              {c.prealert_received_at && <p className="mb-2 text-sm">Réception confirmée à {timeFr(c.prealert_received_at)} · {c.prealert_destination}</p>}
               <form action={prealert.bind(null, id)} className="flex flex-wrap items-end gap-2" data-prealert-form>
                 <Field label="Filière"><Select name="kind" defaultValue={c.prealert ?? ""}><option value="">Aucune</option>{Object.entries(PATHWAYS).map(([k, d]) => <option key={k} value={k}>{d.label}</option>)}</Select></Field>
-                <Field label="Début des symptômes"><Input type="datetime-local" name="onset_at" /></Field>
+                <Field label="Début des symptômes"><Input type="datetime-local" name="onset_at" defaultValue={c.onset_at ? new Date(c.onset_at).toISOString().slice(0, 16) : ""} /></Field>
+                <Field label="Arrivée estimée dans (minutes)"><Input type="number" name="eta_minutes" min={1} max={720} /></Field>
+                <Field label="Besoins à préparer"><Input name="needs" maxLength={500} defaultValue={c.prealert_needs ?? ""} /></Field>
                 <Submit variant="secondary">Pré-alerter</Submit>
               </form>
               <p className="mt-2 text-xs text-muted">La filière s&apos;ouvre automatiquement à l&apos;arrivée du patient aux urgences, chronomètre déjà lancé.</p>
