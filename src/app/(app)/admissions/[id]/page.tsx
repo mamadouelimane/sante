@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { confirmWardArrival } from "../../urgences/actions";
 import { dischargeDraft } from "@/lib/discharge-draft";
 import { addContact, removeContact } from "./proches-actions";
 import { notFound } from "next/navigation";
@@ -37,6 +38,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     .select("*, patient:patients(id, first_name, last_name, file_number, birth_date, sex, phone, allergies, conditions, blood_group, payer_id, coverage_rate, rights_until, payer:payers(name)), ward:wards(id, name, daily_rate), bed:beds(id, number, room), doctor:profiles!admissions_doctor_id_fkey(id, full_name)")
     .eq("id", id).maybeSingle();
   if (!a) notFound();
+  const { data: handoff } = a.source === "urgences" && can(staff, CLINICAL)
+    ? await supabase.from("er_visits").select("ward_handoff_received_at")
+        .eq("admission_id", id).not("ward_handoff_started_at", "is", null).maybeSingle()
+    : { data: null };
   type P = { id: string; first_name: string; last_name: string; file_number: string; birth_date: string | null; sex: string | null; phone: string | null; allergies: string[]; conditions: string[]; blood_group: string | null; payer_id: string | null; coverage_rate: number; rights_until: string | null; payer: { name: string } | null };
   const p = a.patient as P;
   const { data: emergency } = a.source === "urgences"
@@ -83,6 +88,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </>}
       />
       {sp.ok && <Notice tone="ok">{OK[sp.ok] ?? "Enregistré."}</Notice>}
+      {handoff && <Card title="Remise du patient par les urgences" className="mb-4">
+        {handoff.ward_handoff_received_at
+          ? <p>Arrivée confirmée le {dateTimeFr(handoff.ward_handoff_received_at)}.</p>
+          : a.status === "en_cours" && <form action={confirmWardArrival.bind(null, id)}>
+            <Submit>Confirmer la réception du patient dans le service</Submit>
+          </form>}
+      </Card>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
       {(p.allergies ?? []).length > 0 && <Notice tone="danger"><b>Allergies :</b> {p.allergies.join(", ")}</Notice>}
       {open && !a.rights_checked && rights !== "aucun" && <Notice tone="warn">Les droits de prise en charge n&apos;ont pas encore été vérifiés pour ce séjour.</Notice>}

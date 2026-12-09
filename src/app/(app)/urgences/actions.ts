@@ -117,3 +117,11 @@ export async function confirmPrealert(id: string, revision: string, form: FormDa
   if (error) err(error.message);
   redirect("/urgences?ok=prealerte");
 }
+
+export async function confirmWardArrival(admissionId: string) {
+  await requireRole(CLINICAL);
+  const db = await createClient();
+  const { error } = await db.rpc("confirm_er_ward_arrival", { p_admission: admissionId });
+  revalidatePath("/urgences");
+  redirect(`/admissions/${admissionId}?${error ? `erreur=${encodeURIComponent(error.message)}` : "ok=arrivee_unite"}`);
+}

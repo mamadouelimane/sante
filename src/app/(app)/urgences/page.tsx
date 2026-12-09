@@ -57,6 +57,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const writable = can(staff, ER_ROLES);
   const patient = chosen.data;
 
+  const { data: handoffs, error: handoffError } = clinical
+    ? await supabase.from("er_visits").select("id, admission_id, decision_at, ward_handoff_started_at, patient:patients(first_name, last_name), admission:admissions!inner(status)")
+        .not("ward_handoff_started_at", "is", null).is("ward_handoff_received_at", null)
+        .eq("admission.status", "en_cours").order("ward_handoff_started_at").limit(100)
+    : { data: [], error: null };
+  const pending = (handoffs ?? []) as unknown as {
+    id: string; admission_id: string; decision_at: string | null; ward_handoff_started_at: string;
+    patient: { first_name: string; last_name: string } | null;
+  }[];
   const prealerts = clinical ? await supabase.rpc("list_er_prealert_transmissions") : null;
   return (
     <>
@@ -68,6 +77,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       {sp.ok && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.soustri && <Notice tone="danger"><span data-soustri={sp.soustri}>Les constantes suggèrent un tri <b>{TRIAGE[Number(sp.soustri)]?.label}</b> ({sp.motifs}) : vérifiez le niveau de tri.</span></Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
+      {handoffError && <Notice tone="danger">Suivi des arrivées en unité indisponible.</Notice>}
+      {pending.length > 0 && <Card title={`Admissions en attente de confirmation (${pending.length})`} className="mb-4">
+        <ul className="divide-y divide-line">
+          {pending.map((entry) => <li key={entry.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
+            <Link href={`/admissions/${entry.admission_id}`} className="text-primary underline">{entry.patient ? fullName(entry.patient) : "Ouvrir le séjour"}</Link>
+            <span>{minutesSince(entry.decision_at ?? entry.ward_handoff_started_at)} min depuis {entry.decision_at ? "la décision" : "la création du séjour"}</span>
+          </li>)}
+        </ul>
+      </Card>}
       {prealerts?.error && <Notice tone="danger">Préalertes SAMU indisponibles.</Notice>}
       {prealerts?.data?.length ? <Card title="Préalertes SAMU en cours" className="mb-4">
         <ul className="divide-y divide-line">
