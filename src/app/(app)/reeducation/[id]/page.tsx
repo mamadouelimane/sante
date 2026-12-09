@@ -2,18 +2,28 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Card, Field, Input, Notice, PageHeader } from "@/components/ui";
 import { Submit } from "@/components/submit";
-import { requireRole } from "@/lib/session";
+import { can, requireRole } from "@/lib/session";
+import { CLINICAL } from "@/lib/types";
 import { createClient } from "@/lib/supabase/server";
 import { dateFr, fullName } from "@/lib/format";
 import { BARTHEL, IMPAIRMENT, barthelLevel } from "@/lib/specialties";
-import { addBarthel, addGoal, addMeasure, reviewGoal } from "../actions";
+import { addBarthel, addGoal, addMeasure, recordDeviceStep, reviewGoal } from "../actions";
 import { Badge, Select } from "@/components/ui";
 import { DOMAIN, GOAL_STATUS, SCALE } from "@/lib/onco-safety";
 
 export const metadata = { title: "Plan de rééducation" };
+const DEVICE_STEPS: Record<string, { label: string; next: string[] }> = {
+  prescrit: { label: "Prescrit", next: ["essaye"] },
+  essaye: { label: "Essai effectué", next: ["prete", "delivre"] },
+  prete: { label: "Prêté", next: ["forme", "retourne", "maintenance"] },
+  delivre: { label: "Délivré", next: ["forme", "retourne", "maintenance"] },
+  forme: { label: "Formation effectuée", next: ["retourne", "maintenance"] },
+  retourne: { label: "Retourné", next: [] },
+  maintenance: { label: "En maintenance", next: ["retourne"] },
+};
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
-  await requireRole(["admin", "medecin", "infirmier", "direction", "qualite"]);
+  const staff = await requireRole(["admin", "medecin", "infirmier", "direction", "qualite"]);
   const { id } = await params; const sp = await searchParams;
   const supabase = await createClient();
   const [{ data: r }, { data: ev }, { data: goals }, { data: meas }] = await Promise.all([
@@ -23,6 +33,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     supabase.from("rehab_measures").select("*").eq("plan_id", id).order("measured_at", { ascending: false }),
   ]);
   if (!r) notFound();
+  const devices = can(staff, CLINICAL) ? await supabase.from("rehab_devices")
+    .select("id, label, status, asset_reference, note, updated_at").eq("plan_id", id)
+    .order("updated_at", { ascending: false }) : null;
   const p = r.patient as { first_name: string; last_name: string; file_number: string };
   const pts = (ev ?? []).map((e, i) => ({ x: 20 + i * (360 / Math.max(1, (ev ?? []).length - 1 || 1)), y: 110 - e.barthel }));
   return (
@@ -30,6 +43,34 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <PageHeader title={`Rééducation — ${fullName(p)}`} subtitle={`${p.file_number} · ${r.condition} · ${IMPAIRMENT[r.impairment]} · depuis le ${dateFr(r.started_on)}`} actions={<Link className="text-sm text-primary" href="/reeducation">← Rééducation</Link>} />
       {sp.ok === "barthel" && <div data-barthel-ok><Notice tone="ok">Indice de Barthel : {sp.score}/100 ({barthelLevel(Number(sp.score))}).</Notice></div>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
+      {sp.ok === "appareillage" && <Notice tone="ok">Étape d’appareillage enregistrée.</Notice>}
+      {devices && <section id="appareillage" className="mb-6">
+        <Card title="Appareillage et aides techniques">
+          {devices.error ? <Notice tone="danger">Le suivi des aides techniques est indisponible.</Notice> : <>
+            <ul className="divide-y divide-line">
+              {(devices.data ?? []).map((device) => {
+                const current = DEVICE_STEPS[device.status];
+                return <li key={device.id} className="py-3 text-sm">
+                  <p><strong>{device.label}</strong> · {current?.label}{device.asset_reference ? ` · ${device.asset_reference}` : ""}</p>
+                  <p className="text-muted">{dateFr(device.updated_at.slice(0, 10))} · {device.note}</p>
+                  {current?.next.length > 0 && <form action={recordDeviceStep.bind(null, id, device.id)} className="mt-2 flex flex-wrap items-end gap-2">
+                    <Field label="Étape"><Select name="step">{current.next.map((key) =>
+                      <option key={key} value={key}>{DEVICE_STEPS[key].label}</option>)}</Select></Field>
+                    {device.status === "essaye" && <Field label="Référence du matériel"><Input name="reference" maxLength={100} required /></Field>}
+                    <Field label="Compte rendu"><Input name="note" minLength={3} maxLength={500} required /></Field>
+                    <Submit variant="secondary">Enregistrer</Submit>
+                  </form>}
+                </li>;
+              })}
+            </ul>
+            {can(staff, ["admin", "medecin"]) && <form action={recordDeviceStep.bind(null, id, null)} className="mt-3 flex flex-wrap items-end gap-2">
+              <Field label="Aide technique"><Input name="label" minLength={2} maxLength={120} required /></Field>
+              <Field label="Indication ou référence de prescription"><Input name="note" minLength={3} maxLength={500} required /></Field>
+              <Submit>Enregistrer la prescription</Submit>
+            </form>}
+          </>}
+        </Card>
+      </section>}
       {sp.ok && ["objectif", "bilan", "mesure"].includes(sp.ok) && <Notice tone="ok">Enregistré.</Notice>}
       <div className="mb-6 grid gap-6 lg:grid-cols-2">
         <Card title="Objectifs SMART">
