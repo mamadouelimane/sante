@@ -39,7 +39,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   return (
     <>
       <PageHeader title={`${a.number} · ${a.label}`} subtitle={`${a.account} · ${fcfa(a.cost)} · ${Math.round(a.lifetime_months / 12)} ans · en service le ${dateFr(a.in_service_on)}${(a.dep as { name: string } | null)?.name ? ` · ${(a.dep as { name: string }).name}` : ""}`}
-        actions={<Link className="text-sm text-primary" href="/comptabilite/immobilisations">← Immobilisations</Link>} />
+        actions={<><Link className="text-sm text-primary" href="/comptabilite/immobilisations">← Immobilisations</Link>{eq && <Link className="text-sm text-primary" href={`/patrimoine/matieres?equipement=${eq.id}`}>Registre matière</Link>}</>} />
       <AccountingNav current="/comptabilite/immobilisations" />
       {sp.ok && <Notice tone="ok">{sp.ok}</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}

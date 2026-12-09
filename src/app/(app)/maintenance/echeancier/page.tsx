@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { Badge, Card, Notice, PageHeader, Stat } from "@/components/ui";
 import { PrintButton } from "@/components/print-button";
-import { requireRole } from "@/lib/session";
+import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateFr, todayISO } from "@/lib/format";
 import { MaintenanceNav } from "../nav";
+
+import { Submit } from "@/components/submit";
+import { generatePreventiveOrders } from "../actions";
 
 export const dynamic = "force-dynamic";
 type Pl = { id: string; label: string; kind: string; frequency_days: number; next_due_on: string | null; last_done_on: string | null; equipment: { id: string; name: string; inventory_number: string; criticality: number; location: string | null; status: string } | null };
@@ -18,8 +21,9 @@ const MONTH = new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric",
  * Échéancier de la maintenance préventive : visites en retard et à venir sur 90 jours (par mois, équipements vitaux d'abord),
  * respect des échéances sur 12 mois, disponibilité des équipements vitaux et importants sur 90 jours (historique des statuts).
  */
-export default async function Page() {
-  await requireRole(["admin", "technique", "direction", "qualite"]);
+export default async function Page({ searchParams }: { searchParams: Promise<{ erreur?: string; crees?: string }> }) {
+  const sp = await searchParams;
+  const staff = await requireRole(["admin", "technique", "direction", "qualite"]);
   const supabase = await createClient();
   const today = todayISO(), h90 = addDays(today, 90), d90 = new Date(Date.now() - 90 * 86_400_000).toISOString(), y1 = addDays(today, -365);
   const [{ data: pl }, { data: wo }, { data: eq }] = await Promise.all([
@@ -50,8 +54,10 @@ export default async function Page() {
     </li>);
   return (
     <>
-      <PageHeader title="Échéancier de maintenance préventive" subtitle="90 prochains jours" actions={<PrintButton label="Imprimer" />} />
+      <PageHeader title="Échéancier de maintenance préventive" subtitle="90 prochains jours" actions={<><PrintButton label="Imprimer" />{can(staff, ["admin","technique"]) && <form action={generatePreventiveOrders}><Submit>Générer les ordres à échéance</Submit></form>}</>} />
       <MaintenanceNav current="/maintenance/echeancier" />
+      {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
+      {sp.crees !== undefined && <Notice tone="ok">{sp.crees} ordre(s) préventif(s) créé(s).</Notice>}
       <div className="mb-4 grid gap-3 sm:grid-cols-4" data-kpi>
         <Stat label="Visites en retard" value={late.length} />
         <Stat label="Visites dans les 90 jours" value={soon.length} />

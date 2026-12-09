@@ -199,3 +199,11 @@ export async function saveRepairStep(order: string, step: "test" | "purchase", f
   revalidatePath(`/maintenance/ot/${order}`);
   ot(order, result.error ? `erreur=${msg(result.error.message)}` : "ok=etape");
 }
+
+export async function generatePreventiveOrders() {
+  await requireRole(TECH);
+  const db = await createClient();
+  const { data, error } = await db.rpc("generate_preventive_orders");
+  revalidatePath("/maintenance");
+  redirect(`/maintenance/echeancier?${new URLSearchParams(error ? { erreur: error.message } : { crees: String(data ?? 0) })}`);
+}
