@@ -167,3 +167,23 @@ export async function addPartCompatibility(form: FormData) {
   });
   redirect(`/maintenance/pieces?${new URLSearchParams(error ? { erreur: error.message } : { ok: "compatibilite" })}`);
 }
+
+export async function reserveOrderPart(order: string, form: FormData) {
+  await requireRole(TECH);
+  const db = await createClient();
+  const { error } = await db.rpc("reserve_maintenance_part", {
+    p_order: order, p_part: str(form.get("part_id")), p_quantity: toInt(form.get("quantity"), -1),
+  });
+  revalidatePath(`/maintenance/ot/${order}`);
+  ot(order, error ? `erreur=${msg(error.message)}` : "ok=reservation");
+}
+
+export async function reviewMaintenanceRelease(order: string, approve: boolean, form: FormData) {
+  await requireRole(TECH);
+  const db = await createClient();
+  const { error } = await db.rpc("maintenance_release_review", {
+    p_order: order, p_approve: approve, p_evidence: str(form.get("evidence")),
+  });
+  revalidatePath(`/maintenance/ot/${order}`);
+  ot(order, error ? `erreur=${msg(error.message)}` : "ok=visa");
+}

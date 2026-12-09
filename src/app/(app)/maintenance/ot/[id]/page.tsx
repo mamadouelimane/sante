@@ -7,7 +7,7 @@ import { can, getStaff } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateFr, dateTimeFr, fcfa } from "@/lib/format";
 import { CRITICALITY, EQ_STATUS, WO_KIND, WO_PRIORITY, WO_STATUS } from "@/lib/labels";
-import { addPartToOrder, updateWorkOrder } from "../../actions";
+import { addPartToOrder, reserveOrderPart, reviewMaintenanceRelease, updateWorkOrder } from "../../actions";
 
 export const metadata = { title: "Ordre de travail" };
 const OK: Record<string, string> = { recu: "Réception enregistrée : travaux acceptés.", reprise: "Réception enregistrée avec réserves : un ordre de reprise a été ouvert.",
@@ -34,6 +34,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const e = w.equipment as { id: string; name: string; inventory_number: string; location: string | null; criticality: number; status: string; brand: string | null; model: string | null } | null;
   const who = (x: unknown) => (x as { full_name: string } | null)?.full_name ?? "—";
   const open = ["ouvert", "pris_en_charge", "attente_piece"].includes(w.status);
+  const reservations = tech && open ? await supabase.from("maintenance_part_reservations")
+    .select("part_id, quantity, spare_parts(name)").eq("work_order_id", id).gt("quantity", 0) : { data: [], error: null };
+  const release = tech && e?.criticality === 1 ? await supabase.from("maintenance_release_reviews")
+    .select("evidence, submitted_by, approved_at, parts_snapshot").eq("work_order_id", id).maybeSingle() : { data: null, error: null };
+  const currentParts = (used ?? []).map((part) => part.id).sort();
+  const inspectionCurrent = release.data && JSON.stringify(release.data.parts_snapshot) === JSON.stringify(currentParts);
   const { data: accRow } = await supabase.from("work_order_acceptances").select("signer_name, satisfied, comment, accepted_at, rework:work_orders!work_order_acceptances_rework_order_id_fkey(id, number)").eq("work_order_id", id).maybeSingle();
   const acceptance = accRow as unknown as { signer_name: string; satisfied: boolean; comment: string | null; accepted_at: string; rework: { id: string; number: string } | null } | null;
   const act = updateWorkOrder.bind(null, id);
@@ -43,6 +49,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     <>
       <PageHeader title={`${w.number} · ${w.title}`} subtitle={`${WO_KIND[w.kind]} · signalé par ${who(w.reporter)} le ${dateTimeFr(w.reported_at)}`}
         actions={<><LinkButton variant="secondary" href={`/maintenance/ot/${id}/bon`}>Bon de travail</LinkButton><Link className="text-sm text-primary" href="/maintenance">← Maintenance</Link></>} />
+      {sp.ok === "visa" && <Notice tone="ok">Contrôle de remise en service enregistré.</Notice>}
+      {sp.ok === "reservation" && <Notice tone="ok">Réservation mise à jour.</Notice>}
       {sp.ok && OK[sp.ok] && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <div className="grid gap-6 lg:grid-cols-3">
@@ -64,6 +72,21 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               {w.cancel_reason && <div className="sm:col-span-2"><dt className="text-muted">Motif d&apos;annulation</dt><dd>{w.cancel_reason}</dd></div>}
             </dl>
           </Card>
+          {tech && e?.criticality === 1 && <Card title="Contrôle de remise en service">
+            {release.error && <Notice tone="danger">Contrôle indisponible.</Notice>}
+            {release.data && <div className="mb-3 text-sm">
+              <p className="whitespace-pre-wrap">{release.data.evidence}</p>
+              <p>{!inspectionCurrent ? "Pièces modifiées depuis le contrôle." : release.data.approved_at ? `Visé le ${dateTimeFr(release.data.approved_at)}` : "Visa attendu."}</p>
+            </div>}
+            {open && !release.error && <>
+              <form action={reviewMaintenanceRelease.bind(null, id, false)} className="grid gap-2">
+                <Field label="Résultats des essais et référence du justificatif"><Textarea name="evidence" required minLength={5} maxLength={2000} /></Field>
+                <div><Submit variant="secondary">Consigner le contrôle</Submit></div>
+              </form>
+              {release.data && inspectionCurrent && !release.data.approved_at && release.data.submitted_by !== staff.id &&
+                <form action={reviewMaintenanceRelease.bind(null, id, true)} className="mt-2"><Submit>Viser la remise en service</Submit></form>}
+            </>}
+          </Card>}
           {tech && (
             <Card title="Pièces utilisées">
               <Table head={["Pièce", "Réception et lot", "Quantité", "Coût"]} empty="Aucune pièce.">
@@ -71,6 +94,26 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                   <tr key={u.id}><Td>{u.part.name}{u.part.reference ? ` · ${u.part.reference}` : ""}</Td><Td>{[u.receipt?.goods_receipts?.number, u.receipt?.lot_number].filter(Boolean).join(" · ") || "—"}</Td><Td>{u.quantity}</Td><Td>{fcfa(u.quantity * u.unit_cost)}</Td></tr>
                 ))}
               </Table>
+              {open && <details className="mt-3">
+                <summary className="cursor-pointer text-primary">Réservations de pièces</summary>
+                {reservations.error && <Notice tone="danger">Liste des réservations indisponible.</Notice>}
+                <ul className="mt-2 space-y-2 text-sm">
+                  {((reservations.data ?? []) as unknown as { part_id: string; quantity: number; spare_parts: { name: string } | null }[]).map((row) =>
+                    <li key={row.part_id} className="flex flex-wrap items-center gap-3">
+                      <span>{row.spare_parts?.name} · {row.quantity} réservée(s)</span>
+                      <form action={reserveOrderPart.bind(null, id)}>
+                        <input type="hidden" name="part_id" value={row.part_id} />
+                        <input type="hidden" name="quantity" value={0} />
+                        <Submit variant="secondary">Libérer</Submit>
+                      </form>
+                    </li>)}
+                </ul>
+                {(parts ?? []).length > 0 && <form action={reserveOrderPart.bind(null, id)} className="mt-3 flex flex-wrap items-end gap-2">
+                  <Field label="Pièce"><Select name="part_id">{(parts ?? []).map((part) => <option key={part.id} value={part.id}>{part.name}</option>)}</Select></Field>
+                  <Field label="Quantité totale à réserver"><Input name="quantity" type="number" min={1} required /></Field>
+                  <Submit variant="secondary">Réserver</Submit>
+                </form>}
+              </details>}
               {open && (parts ?? []).length > 0 && (
                 <form action={addPartToOrder.bind(null, id)} className="mt-3 flex flex-wrap items-end gap-2">
                   <Field label="Pièce"><Select name="part_id">{(parts ?? []).map((p) => <option key={p.id} value={p.id}>{p.name} ({p.quantity} en stock)</option>)}</Select></Field>
