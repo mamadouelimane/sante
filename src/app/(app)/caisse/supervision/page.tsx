@@ -5,7 +5,7 @@ import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateFr, fcfa, timeFr } from "@/lib/format";
 import { PAY_METHOD_ALL } from "@/lib/labels";
-import { dropCash } from "./actions";
+import { dropCash, reviewCashDay } from "./actions";
 
 export const dynamic = "force-dynamic";
 const METHOD: Record<string, string> = { especes: "Espèces", wave: "Wave", orange_money: "Orange Money", carte: "Carte", cheque: "Chèque", virement: "Virement", mobile: "Mobile" };
@@ -17,6 +17,7 @@ const DAILY_CATEGORY: Record<string, string> = {
   imputations: "Imputations d’avances et d’avoirs",
   coffre: "Remises au coffre",
 };
+type SessionEvidence = { id: string; attendu: number; compte: number; ecart: number };
 type DayRow = { category: string; method: string; operations: number; amount: number };
 type Live = { id: string; cashier: string; opened_at: string; opening_float: number; by_method: Record<string, number>; drops: number; expected_cash: number; operations: number; last_at: string | null };
 
@@ -25,18 +26,19 @@ type Live = { id: string; cashier: string; opened_at: string; opening_float: num
  * dernière opération), remises au coffre en cours de poste, et clôtures des 7 derniers jours avec leurs écarts.
  */
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
-  await requireRole(["admin", "direction"]);
+  const staff = await requireRole(["admin", "direction"]);
   const sp = await searchParams;
   const supabase = await createClient();
   const requestedDay = sp.jour ?? "";
   const validDay = /^\d{4}-\d{2}-\d{2}$/.test(requestedDay) && Number.isFinite(Date.parse(requestedDay)) &&
     new Date(requestedDay).toISOString().slice(0, 10) === requestedDay;
   const day = validDay ? requestedDay : new Date().toISOString().slice(0, 10);
-  const [{ data: live, error }, { data: closed }, daily] = await Promise.all([
+  const [{ data: live, error }, { data: closed }, daily, review] = await Promise.all([
     supabase.rpc("cash_sessions_live"),
     supabase.from("cash_sessions").select("id, opened_at, closed_at, expected_cash, counted_cash, difference, notes, cashier:profiles(full_name)").not("closed_at", "is", null)
       .gte("closed_at", new Date(Date.now() - 7 * 86_400_000).toISOString()).order("closed_at", { ascending: false }),
     supabase.rpc("consolidated_cash_day", { p_day: day }),
+    supabase.from("cash_day_reviews").select("prepared_by, prepared_at, note, approved_at, movements, sessions").eq("day", day).maybeSingle(),
   ]);
   const L = (live ?? []) as Live[];
   type Cl = { id: string; opened_at: string; closed_at: string; expected_cash: number; counted_cash: number; difference: number; notes: string | null; cashier: { full_name: string } | null };
@@ -69,6 +71,40 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               <Td>{row.operations}</Td><Td>{fcfa(Number(row.amount))}</Td>
             </tr>)}
           </Table>}
+      </Card>
+      <Card title="Visa de la journée" className="mb-5">
+        {sp.ok === "visa" && <Notice tone="ok">Contrôle enregistré.</Notice>}
+        {review.error ? <Notice tone="danger">Le dossier de visa est indisponible.</Notice> : <>
+          {review.data && <div className="mb-3 space-y-1 text-sm">
+            <p>Préparation du {dateFr(review.data.prepared_at)} à {timeFr(review.data.prepared_at)} · {review.data.note}</p>
+            <p>{review.data.sessions.length} clôture(s) de session dans le relevé préparé.</p>
+            {review.data.approved_at && <Badge tone="ok">Visé le {dateFr(review.data.approved_at)} à {timeFr(review.data.approved_at)}</Badge>}
+            <details>
+              <summary>Voir les montants du relevé préparé</summary>
+              <Table head={["Flux", "Moyen", "Opérations", "Montant"]}>
+                {(review.data.movements as DayRow[]).map((row) => <tr key={`${row.category}:${row.method}`}>
+                  <Td>{DAILY_CATEGORY[row.category]}</Td><Td>{PAY_METHOD_ALL[row.method] ?? row.method}</Td>
+                  <Td>{row.operations}</Td><Td>{fcfa(Number(row.amount))}</Td>
+                </tr>)}
+              </Table>
+              <Table head={["Session", "Espèces attendues", "Espèces comptées", "Écart"]}>
+                {(review.data.sessions as SessionEvidence[]).map((row) => <tr key={row.id}>
+                  <Td>{row.id}</Td><Td>{fcfa(row.attendu)}</Td><Td>{fcfa(row.compte)}</Td><Td>{fcfa(row.ecart)}</Td>
+                </tr>)}
+              </Table>
+            </details>
+          </div>}
+          {!review.data?.approved_at && day < new Date().toISOString().slice(0, 10) &&
+            <div className="flex flex-wrap items-end gap-3">
+              <form action={reviewCashDay.bind(null, day, false)} className="flex flex-wrap items-end gap-2">
+                <label className="grid gap-1 text-sm">Note de contrôle et justification des écarts<Input name="note" required minLength={3} maxLength={1000} /></label>
+                <Submit variant="secondary">{review.data ? "Actualiser la préparation" : "Préparer le visa"}</Submit>
+              </form>
+              {review.data && review.data.prepared_by !== staff.id &&
+                <form action={reviewCashDay.bind(null, day, true)}><Submit>Viser la journée</Submit></form>}
+              {review.data?.prepared_by === staff.id && <p className="text-sm text-muted">Visa attendu d’un second agent habilité.</p>}
+            </div>}
+        </>}
       </Card>
       {!L.length ? <Notice tone="info">Aucune caisse ouverte.</Notice> : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

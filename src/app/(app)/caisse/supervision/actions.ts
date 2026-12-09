@@ -12,3 +12,11 @@ export async function dropCash(session: string, f: FormData) {
   revalidatePath("/caisse/supervision");
   redirect(`/caisse/supervision?${error ? `erreur=${encodeURIComponent(error.message)}` : "ok=remise"}`);
 }
+
+export async function reviewCashDay(day: string, approve: boolean, form: FormData) {
+  await requireRole(["admin", "direction"]);
+  const { error } = await (await createClient()).rpc("review_cash_day", {
+    p_day: day, p_approve: approve, p_note: str(form.get("note")),
+  });
+  redirect(`/caisse/supervision?${new URLSearchParams({ jour: day, ...(error ? { erreur: error.message } : { ok: "visa" }) })}`);
+}
