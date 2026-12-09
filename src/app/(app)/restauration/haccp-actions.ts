@@ -29,7 +29,9 @@ export async function addReception(f: FormData) {
   const staff = await requireRole([...W]);
   const supabase = await createClient();
   const d = String(f.get("use_by") ?? "");
-  const { error } = await supabase.from("food_receptions").insert({ clinic_id: staff.clinic_id, supplier: str(f.get("supplier")) ?? "", product: str(f.get("product")) ?? "", lot: str(f.get("lot")), use_by: /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null, temperature_c: num(f.get("temperature_c")), accepted: f.get("accepted") !== "non", refusal_reason: str(f.get("refusal_reason")) });
+  const { error } = await supabase.from("food_receptions").insert({ clinic_id: staff.clinic_id, supplier: "", supplier_id: str(f.get("supplier_id")), order_id: str(f.get("order_id")),
+    delivery_reference: str(f.get("delivery_reference")), quantity: num(f.get("quantity")), unit: str(f.get("unit")),
+    exception_reason: str(f.get("exception_reason")), product: str(f.get("product")) ?? "", lot: str(f.get("lot")), use_by: /^\d{4}-\d{2}-\d{2}$/.test(d) ? d : null, temperature_c: num(f.get("temperature_c")), accepted: f.get("accepted") !== "non", refusal_reason: str(f.get("refusal_reason")) });
   back("/restauration/haccp", "reception", error, "Indiquez le motif du refus.");
 }
 export async function addSample(f: FormData) {
