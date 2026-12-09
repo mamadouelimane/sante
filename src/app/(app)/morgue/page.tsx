@@ -31,7 +31,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const days = (s: string) => Math.max(0, Math.floor((Date.now() - new Date(s).getTime()) / 86_400_000));
   return (
     <>
-      <PageHeader title="Morgue" subtitle="Casiers, réception des corps et levée" actions={<Link className="text-sm text-primary" href="/deces">Décès</Link>} />
+      <PageHeader title="Morgue" subtitle="Casiers, réception des corps et levée" actions={<div className="flex gap-4"><Link className="text-sm text-primary" href="/deces">Décès</Link>{can(me, ["admin", "medecin"]) && <Link className="text-sm text-primary" href="/morgue/autopsies">Autopsies</Link>}</div>} />
       {sp.ok && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-3">
