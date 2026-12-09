@@ -6,6 +6,15 @@ import { requireRole } from "@/lib/session";
 import { str } from "@/lib/format";
 import { BARTHEL } from "@/lib/specialties";
 
+export async function recordDeviceStep(plan: string, device: string | null, form: FormData) {
+  await requireRole(["admin", "medecin", "infirmier"]);
+  const { error } = await (await createClient()).rpc("track_rehab_device", {
+    p_plan: plan, p_device: device, p_step: device ? str(form.get("step")) : "prescrit",
+    p_label: str(form.get("label")), p_reference: str(form.get("reference")), p_note: str(form.get("note")),
+  });
+  redirect(`/reeducation/${plan}?${error ? `erreur=${encodeURIComponent(error.message)}` : "ok=appareillage"}#appareillage`);
+}
+
 export async function addPlan(f: FormData) {
   await requireRole(["admin", "medecin", "infirmier"]);
   const supabase = await createClient();
