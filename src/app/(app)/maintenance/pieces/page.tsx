@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Badge, Card, Field, Input, Notice, PageHeader, Table, Td } from "@/components/ui";
 import { Submit } from "@/components/submit";
 import { can, requireRole } from "@/lib/session";
@@ -15,12 +16,32 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const { data } = await supabase.from("spare_parts").select("*").order("name");
   const tech = can(staff, ["admin", "technique"]);
   const value = (data ?? []).reduce((s, p) => s + p.quantity * p.unit_cost, 0);
+  const lot = (sp.lot ?? "").trim().slice(0, 120);
+  const search = lot ? await supabase.from("work_order_parts")
+    .select("id, quantity, work_order_id, part:spare_parts(name), receipt:goods_receipt_items!inner(lot_number), job:work_orders(number,equipment(id,name,inventory_number))")
+    .eq("receipt.lot_number", lot).order("created_at", { ascending: false }).limit(100) : { data: [], error: null };
+  type Use = { id: string; quantity: number; work_order_id: string; part: { name: string } | null;
+    job: { number: string; equipment: { id: string; name: string; inventory_number: string } | null } | null };
   return (
     <>
       <PageHeader title="Pièces détachées" subtitle={`Valeur du stock : ${fcfa(value)}`} />
       <MaintenanceNav current="/maintenance/pieces" />
       {sp.ok && <Notice tone="ok">{sp.ok === "entree" ? "Entrée en stock enregistrée." : "Pièce enregistrée."}</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
+      <Card title="Rechercher les interventions par lot" className="mb-5">
+        <form className="flex flex-wrap items-end gap-2">
+          <Field label="Numéro exact du lot"><Input name="lot" defaultValue={lot} required maxLength={120} /></Field>
+          <Submit variant="secondary">Rechercher</Submit>
+        </form>
+        {search.error && <Notice tone="danger">Recherche indisponible.</Notice>}
+        {lot && !search.error && <Table head={["Pièce", "Quantité", "Équipement", "Ordre de travail"]} empty="Aucune sortie de stock rattachée à ce lot.">
+          {((search.data ?? []) as unknown as Use[]).map((row) => <tr key={row.id}>
+            <Td>{row.part?.name ?? "—"}</Td><Td>{row.quantity}</Td>
+            <Td>{row.job?.equipment ? <Link className="text-primary" href={`/maintenance/equipements/${row.job.equipment.id}`}>{row.job.equipment.inventory_number} · {row.job.equipment.name}</Link> : "—"}</Td>
+            <Td><Link className="text-primary" href={`/maintenance/ot/${row.work_order_id}`}>{row.job?.number ?? row.work_order_id}</Link></Td>
+          </tr>)}
+        </Table>}
+      </Card>
       <Table head={["Pièce", "Emplacement", "Stock", "Seuil", "Coût unitaire", ""]} empty="Aucune pièce.">
         {(data ?? []).map((p) => (
           <tr key={p.id} data-part={p.name}>

@@ -56,7 +56,7 @@ export async function addPartToOrder(id: string, f: FormData) {
   const staff = await requireRole(TECH);
   const supabase = await createClient();
   const { error } = await supabase.from("work_order_parts").insert({
-    clinic_id: staff.clinic_id, work_order_id: id, part_id: str(f.get("part_id")), quantity: Math.max(1, toInt(f.get("quantity"), 1)), created_by: staff.id,
+    clinic_id: staff.clinic_id, work_order_id: id, part_id: str(f.get("part_id")), receipt_item_id: str(f.get("receipt_item_id")), quantity: Math.max(1, toInt(f.get("quantity"), 1)), created_by: staff.id,
   });
   if (error) ot(id, `erreur=${msg(error.message)}`);
   revalidatePath(`/maintenance/ot/${id}`);

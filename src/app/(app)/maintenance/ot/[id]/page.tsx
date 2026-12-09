@@ -25,11 +25,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     .eq("id", id).maybeSingle();
   if (!w) notFound();
   const tech = can(staff, ["admin", "technique"]);
-  const [{ data: used }, { data: parts }, { data: techs }] = tech ? await Promise.all([
-    supabase.from("work_order_parts").select("id, quantity, unit_cost, created_at, part:spare_parts(name, reference)").eq("work_order_id", id).order("created_at"),
+  const [{ data: used }, { data: parts }, { data: techs }, { data: receipts }] = tech ? await Promise.all([
+    supabase.from("work_order_parts").select("id, quantity, unit_cost, created_at, part:spare_parts(name, reference), receipt:goods_receipt_items(lot_number, goods_receipts(number))").eq("work_order_id", id).order("created_at"),
     supabase.from("spare_parts").select("id, name, reference, quantity").gt("quantity", 0).order("name"),
     supabase.from("profiles").select("id, full_name").in("role", ["technique", "admin"]).eq("active", true).order("full_name"),
-  ]) : [{ data: [] }, { data: [] }, { data: [] }];
+    supabase.rpc("maintenance_part_receipts"),
+  ]) : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }];
   const e = w.equipment as { id: string; name: string; inventory_number: string; location: string | null; criticality: number; status: string; brand: string | null; model: string | null } | null;
   const who = (x: unknown) => (x as { full_name: string } | null)?.full_name ?? "—";
   const open = ["ouvert", "pris_en_charge", "attente_piece"].includes(w.status);
@@ -65,14 +66,18 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           </Card>
           {tech && (
             <Card title="Pièces utilisées">
-              <Table head={["Pièce", "Quantité", "Coût"]} empty="Aucune pièce.">
-                {((used ?? []) as unknown as { id: string; quantity: number; unit_cost: number; part: { name: string; reference: string | null } }[]).map((u) => (
-                  <tr key={u.id}><Td>{u.part.name}{u.part.reference ? ` · ${u.part.reference}` : ""}</Td><Td>{u.quantity}</Td><Td>{fcfa(u.quantity * u.unit_cost)}</Td></tr>
+              <Table head={["Pièce", "Réception et lot", "Quantité", "Coût"]} empty="Aucune pièce.">
+                {((used ?? []) as unknown as { id: string; quantity: number; unit_cost: number; part: { name: string; reference: string | null }; receipt: { lot_number: string | null; goods_receipts: { number: string | null } | null } | null }[]).map((u) => (
+                  <tr key={u.id}><Td>{u.part.name}{u.part.reference ? ` · ${u.part.reference}` : ""}</Td><Td>{[u.receipt?.goods_receipts?.number, u.receipt?.lot_number].filter(Boolean).join(" · ") || "—"}</Td><Td>{u.quantity}</Td><Td>{fcfa(u.quantity * u.unit_cost)}</Td></tr>
                 ))}
               </Table>
               {open && (parts ?? []).length > 0 && (
                 <form action={addPartToOrder.bind(null, id)} className="mt-3 flex flex-wrap items-end gap-2">
                   <Field label="Pièce"><Select name="part_id">{(parts ?? []).map((p) => <option key={p.id} value={p.id}>{p.name} ({p.quantity} en stock)</option>)}</Select></Field>
+                  <Field label="Origine de la pièce"><Select name="receipt_item_id"><option value="">Stock sans réception associée</option>
+                    {((receipts ?? []) as { id: string; part_name: string; receipt_number: string | null; lot: string | null; remaining: number }[]).map((receipt) =>
+                      <option key={receipt.id} value={receipt.id}>{receipt.part_name} · {receipt.receipt_number ?? "Réception"} · {receipt.lot ?? "Lot non renseigné"} · {receipt.remaining} restant(s)</option>)}
+                  </Select></Field>
                   <Field label="Quantité"><Input name="quantity" type="number" min={1} defaultValue={1} className="w-20" /></Field>
                   <Submit variant="secondary">Sortir du stock</Submit>
                 </form>
