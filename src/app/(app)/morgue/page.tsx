@@ -42,7 +42,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <Table head={["Casier", "Défunt", "Reçu le", "Certificat", "Levée de corps"]} empty="Aucun corps en conservation.">
           {((present ?? []) as unknown as P[]).map((m) => (
             <tr key={m.id} data-casier={m.drawer}>
-              <Td className="font-bold">{m.drawer}</Td>
+              <Td className="font-bold">{can(me, ["admin","medecin"]) ? <Link className="text-primary underline" href={`/morgue/dossier?sejour=${m.id}`}>{m.drawer}</Link> : m.drawer}</Td>
               <Td>{m.patient ? fullName(m.patient) : m.external_name}{m.patient && <div className="text-xs text-muted">{m.patient.file_number}</div>}{!m.patient && <div className="text-xs text-muted">décès hors établissement</div>}</Td>
               <Td className="text-sm">{dateTimeFr(m.received_at)}<div className={`text-xs ${days(m.received_at) > 7 ? "font-semibold text-danger" : "text-muted"}`}>{days(m.received_at)} jour(s)</div></Td>
               <Td>{m.death ? <Link className="text-primary" href={`/deces/${m.death.id}`}>n° {m.death.number}</Link> : "—"}{m.death?.medicolegal_obstacle && <div><Badge tone="danger">Obstacle médico-légal</Badge></div>}</Td>

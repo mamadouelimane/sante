@@ -37,7 +37,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ e
       {(cases.data ?? []).map((row) => {
         const stay = openStays.find((item) => item.id === row.stay_id);
         return <tr key={row.id}>
-          <Td>{stay ? label(stay) : row.stay_id}</Td><Td>{row.kind === "clinique" ? "Clinique" : "Médico-légale"}</Td>
+          <Td><Link className="text-primary underline" href={`/morgue/dossier?sejour=${row.stay_id}`}>{stay ? label(stay) : row.stay_id}</Link></Td><Td>{row.kind === "clinique" ? "Clinique" : "Médico-légale"}</Td>
           <Td>{row.authorization_ref}</Td><Td>{row.planned_on}</Td>
           <Td>{row.outcome ? `${row.outcome === "realisee" ? "Réalisée" : "Annulée"} · ${row.report_ref}` :
             <form action={saveAutopsy} className="flex flex-wrap items-end gap-2">
