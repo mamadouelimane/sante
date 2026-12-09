@@ -125,3 +125,14 @@ export async function confirmWardArrival(admissionId: string) {
   revalidatePath("/urgences");
   redirect(`/admissions/${admissionId}?${error ? `erreur=${encodeURIComponent(error.message)}` : "ok=arrivee_unite"}`);
 }
+
+export async function verifyEmergencyIdentity(id: string, form: FormData) {
+  await requireRole(ER_ROLES);
+  const db = await createClient();
+  const { error } = await db.rpc("verify_er_identity", {
+    p_visit: id, p_first: str(form.get("first")), p_last: str(form.get("last")),
+    p_birth: str(form.get("birth")), p_nin: str(form.get("nin")), p_proof: str(form.get("proof")),
+  });
+  revalidatePath("/urgences");
+  redirect(`/urgences/${id}?${error ? `erreur=${encodeURIComponent(error.message)}` : "ok=identite"}`);
+}

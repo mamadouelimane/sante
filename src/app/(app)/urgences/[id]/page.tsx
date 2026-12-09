@@ -7,12 +7,14 @@ import { createClient } from "@/lib/supabase/server";
 import { age, dateTimeFr, fullName, minutesSince, timeFr } from "@/lib/format";
 import { ER_STATUS, TRIAGE } from "@/lib/labels";
 import { vitalsLine } from "@/lib/er-scores";
+import { ER_ROLES } from "@/lib/types";
+import { verifyEmergencyIdentity } from "../actions";
 import { PATHWAYS, REEVAL } from "@/lib/er-pathways";
 import { activatePathway, closePathway, pathwayStep } from "../pathway-actions";
 
 export const metadata = { title: "Passage aux urgences" };
 export const dynamic = "force-dynamic";
-const OK: Record<string, string> = { filiere: "Filière activée : le chronomètre est lancé.", etape: "Étape tracée.", close: "Filière close." };
+const OK: Record<string, string> = { identite: "Identité vérifiée sur le dossier existant.", filiere: "Filière activée : le chronomètre est lancé.", etape: "Étape tracée.", close: "Filière close." };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const staff = await requireRole(["admin", "medecin", "infirmier", "accueil", "direction"]);
@@ -23,6 +25,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   if (!v) notFound();
   const { data: paths } = await supabase.from("er_pathways").select("*").eq("er_visit_id", id).order("activated_at");
   const p = v.patient as { id: string; first_name: string; last_name: string; file_number: string; birth_date: string | null; sex: string | null; allergies: string[] };
+  const { data: identity, error: identityError } = can(staff, ER_ROLES)
+    ? await supabase.from("er_identity_checks").select("verified_at").eq("patient_id", p.id).maybeSingle()
+    : { data: null, error: null };
   const clinical = can(staff, ["admin", "medecin", "infirmier"]);
   const history = clinical ? await supabase.from("er_triage_history")
     .select("id, event, previous_triage, triage, suggested_triage, vitals, recorded_at, author:profiles(full_name)")
@@ -52,6 +57,17 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </div>
 
       <div className="flex flex-col gap-6">
+        {identityError && <Notice tone="danger">Vérification de l’identité indisponible.</Notice>}
+        {identity && !identity.verified_at && <Card title="Identité provisoire">
+          <form action={verifyEmergencyIdentity.bind(null, id)} className="flex flex-wrap items-end gap-3">
+            <Field label="Prénom vérifié"><Input name="first" required maxLength={100} /></Field>
+            <Field label="Nom vérifié"><Input name="last" required maxLength={100} /></Field>
+            <Field label="Date de naissance"><Input name="birth" type="date" /></Field>
+            <Field label="Identifiant national"><Input name="nin" maxLength={80} /></Field>
+            <Field label="Référence de la preuve"><Input name="proof" required minLength={3} maxLength={200} /></Field>
+            <Submit>Valider l’identité</Submit>
+          </form>
+        </Card>}
         {history && <Card title="Historique du tri et des réévaluations">
           {history.error ? <Notice tone="danger">Historique indisponible.</Notice>
             : !history.data?.length ? <p className="text-sm text-muted">Aucun événement enregistré depuis l’activation de l’historique.</p>
