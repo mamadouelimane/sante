@@ -7,7 +7,7 @@ import { can, getStaff } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateFr, dateTimeFr, fcfa } from "@/lib/format";
 import { CRITICALITY, EQ_STATUS, WO_KIND, WO_PRIORITY, WO_STATUS } from "@/lib/labels";
-import { addPartToOrder, updateWorkOrder } from "../../actions";
+import { addPartToOrder, reserveOrderPart, reviewMaintenanceRelease, saveRepairStep, updateWorkOrder } from "../../actions";
 
 export const metadata = { title: "Ordre de travail" };
 const OK: Record<string, string> = { recu: "Réception enregistrée : travaux acceptés.", reprise: "Réception enregistrée avec réserves : un ordre de reprise a été ouvert.",
@@ -25,14 +25,27 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     .eq("id", id).maybeSingle();
   if (!w) notFound();
   const tech = can(staff, ["admin", "technique"]);
-  const [{ data: used }, { data: parts }, { data: techs }] = tech ? await Promise.all([
-    supabase.from("work_order_parts").select("id, quantity, unit_cost, created_at, part:spare_parts(name, reference)").eq("work_order_id", id).order("created_at"),
-    supabase.from("spare_parts").select("id, name, reference, quantity").gt("quantity", 0).order("name"),
+  const [{ data: used }, { data: parts }, { data: techs }, { data: receipts }] = tech ? await Promise.all([
+    supabase.from("work_order_parts").select("id, quantity, unit_cost, created_at, part:spare_parts(name, reference), receipt:goods_receipt_items(lot_number, goods_receipts(number))").eq("work_order_id", id).order("created_at"),
+    supabase.from("spare_parts").select("id, name, reference, quantity").order("name"),
     supabase.from("profiles").select("id, full_name").in("role", ["technique", "admin"]).eq("active", true).order("full_name"),
-  ]) : [{ data: [] }, { data: [] }, { data: [] }];
+    supabase.rpc("maintenance_part_receipts"),
+  ]) : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }];
+  const stockParts = (parts ?? []).filter((part) => part.quantity > 0);
+  const [history, requests] = await Promise.all([
+    supabase.from("maintenance_repair_events").select("id, stage, detail, recorded_at").eq("work_order_id", id).order("id", { ascending: false }).limit(50),
+    tech ? supabase.from("purchase_requests").select("id, number, status").eq("maintenance_order_id", id).order("created_at", { ascending: false })
+      : { data: [], error: null },
+  ]);
   const e = w.equipment as { id: string; name: string; inventory_number: string; location: string | null; criticality: number; status: string; brand: string | null; model: string | null } | null;
   const who = (x: unknown) => (x as { full_name: string } | null)?.full_name ?? "—";
   const open = ["ouvert", "pris_en_charge", "attente_piece"].includes(w.status);
+  const reservations = tech && open ? await supabase.from("maintenance_part_reservations")
+    .select("part_id, quantity, spare_parts(name)").eq("work_order_id", id).gt("quantity", 0) : { data: [], error: null };
+  const release = tech && e?.criticality === 1 ? await supabase.from("maintenance_release_reviews")
+    .select("evidence, submitted_by, approved_at, parts_snapshot").eq("work_order_id", id).maybeSingle() : { data: null, error: null };
+  const currentParts = (used ?? []).map((part) => part.id).sort();
+  const inspectionCurrent = release.data && JSON.stringify(release.data.parts_snapshot) === JSON.stringify(currentParts);
   const { data: accRow } = await supabase.from("work_order_acceptances").select("signer_name, satisfied, comment, accepted_at, rework:work_orders!work_order_acceptances_rework_order_id_fkey(id, number)").eq("work_order_id", id).maybeSingle();
   const acceptance = accRow as unknown as { signer_name: string; satisfied: boolean; comment: string | null; accepted_at: string; rework: { id: string; number: string } | null } | null;
   const act = updateWorkOrder.bind(null, id);
@@ -42,6 +55,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     <>
       <PageHeader title={`${w.number} · ${w.title}`} subtitle={`${WO_KIND[w.kind]} · signalé par ${who(w.reporter)} le ${dateTimeFr(w.reported_at)}`}
         actions={<><LinkButton variant="secondary" href={`/maintenance/ot/${id}/bon`}>Bon de travail</LinkButton><Link className="text-sm text-primary" href="/maintenance">← Maintenance</Link></>} />
+      {sp.ok === "etape" && <Notice tone="ok">Étape enregistrée.</Notice>}
+      {sp.ok === "visa" && <Notice tone="ok">Contrôle de remise en service enregistré.</Notice>}
+      {sp.ok === "reservation" && <Notice tone="ok">Réservation mise à jour.</Notice>}
       {sp.ok && OK[sp.ok] && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <div className="grid gap-6 lg:grid-cols-3">
@@ -63,16 +79,79 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               {w.cancel_reason && <div className="sm:col-span-2"><dt className="text-muted">Motif d&apos;annulation</dt><dd>{w.cancel_reason}</dd></div>}
             </dl>
           </Card>
+          {w.kind === "corrective" && <Card title="Journal du dépannage">
+            {history.error ? <Notice tone="danger">Historique indisponible.</Notice> :
+              <Table head={["Étape", "Date", "Détail"]} empty="Aucun événement enregistré.">
+                {(history.data ?? []).map((event) => <tr key={event.id}>
+                  <Td>{WO_STATUS[event.stage]?.label ?? ({ achat: "Demande d’achat", piece_posee: "Pièce sortie pour l’intervention", essai: "Essai consigné" } as Record<string, string>)[event.stage] ?? event.stage}</Td>
+                  <Td>{dateTimeFr(event.recorded_at)}</Td><Td>{event.detail ?? "—"}</Td>
+                </tr>)}
+              </Table>}
+            {requests.error && <Notice tone="danger">Demandes d’achat indisponibles.</Notice>}
+            {(requests.data ?? []).map((request) => <p key={request.id} className="mt-2 text-sm">
+              <Link className="text-primary underline" href={`/achats/demandes/${request.id}`}>{request.number ?? "Demande d’achat"}</Link> · {request.status}
+            </p>)}
+            {tech && w.status === "pris_en_charge" && <form action={saveRepairStep.bind(null, id, "test")} className="mt-3 grid gap-2">
+              <Field label="Essai de dépannage et résultat"><Textarea name="detail" required minLength={5} maxLength={1500} /></Field>
+              <div><Submit variant="secondary">Consigner l’essai</Submit></div>
+            </form>}
+            {tech && ["pris_en_charge", "attente_piece"].includes(w.status) && !!parts?.length &&
+              <form action={saveRepairStep.bind(null, id, "purchase")} className="mt-4 flex flex-wrap items-end gap-2">
+                <Field label="Pièce à acheter"><Select name="part_id">{parts.map((part) => <option key={part.id} value={part.id}>{part.name} · {part.quantity} en stock</option>)}</Select></Field>
+                <Field label="Quantité"><Input name="quantity" type="number" min={1} required /></Field>
+                <Field label="Motif d’achat"><Input name="detail" required minLength={5} maxLength={1000} /></Field>
+                <Submit variant="secondary">Soumettre aux achats</Submit>
+              </form>}
+          </Card>}
+          {tech && e?.criticality === 1 && <Card title="Contrôle de remise en service">
+            {release.error && <Notice tone="danger">Contrôle indisponible.</Notice>}
+            {release.data && <div className="mb-3 text-sm">
+              <p className="whitespace-pre-wrap">{release.data.evidence}</p>
+              <p>{!inspectionCurrent ? "Pièces modifiées depuis le contrôle." : release.data.approved_at ? `Visé le ${dateTimeFr(release.data.approved_at)}` : "Visa attendu."}</p>
+            </div>}
+            {open && !release.error && <>
+              <form action={reviewMaintenanceRelease.bind(null, id, false)} className="grid gap-2">
+                <Field label="Résultats des essais et référence du justificatif"><Textarea name="evidence" required minLength={5} maxLength={2000} /></Field>
+                <div><Submit variant="secondary">Consigner le contrôle</Submit></div>
+              </form>
+              {release.data && inspectionCurrent && !release.data.approved_at && release.data.submitted_by !== staff.id &&
+                <form action={reviewMaintenanceRelease.bind(null, id, true)} className="mt-2"><Submit>Viser la remise en service</Submit></form>}
+            </>}
+          </Card>}
           {tech && (
             <Card title="Pièces utilisées">
-              <Table head={["Pièce", "Quantité", "Coût"]} empty="Aucune pièce.">
-                {((used ?? []) as unknown as { id: string; quantity: number; unit_cost: number; part: { name: string; reference: string | null } }[]).map((u) => (
-                  <tr key={u.id}><Td>{u.part.name}{u.part.reference ? ` · ${u.part.reference}` : ""}</Td><Td>{u.quantity}</Td><Td>{fcfa(u.quantity * u.unit_cost)}</Td></tr>
+              <Table head={["Pièce", "Réception et lot", "Quantité", "Coût"]} empty="Aucune pièce.">
+                {((used ?? []) as unknown as { id: string; quantity: number; unit_cost: number; part: { name: string; reference: string | null }; receipt: { lot_number: string | null; goods_receipts: { number: string | null } | null } | null }[]).map((u) => (
+                  <tr key={u.id}><Td>{u.part.name}{u.part.reference ? ` · ${u.part.reference}` : ""}</Td><Td>{[u.receipt?.goods_receipts?.number, u.receipt?.lot_number].filter(Boolean).join(" · ") || "—"}</Td><Td>{u.quantity}</Td><Td>{fcfa(u.quantity * u.unit_cost)}</Td></tr>
                 ))}
               </Table>
-              {open && (parts ?? []).length > 0 && (
+              {open && <details className="mt-3">
+                <summary className="cursor-pointer text-primary">Réservations de pièces</summary>
+                {reservations.error && <Notice tone="danger">Liste des réservations indisponible.</Notice>}
+                <ul className="mt-2 space-y-2 text-sm">
+                  {((reservations.data ?? []) as unknown as { part_id: string; quantity: number; spare_parts: { name: string } | null }[]).map((row) =>
+                    <li key={row.part_id} className="flex flex-wrap items-center gap-3">
+                      <span>{row.spare_parts?.name} · {row.quantity} réservée(s)</span>
+                      <form action={reserveOrderPart.bind(null, id)}>
+                        <input type="hidden" name="part_id" value={row.part_id} />
+                        <input type="hidden" name="quantity" value={0} />
+                        <Submit variant="secondary">Libérer</Submit>
+                      </form>
+                    </li>)}
+                </ul>
+                {stockParts.length > 0 && <form action={reserveOrderPart.bind(null, id)} className="mt-3 flex flex-wrap items-end gap-2">
+                  <Field label="Pièce"><Select name="part_id">{stockParts.map((part) => <option key={part.id} value={part.id}>{part.name}</option>)}</Select></Field>
+                  <Field label="Quantité totale à réserver"><Input name="quantity" type="number" min={1} required /></Field>
+                  <Submit variant="secondary">Réserver</Submit>
+                </form>}
+              </details>}
+              {open && stockParts.length > 0 && (
                 <form action={addPartToOrder.bind(null, id)} className="mt-3 flex flex-wrap items-end gap-2">
-                  <Field label="Pièce"><Select name="part_id">{(parts ?? []).map((p) => <option key={p.id} value={p.id}>{p.name} ({p.quantity} en stock)</option>)}</Select></Field>
+                  <Field label="Pièce"><Select name="part_id">{stockParts.map((p) => <option key={p.id} value={p.id}>{p.name} ({p.quantity} en stock)</option>)}</Select></Field>
+                  <Field label="Origine de la pièce"><Select name="receipt_item_id"><option value="">Stock sans réception associée</option>
+                    {((receipts ?? []) as { id: string; part_name: string; receipt_number: string | null; lot: string | null; remaining: number }[]).map((receipt) =>
+                      <option key={receipt.id} value={receipt.id}>{receipt.part_name} · {receipt.receipt_number ?? "Réception"} · {receipt.lot ?? "Lot non renseigné"} · {receipt.remaining} restant(s)</option>)}
+                  </Select></Field>
                   <Field label="Quantité"><Input name="quantity" type="number" min={1} defaultValue={1} className="w-20" /></Field>
                   <Submit variant="secondary">Sortir du stock</Submit>
                 </form>
@@ -91,7 +170,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 </form>
               </Card>
             )}
-            {w.status !== "attente_piece" && (
+            {w.status !== "attente_piece" && (!w.guided_repair || w.status === "pris_en_charge") && (
               <Card title="Attente de pièce">
                 <form action={act} className="flex flex-col gap-3">
                   <input type="hidden" name="status" value="attente_piece" />
@@ -100,7 +179,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 </form>
               </Card>
             )}
-            <Card title="Terminer l'intervention">
+            {(!w.guided_repair || w.status === "pris_en_charge") && <Card title="Terminer l'intervention">
               <form action={act} className="flex flex-col gap-3">
                 <input type="hidden" name="status" value="termine" />
                 <Field label="Diagnostic"><Textarea name="diagnosis" rows={2} defaultValue={w.diagnosis ?? ""} /></Field>
@@ -117,7 +196,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 )}
                 <Submit>Intervention terminée</Submit>
               </form>
-            </Card>
+            </Card>}
             <Card title="Annuler">
               <form action={act} className="flex flex-col gap-3">
                 <input type="hidden" name="status" value="annule" />
@@ -127,7 +206,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             </Card>
           </div>
         )}
-        {tech && w.status === "termine" && (
+        {tech && w.status === "termine" && (!w.guided_repair || acceptance) && (
           <Card title="Clôture">
             <p className="mb-3 text-sm text-muted">Clôturez après vérification avec le service utilisateur. Un ordre clôturé n&apos;est plus modifiable.</p>
             <form action={act}><input type="hidden" name="status" value="cloture" /><Submit>Clôturer</Submit></form>

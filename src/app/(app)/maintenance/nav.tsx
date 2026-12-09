@@ -4,13 +4,13 @@ import { cx } from "@/components/ui";
 /** Rubriques de la maintenance et des services techniques (seuls les écrans livrés sont affichés). */
 const GROUPS: { label: string; tabs: [string, string][] }[] = [
   { label: "Interventions", tabs: [["/maintenance", "Tableau de bord"], ["/maintenance/planning", "Planning des techniciens"], ["/maintenance/signaler", "Signaler une panne"]] },
-  { label: "Parc", tabs: [["/maintenance/equipements", "Équipements"], ["/maintenance/renouvellement", "Renouvellement"], ["/maintenance/materiovigilance", "Matériovigilance"]] },
+  { label: "Parc", tabs: [["/maintenance/equipements", "Équipements"], ["/maintenance/atelier", "Atelier biomédical"], ["/maintenance/renouvellement", "Renouvellement"], ["/maintenance/materiovigilance", "Matériovigilance"]] },
   { label: "Préventif et contrôles", tabs: [["/maintenance/echeancier", "Échéancier préventif"], ["/maintenance/controles", "Contrôles réglementaires"], ["/maintenance/rondes", "Rondes techniques"]] },
   { label: "Énergie et fluides", tabs: [["/maintenance/energie", "Compteurs et coupures"]] },
   { label: "Pilotage", tabs: [["/maintenance/indicateurs", "Indicateurs"], ["/maintenance/contrats", "Contrats"], ["/maintenance/pieces", "Pièces détachées"]] },
 ];
 /** Écrans livrés (les autres rubriques apparaissent au fur et à mesure des lots). */
-const READY = new Set(["/maintenance", "/maintenance/signaler", "/maintenance/equipements", "/maintenance/echeancier", "/maintenance/contrats", "/maintenance/pieces", "/maintenance/indicateurs", "/maintenance/renouvellement", "/maintenance/controles", "/maintenance/energie", "/maintenance/rondes", "/maintenance/planning", "/maintenance/materiovigilance"]);
+const READY = new Set(["/maintenance/atelier", "/maintenance", "/maintenance/signaler", "/maintenance/equipements", "/maintenance/echeancier", "/maintenance/contrats", "/maintenance/pieces", "/maintenance/indicateurs", "/maintenance/renouvellement", "/maintenance/controles", "/maintenance/energie", "/maintenance/rondes", "/maintenance/planning", "/maintenance/materiovigilance"]);
 const built = (href: string) => READY.has(href);
 
 export function MaintenanceNav({ current }: { current: string }) {

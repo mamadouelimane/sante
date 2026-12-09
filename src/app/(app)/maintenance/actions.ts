@@ -56,7 +56,7 @@ export async function addPartToOrder(id: string, f: FormData) {
   const staff = await requireRole(TECH);
   const supabase = await createClient();
   const { error } = await supabase.from("work_order_parts").insert({
-    clinic_id: staff.clinic_id, work_order_id: id, part_id: str(f.get("part_id")), quantity: Math.max(1, toInt(f.get("quantity"), 1)), created_by: staff.id,
+    clinic_id: staff.clinic_id, work_order_id: id, part_id: str(f.get("part_id")), receipt_item_id: str(f.get("receipt_item_id")), quantity: Math.max(1, toInt(f.get("quantity"), 1)), created_by: staff.id,
   });
   if (error) ot(id, `erreur=${msg(error.message)}`);
   revalidatePath(`/maintenance/ot/${id}`);
@@ -156,4 +156,54 @@ export async function receiveParts(id: string, f: FormData) {
   if (error) redirect(`/maintenance/pieces?erreur=${msg(error.message)}`);
   revalidatePath("/maintenance/pieces");
   redirect("/maintenance/pieces?ok=entree");
+}
+
+export async function addPartCompatibility(form: FormData) {
+  const staff = await requireRole(TECH);
+  const db = await createClient();
+  const { error } = await db.from("maintenance_part_compatibility").insert({
+    clinic_id: staff.clinic_id, part_id: str(form.get("part_id")),
+    brand: str(form.get("brand")), model: str(form.get("model")), evidence: str(form.get("evidence")),
+  });
+  redirect(`/maintenance/pieces?${new URLSearchParams(error ? { erreur: error.message } : { ok: "compatibilite" })}`);
+}
+
+export async function reserveOrderPart(order: string, form: FormData) {
+  await requireRole(TECH);
+  const db = await createClient();
+  const { error } = await db.rpc("reserve_maintenance_part", {
+    p_order: order, p_part: str(form.get("part_id")), p_quantity: toInt(form.get("quantity"), -1),
+  });
+  revalidatePath(`/maintenance/ot/${order}`);
+  ot(order, error ? `erreur=${msg(error.message)}` : "ok=reservation");
+}
+
+export async function reviewMaintenanceRelease(order: string, approve: boolean, form: FormData) {
+  await requireRole(TECH);
+  const db = await createClient();
+  const { error } = await db.rpc("maintenance_release_review", {
+    p_order: order, p_approve: approve, p_evidence: str(form.get("evidence")),
+  });
+  revalidatePath(`/maintenance/ot/${order}`);
+  ot(order, error ? `erreur=${msg(error.message)}` : "ok=visa");
+}
+
+export async function saveRepairStep(order: string, step: "test" | "purchase", form: FormData) {
+  await requireRole(TECH);
+  const db = await createClient();
+  const result = step === "test"
+    ? await db.rpc("record_repair_test", { p_order: order, p_detail: str(form.get("detail")) })
+    : await db.rpc("request_repair_part", {
+        p_order: order, p_part: str(form.get("part_id")), p_quantity: toInt(form.get("quantity")), p_reason: str(form.get("detail")),
+      });
+  revalidatePath(`/maintenance/ot/${order}`);
+  ot(order, result.error ? `erreur=${msg(result.error.message)}` : "ok=etape");
+}
+
+export async function generatePreventiveOrders() {
+  await requireRole(TECH);
+  const db = await createClient();
+  const { data, error } = await db.rpc("generate_preventive_orders");
+  revalidatePath("/maintenance");
+  redirect(`/maintenance/echeancier?${new URLSearchParams(error ? { erreur: error.message } : { crees: String(data ?? 0) })}`);
 }

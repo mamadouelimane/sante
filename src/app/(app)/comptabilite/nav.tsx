@@ -8,7 +8,7 @@ const GROUPS: { label: string; tabs: [string, string][] }[] = [
   { label: "Éditions", tabs: [["/comptabilite/editions", "Éditions"], ["/comptabilite/interrogation", "Interrogation"], ["/comptabilite/balance", "Balance"], ["/comptabilite/grand-livre", "Grand livre"]] },
   { label: "États financiers", tabs: [["/comptabilite/etats", "Bilan et flux"], ["/comptabilite/resultat", "Compte de résultat"], ["/comptabilite/annexes", "Notes annexes"], ["/comptabilite/tva", "TVA"], ["/comptabilite/couts", "Coût par séjour"], ["/comptabilite/consolidation", "Groupe"]] },
   { label: "Trésorerie", tabs: [["/comptabilite/tresorerie", "Trésorerie"], ["/comptabilite/previsions", "Prévision 13 semaines"], ["/comptabilite/rapprochement", "Rapprochement"]] },
-  { label: "Budget et patrimoine", tabs: [["/comptabilite/budget", "Budget"], ["/comptabilite/depense-publique", "Dépense publique"], ["/comptabilite/immobilisations", "Immobilisations"], ["/comptabilite/stocks", "Stocks"]] },
+  { label: "Budget et patrimoine", tabs: [["/comptabilite/budget", "Budget"], ["/comptabilite/depense-publique", "Dépense publique"], ["/comptabilite/immobilisations", "Immobilisations"], ["/comptabilite/immobilisations/inventaires", "Inventaires"], ["/comptabilite/immobilisations/rapprochement", "Rapprochement des actifs"], ["/comptabilite/stocks", "Stocks"]] },
   { label: "Audit et contrôle", tabs: [["/comptabilite/controle", "Audit et contrôle de gestion"]] },
   { label: "Clôture et paramètres", tabs: [["/comptabilite/periodes", "Clôtures"], ["/comptabilite/exercices", "Exercices"], ["/comptabilite/journaux", "Journaux"], ["/comptabilite/plan", "Plan comptable"], ["/comptabilite/import-export", "Import et export"]] },
 ];
