@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Badge, Button, Card, Field, Input, Notice, PageHeader, Select, Stat, Table, Td } from "@/components/ui";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
@@ -39,7 +40,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const itemSel = <Select name="item_id" required defaultValue=""><option value="">Choisir…</option>{(items ?? []).map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</Select>;
   return (
     <>
-      <PageHeader title="Blanchisserie et lingerie" subtitle="Collecte du linge sale par service, livraisons de linge propre, cycles de lavage tracés, dotations, pertes et coûts — 30 derniers jours" />
+      <PageHeader title="Blanchisserie et lingerie" subtitle="Collecte du linge sale par service, livraisons de linge propre, cycles de lavage tracés, dotations, pertes et coûts — 30 derniers jours" actions={can(staff, ["admin","technique","qualite","direction","achats"]) && <Link className="text-sm text-primary" href="/restauration/securite?vue=linge">Suivi des écarts</Link>} />
       {sp.ok && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
       <div className="mb-6 grid gap-4 sm:grid-cols-3 xl:grid-cols-6" data-linge-stats>
