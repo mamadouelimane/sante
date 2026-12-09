@@ -33,7 +33,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ v
       {snapshot ? `Arrêté du ${snapshot.balance_date}, enregistré le ${dateTimeFr(snapshot.recorded_at)}.` : "Situation au jour courant en base."} Comparaison des immobilisations intégrées et des amortissements comptabilisés aux soldes validés du grand livre. Les soldes créditeurs apparaissent en négatif.
     </p>
     {erreur && <Notice tone="danger">{erreur}</Notice>}
-    {snapshot && <p className="mb-3 whitespace-pre-wrap text-sm">{snapshot.note}</p>}
+    {snapshot && <div className="mb-3 space-y-2 text-sm">
+      <p className="whitespace-pre-wrap">{snapshot.note}</p>
+      <a className="text-primary underline" href={`/comptabilite/immobilisations/rapprochement/export?arrete=${snapshot.id}`}>
+        Télécharger l’arrêté complet (CSV)
+      </a>
+    </div>}
     <Card title="Arrêtés enregistrés" className="mb-4">
       <Link className="text-primary underline" href="/comptabilite/immobilisations/rapprochement">Situation actuelle</Link>
       {history.error ? <Notice tone="danger">Historique indisponible.</Notice> :
