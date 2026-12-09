@@ -157,3 +157,13 @@ export async function receiveParts(id: string, f: FormData) {
   revalidatePath("/maintenance/pieces");
   redirect("/maintenance/pieces?ok=entree");
 }
+
+export async function addPartCompatibility(form: FormData) {
+  const staff = await requireRole(TECH);
+  const db = await createClient();
+  const { error } = await db.from("maintenance_part_compatibility").insert({
+    clinic_id: staff.clinic_id, part_id: str(form.get("part_id")),
+    brand: str(form.get("brand")), model: str(form.get("model")), evidence: str(form.get("evidence")),
+  });
+  redirect(`/maintenance/pieces?${new URLSearchParams(error ? { erreur: error.message } : { ok: "compatibilite" })}`);
+}

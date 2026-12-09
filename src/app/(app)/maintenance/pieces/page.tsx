@@ -5,7 +5,7 @@ import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { fcfa } from "@/lib/format";
 import { MaintenanceNav } from "../nav";
-import { receiveParts, savePart } from "../actions";
+import { addPartCompatibility, receiveParts, savePart } from "../actions";
 
 export const metadata = { title: "Pièces détachées" };
 
@@ -16,6 +16,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const { data } = await supabase.from("spare_parts").select("*").order("name");
   const tech = can(staff, ["admin", "technique"]);
   const value = (data ?? []).reduce((s, p) => s + p.quantity * p.unit_cost, 0);
+  const compatibility = await supabase.from("maintenance_part_compatibility")
+    .select("id, part_id, brand, model, evidence").order("brand").order("model").limit(250);
   const lot = (sp.lot ?? "").trim().slice(0, 120);
   const search = lot ? await supabase.from("work_order_parts")
     .select("id, quantity, work_order_id, part:spare_parts(name), receipt:goods_receipt_items!inner(lot_number), job:work_orders(number,equipment(id,name,inventory_number))")
@@ -26,7 +28,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <>
       <PageHeader title="Pièces détachées" subtitle={`Valeur du stock : ${fcfa(value)}`} />
       <MaintenanceNav current="/maintenance/pieces" />
-      {sp.ok && <Notice tone="ok">{sp.ok === "entree" ? "Entrée en stock enregistrée." : "Pièce enregistrée."}</Notice>}
+      {sp.ok && <Notice tone="ok">{sp.ok === "entree" ? "Entrée en stock enregistrée." : sp.ok === "compatibilite" ? "Compatibilité enregistrée." : "Pièce enregistrée."}</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <Card title="Rechercher les interventions par lot" className="mb-5">
         <form className="flex flex-wrap items-end gap-2">
@@ -59,6 +61,24 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           </tr>
         ))}
       </Table>
+      <Card title="Compatibilités documentées" className="mt-6">
+        {compatibility.error ? <Notice tone="danger">Référentiel indisponible.</Notice> :
+          <Table head={["Pièce", "Marque", "Modèle", "Justificatif"]} empty="Aucune compatibilité saisie.">
+            {(compatibility.data ?? []).map((row) => <tr key={row.id}>
+              <Td>{data?.find((part) => part.id === row.part_id)?.name ?? row.part_id}</Td>
+              <Td>{row.brand}</Td><Td>{row.model}</Td><Td>{row.evidence}</Td>
+            </tr>)}
+          </Table>}
+        {tech && <form action={addPartCompatibility} className="mt-3 flex flex-wrap items-end gap-3">
+          <Field label="Pièce"><select name="part_id" required className="rounded border border-line bg-surface p-2">
+            <option value="">Choisir</option>{(data ?? []).map((part) => <option key={part.id} value={part.id}>{part.name}</option>)}
+          </select></Field>
+          <Field label="Marque"><Input name="brand" required maxLength={120} /></Field>
+          <Field label="Modèle"><Input name="model" required maxLength={120} /></Field>
+          <Field label="Référence documentaire"><Input name="evidence" required minLength={3} maxLength={500} /></Field>
+          <Submit>Enregistrer la compatibilité</Submit>
+        </form>}
+      </Card>
       {tech && (
         <Card title="Nouvelle pièce" className="mt-8 max-w-3xl">
           <form action={savePart} className="grid gap-3 sm:grid-cols-3">
