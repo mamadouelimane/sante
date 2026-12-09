@@ -38,7 +38,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const pro = can(staff, ["admin", "technique", "qualite"]);
   return (
     <>
-      <PageHeader title="Déchets d'activités de soins" subtitle="Production par service et par filière, entreposage, enlèvements et bordereaux de suivi — 30 derniers jours" actions={<Link className="text-sm text-primary" href="/hygiene">← Hygiène</Link>} />
+      <PageHeader title="Déchets d'activités de soins" subtitle="Production par service et par filière, entreposage, enlèvements et bordereaux de suivi — 30 derniers jours" actions={<div className="flex gap-3"><Link className="text-sm text-primary" href="/hygiene">← Hygiène</Link>{can(staff, ["admin", "qualite", "technique", "direction"]) && <Link className="text-sm text-primary" href="/hygiene/dechets/traitements">Traitements et incinérateurs</Link>}</div>} />
       {sp.ok && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
       {tooOld.length > 0 && <Notice tone="danger"><span data-alerte-entreposage>{tooOld.length} lot(s) de déchets à risque entreposé(s) depuis plus de {s!.max_storage_hours} h : organisez l&apos;enlèvement.</span></Notice>}

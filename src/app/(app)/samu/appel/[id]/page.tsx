@@ -7,12 +7,12 @@ import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr, timeFr } from "@/lib/format";
 import { AMB_KIND, CALL_STATUS, DECISION, OUTCOME, PRIORITY, minutes, osm } from "@/lib/samu";
-import { arrive, dispatch, prealert, regulate, sendPosition, step } from "../../actions";
+import { arrive, confirmAmbulanceHandover, dispatch, prealert, regulate, sendPosition, step } from "../../actions";
 import { PATHWAYS } from "@/lib/er-pathways";
 
 export const metadata = { title: "Appel d'urgence" };
 export const dynamic = "force-dynamic";
-const OK: Record<string, string> = { prealerte: "Pré-alerte envoyée aux urgences.",
+const OK: Record<string, string> = { reception: "Remise du patient confirmée.", prealerte: "Pré-alerte envoyée aux urgences.",
   pris: "Appel enregistré : régulez-le maintenant.", regule: "Appel régulé.", engage: "Ambulance engagée.", sur_place: "Équipe sur place.",
   transport: "Transport en cours.", clos: "Intervention terminée.", annule: "Appel annulé.", arrive: "Patient arrivé : la venue aux urgences est créée.", position: "Position de l'ambulance mise à jour.",
 };
@@ -24,6 +24,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const supabase = await createClient();
   const { data: c } = await supabase.from("emergency_calls").select("*, amb:ambulances(id, call_sign, kind, crew, lat, lng, position_at), reg:profiles!emergency_calls_regulated_by_fkey(full_name)").eq("id", id).maybeSingle();
   if (!c) notFound();
+  const handover = c.er_visit_id ? await supabase.from("ambulance_handover_receipts")
+    .select("received_at").eq("call_id", id).maybeSingle() : { data: null, error: null };
   const { data: free } = await supabase.from("ambulances").select("id, call_sign, kind").eq("active", true).eq("status", "disponible").order("call_sign");
   const amb = c.amb as { id: string; call_sign: string; kind: string; crew: string | null; lat: number | null; lng: number | null; position_at: string | null } | null;
   const act = can(me, ["admin", "medecin", "infirmier", "accueil"]);
@@ -56,6 +58,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               {c.notes && <div className="sm:col-span-2"><dt className="text-muted">Notes</dt><dd className="whitespace-pre-line">{c.notes}</dd></div>}
             </dl>
           </Card>
+
+          {c.er_visit_id && <Card title="Transmission aux urgences">
+            <Link href={`/urgences/${c.er_visit_id}`} className="text-primary underline">Ouvrir le passage lié</Link>
+            {handover.error ? <Notice tone="danger">Confirmation indisponible.</Notice> : handover.data ?
+              <p className="mt-2 text-sm">Remise confirmée le {dateTimeFr(handover.data.received_at)}.</p> :
+              regulator && <form className="mt-2" action={confirmAmbulanceHandover.bind(null, id)}><Submit>Confirmer la remise du patient</Submit></form>}
+          </Card>}
 
           {regulator && !["arrive", "clos", "annule"].includes(c.status) && (
             <Card title="Pré-alerte des urgences">

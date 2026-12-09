@@ -86,3 +86,11 @@ export async function prealert(id: string, f: FormData) {
   if (error) back(id, `erreur=${enc(error.message)}`);
   back(id, "ok=prealerte");
 }
+
+export async function confirmAmbulanceHandover(id: string) {
+  await requireRole(["admin", "medecin", "infirmier"]);
+  const db = await createClient();
+  const { error } = await db.rpc("confirm_ambulance_handover", { p_call: id });
+  revalidatePath(`/samu/appel/${id}`);
+  redirect(error ? `/samu/appel/${id}?${new URLSearchParams({ erreur: error.message })}` : `/samu/appel/${id}?ok=reception`);
+}
