@@ -38,3 +38,13 @@ export async function prepareDischarge(visit: string, version: string | null, fo
   });
   redirect(`/urgences/${visit}?${error ? `erreur=${encodeURIComponent(error.message)}` : "ok=preparation"}#sortie`);
 }
+
+export async function orientAmbulatory(visit: string, version: string | null, form: FormData) {
+  await requireRole(["medecin"]);
+  const db = await createClient();
+  const { error } = await db.rpc("record_er_ambulatory_orientation", {
+    p_visit: visit, p_version: version, p_destination: str(form.get("destination")),
+    p_protocol: str(form.get("protocol")), p_eligibility: str(form.get("eligibility")),
+  });
+  redirect(`/urgences/${visit}?${error ? `erreur=${encodeURIComponent(error.message)}` : "ok=ambulatoire"}#ambulatoire`);
+}
