@@ -4,6 +4,7 @@ import { Badge, Notice, Stat } from "@/components/ui";
 import { ServicePicto } from "@/components/site/service-picto";
 import { can, getStaff, getWorkspaceContext } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
+import { canOpenDepartment } from "@/lib/department-access";
 import { DEPT_KIND } from "@/lib/departments";
 import { DOOR } from "@/lib/service-doors";
 import { publicServices } from "@/lib/public-services";
@@ -18,13 +19,12 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const { id } = await params;
   const db = await createClient();
   const { data: service } = await db.from("departments")
-    .select("id, code, name, kind, pole, location, phone, active, head_id, nurse_manager_id")
+    .select("id, clinic_id, code, name, kind, pole, location, phone, active, head_id, nurse_manager_id")
     .eq("clinic_id", staff.clinic_id).eq("id", id).maybeSingle();
   if (!service) notFound();
 
   const manage = can(staff, ["admin", "direction"]);
-  const member = manage || staff.department_id === service.id || service.head_id === staff.id || service.nurse_manager_id === staff.id;
-  const canWork = member && service.active;
+  const canWork = canOpenDepartment(staff, service);
   const { list } = await getWorkspaceContext(staff);
   const key = workspaceForDepartment(service.code, service.kind);
   const workspace = list.find((item) => item.key === key);
@@ -55,7 +55,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
         </div>
       </header>
 
-      {!member && <Notice tone="info">Vous pouvez consulter les coordonnées du service. Les outils de travail sont réservés aux agents habilités.</Notice>}
+      {service.active && !canWork && <Notice tone="info">Vous pouvez consulter les coordonnées du service. Les outils de travail sont réservés aux agents habilités.</Notice>}
       {showQueue && count !== null && <div className="max-w-sm"><Stat label="Consultations en attente aujourd’hui" value={count} /></div>}
 
       <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
