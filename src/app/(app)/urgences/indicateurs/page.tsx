@@ -1,4 +1,4 @@
-import { Input, LinkButton, PageHeader, Stat } from "@/components/ui";
+import { Card, Input, LinkButton, Notice, PageHeader, Stat, Table, Td } from "@/components/ui";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateFr } from "@/lib/format";
@@ -6,12 +6,25 @@ import { dateFr } from "@/lib/format";
 export const metadata = { title: "Indicateurs des urgences" };
 export const dynamic = "force-dynamic";
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)} %` : "—");
+type Flow = {
+  triage: number; shift_label: string; visits: number; left_before_assessment: number; rechecks_overdue: number;
+  tri_count: number; tri_p50: number | null; tri_p90: number | null;
+  assessment_count: number; assessment_p50: number | null; assessment_p90: number | null;
+  handoff_count: number; handoff_p50: number | null; handoff_p90: number | null;
+};
+const format = new Intl.NumberFormat("fr", { maximumFractionDigits: 1 });
+const delay = (p50: number | null, p90: number | null, count: number) =>
+  p50 === null || p90 === null ? "—" : `${format.format(p50)} / ${format.format(p90)} min (n = ${count})`;
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   await requireRole(["admin", "medecin", "infirmier", "direction", "qualite"]);
   const sp = await searchParams;
   const to = sp.au ?? new Date().toISOString().slice(0, 10), from = sp.du ?? new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
-  const { data } = await (await createClient()).rpc("er_indicators", { p_from: from, p_to: to });
+  const db = await createClient();
+  const [{ data }, flow] = await Promise.all([
+    db.rpc("er_indicators", { p_from: from, p_to: to }),
+    db.rpc("er_flow_metrics", { p_from: from, p_to: to }),
+  ]);
   const i = (data ?? {}) as Record<string, number | null>;
   const n = (k: string) => Number(i[k] ?? 0);
   const m = (k: string, u: string) => (i[k] == null ? "—" : `${String(Math.round(Number(i[k]) * 10) / 10).replace(".", ",")} ${u}`);
@@ -30,6 +43,19 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <Stat label="Coronarien : ECG en 10 min" value={pct(n("sca_ecg_10"), n("sca"))} hint={`${n("sca")} patient(s)`} />
         <Stat label="Traumatisés graves" value={n("trauma")} hint={`${n("trauma_txa")} acide tranexamique · ${n("etat")} enfant(s) ETAT · ${n("samu_prealert")} pré-alerte(s) SAMU`} />
       </div>
+      <Card title="Délais par niveau de tri et heure d’arrivée" className="mt-6">
+        <p className="mb-3 text-sm text-muted">Médiane et 90ᵉ percentile, en minutes. L’effectif n couvre les passages dont les deux horodatages sont connus. Les retards de réévaluation sont mesurés au moment de la consultation. Période maximale de 367 jours.</p>
+        {flow.error ? <Notice tone="danger">Impossible de charger les délais détaillés.</Notice>
+          : <Table head={["Tri", "Arrivée", "Passages", "Arrivée → tri", "Tri → première prise en charge", "Décision → réception en unité", "Départs avant évaluation", "Réévaluations en retard"]} empty="Aucune mesure pour cette période.">
+            {((flow.data ?? []) as Flow[]).map((row) => <tr key={`${row.triage}-${row.shift_label}`}>
+              <Td>{row.triage}</Td><Td>{row.shift_label}</Td><Td>{row.visits}</Td>
+              <Td>{delay(row.tri_p50, row.tri_p90, row.tri_count)}</Td>
+              <Td>{delay(row.assessment_p50, row.assessment_p90, row.assessment_count)}</Td>
+              <Td>{delay(row.handoff_p50, row.handoff_p90, row.handoff_count)}</Td>
+              <Td>{row.left_before_assessment}</Td><Td>{row.rechecks_overdue}</Td>
+            </tr>)}
+          </Table>}
+      </Card>
     </>
   );
 }
