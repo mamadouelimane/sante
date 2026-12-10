@@ -1,6 +1,6 @@
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
-import { takeTicket } from "./actions";
+import { takePreAdmissionTicket, takeTicket } from "./actions";
 import { TicketPrint } from "./ticket-print";
 import { getLang } from "@/lib/lang";
 import { translator } from "@/lib/i18n";
@@ -35,6 +35,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       ) : (
         <div className="grid w-full max-w-4xl gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <form action={takeTicket.bind(null, null)}><button className="h-32 w-full rounded-2xl bg-primary text-2xl font-bold text-white shadow" data-service="accueil">{tr("borne.accueil")}</button></form>
+          <form action={takePreAdmissionTicket}><button className="h-32 w-full rounded-2xl border-2 border-primary bg-white px-3 text-2xl font-bold text-primary shadow">Admission programmée</button></form>
           {(deps ?? []).map((d) => (
             <form key={d.id} action={takeTicket.bind(null, d.id)}><button className="h-32 w-full rounded-2xl border-2 border-primary bg-white text-2xl font-bold text-primary shadow" data-service={d.name}>{d.name}</button></form>
           ))}

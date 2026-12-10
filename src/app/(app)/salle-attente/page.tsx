@@ -17,10 +17,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const day = new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Dakar" });
   const [{ data: me }, { data: tickets }, { data: deps }] = await Promise.all([
     supabase.from("profiles").select("room").eq("id", staff.id).single(),
-    supabase.from("queue_tickets").select("id, prefix, number, status, created_at, called_at, counter, calls, called_by, department:departments(name)").eq("day", day).order("created_at"),
+    supabase.from("queue_tickets").select("id, prefix, number, status, created_at, called_at, counter, calls, called_by, preadmission, department:departments(name)").eq("day", day).order("created_at"),
     supabase.from("departments").select("id, name").eq("active", true).order("name"),
   ]);
-  type T = { id: string; prefix: string; number: number; status: string; created_at: string; called_at: string | null; counter: string | null; calls: number; called_by: string | null; department: { name: string } | null };
+  type T = { id: string; prefix: string; number: number; status: string; created_at: string; called_at: string | null; counter: string | null; calls: number; called_by: string | null; preadmission: boolean; department: { name: string } | null };
   const list = (tickets ?? []) as unknown as T[];
   const label = (t: T) => `${t.prefix}${String(t.number).padStart(3, "0")}`;
   const waiting = list.filter((t) => t.status === "attente");
@@ -64,7 +64,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       <Table head={["Ticket", "Service", "Pris à", "Statut", "Guichet"]} empty="Aucun ticket aujourd'hui.">
         {list.map((t) => (
           <tr key={t.id} data-ticket={label(t)}>
-            <Td className="text-lg font-bold">{label(t)}</Td><Td>{t.department?.name ?? "Accueil"}</Td><Td>{timeFr(t.created_at)}</Td>
+            <Td className="text-lg font-bold">{label(t)}</Td>
+            <Td>{t.preadmission ? <Link className="text-primary underline" href="/admissions/pre-admissions">Admission programmée</Link> : t.department?.name ?? "Accueil"}</Td>
+            <Td>{timeFr(t.created_at)}</Td>
             <Td><Badge tone={t.status === "attente" ? "info" : t.status === "appele" ? "warn" : t.status === "servi" ? "ok" : "neutral"}>{t.status}</Badge></Td>
             <Td>{t.counter ?? "—"}</Td>
           </tr>

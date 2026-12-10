@@ -9,6 +9,14 @@ import { MANUAL_ITEMS, PRE_KIND, readiness } from "@/lib/preadmission";
 const R = ["admin", "medecin", "infirmier", "accueil"] as const;
 const enc = encodeURIComponent;
 
+export async function reviewPortalPreparation(id: string, revision: string) {
+  await requireRole([...R]);
+  const { error } = await (await createClient()).rpc("review_preadmission_portal", {
+    p_id: id, p_revision: revision,
+  });
+  redirect(`/admissions/pre-admissions/${id}?${error ? `erreur=${enc(error.message)}` : "ok=examinee"}`);
+}
+
 export async function createPreAdmission(f: FormData) {
   await requireRole([...R]);
   const supabase = await createClient();

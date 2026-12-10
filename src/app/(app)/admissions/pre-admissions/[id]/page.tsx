@@ -6,10 +6,10 @@ import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateFr, dateTimeFr, fullName } from "@/lib/format";
 import { PRE_KIND, PRE_STATUS, readiness } from "@/lib/preadmission";
-import { cancelPreAdmission, markReady, toggleItem } from "../actions";
+import { cancelPreAdmission, markReady, reviewPortalPreparation, toggleItem } from "../actions";
 
 export const metadata = { title: "Pré-admission" };
-const OK: Record<string, string> = { cree: "Venue programmée. Complétez le dossier avant la date prévue.", prete: "Dossier prêt : le patient peut être admis à son arrivée.", annulee: "Pré-admission annulée." };
+const OK: Record<string, string> = { examinee: "Déclaration du portail examinée.", cree: "Venue programmée. Complétez le dossier avant la date prévue.", prete: "Dossier prêt : le patient peut être admis à son arrivée.", annulee: "Pré-admission annulée." };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const staff = await requireRole(["admin", "medecin", "infirmier", "accueil", "caisse", "direction"]);
@@ -23,6 +23,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const r = await readiness(pre as { id: string; patient_id: string; kind: string; checklist: Record<string, boolean> | null });
   const open = pre.status === "prevue" || pre.status === "prete";
   const write = can(staff, ["admin", "medecin", "infirmier", "accueil"]) && open;
+  const { data: response, error: responseError } = can(staff, ["admin", "medecin", "infirmier", "accueil"])
+    ? await supabase.from("preadmission_portal_responses")
+      .select("identity_document_ready, coverage_document_ready, submitted_at, reviewed_at")
+      .eq("pre_admission_id", id).maybeSingle()
+    : { data: null, error: null };
+  const documents = can(staff, ["admin", "medecin", "infirmier", "accueil"])
+    ? await supabase.from("preadmission_portal_documents").select("kind, attachment_id").eq("pre_admission_id", id)
+    : null;
   const done = r.items.filter((i) => i.ok).length;
 
   return (
@@ -38,6 +46,26 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       {(p.allergies ?? []).length > 0 && <Notice tone="danger"><b>Allergies :</b> {(p.allergies ?? []).join(", ")}</Notice>}
       {pre.status === "annulee" && <Notice tone="info">Annulée : {pre.cancel_reason}</Notice>}
+      {responseError && <Notice tone="danger">Déclaration du portail indisponible.</Notice>}
+      {documents?.error && <Notice tone="danger">Justificatifs du portail indisponibles.</Notice>}
+      {!!documents?.data?.length && <Card title="Justificatifs déposés" className="mb-6">
+        <ul className="space-y-1 text-sm">{documents.data.map((doc) => <li key={doc.attachment_id}>
+          <a className="text-primary underline" href={`/api/pieces/${doc.attachment_id}`} download>
+            {doc.kind === "identity" ? "Télécharger la pièce d’identité" : "Télécharger le justificatif de prise en charge"}
+          </a>
+        </li>)}</ul>
+      </Card>}
+      {response && <Card title="Pièces déclarées sur le portail" className="mb-6">
+        <p className="text-sm text-muted">Déclaration du {dateTimeFr(response.submitted_at)}. Vérifiez les pièces lors de la venue.</p>
+        <ul className="my-2 space-y-1 text-sm">
+          <li>Pièce d’identité · {response.identity_document_ready ? "Prévue" : "À clarifier"}</li>
+          <li>Justificatif de prise en charge · {response.coverage_document_ready ? "Prévu" : "À clarifier"}</li>
+        </ul>
+        {response.reviewed_at ? <p className="text-sm">Examinée le {dateTimeFr(response.reviewed_at)}.</p>
+          : write && <form action={reviewPortalPreparation.bind(null, id, response.submitted_at)}>
+            <Submit variant="secondary">Marquer la déclaration examinée</Submit>
+          </form>}
+      </Card>}
 
       <Card title={`Dossier de pré-admission — ${done}/${r.items.length}`} className="mb-6">
         <ul className="flex flex-col divide-y divide-line" data-checklist>
