@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Badge, Card, Field, Input, LinkButton, Notice, PageHeader, Select } from "@/components/ui";
+import { Badge, Card, Field, Input, LinkButton, Notice, PageHeader, Select, Textarea } from "@/components/ui";
 import { Submit } from "@/components/submit";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
@@ -11,7 +11,7 @@ import { ER_ROLES } from "@/lib/types";
 import { verifyEmergencyIdentity } from "../actions";
 import { PATHWAYS, REEVAL } from "@/lib/er-pathways";
 import { activatePathway, closePathway, pathwayStep } from "../pathway-actions";
-import { addDischargeFollowup, logDischargeContact } from "../suivi/actions";
+import { addDischargeFollowup, logDischargeContact, prepareDischarge } from "../suivi/actions";
 
 export const metadata = { title: "Passage aux urgences" };
 export const dynamic = "force-dynamic";
@@ -47,6 +47,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const assigneeNames = new Map((assignees?.data ?? []).map((person) => [person.id, person.full_name]));
   const today = todayISO();
   const open = v.status !== "sorti";
+  const discharge = clinical ? await supabase.from("er_discharge_preparations")
+    .select("documents_ready, instructions, appointment, transport, updated_at").eq("visit_id", id).maybeSingle() : null;
+  const preparation = discharge?.data;
   const lastEval = v.reevaluated_at ?? v.arrived_at;
   const reevalLate = open && minutesSince(lastEval) > REEVAL[v.triage];
   const used = new Set((paths ?? []).map((w) => w.kind));
@@ -58,6 +61,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           {v.admission_id && <LinkButton variant="secondary" href={`/admissions/${v.admission_id}`}>Séjour lié</LinkButton>}
           {can(staff, ["admin", "accueil"]) && <LinkButton variant="secondary" href={`/caisse/encaisser?patient=${p.id}`}>Compte financier</LinkButton>}</>} />
       {sp.ok && OK[sp.ok] && <Notice tone="ok">{OK[sp.ok]}</Notice>}
+      {sp.ok === "preparation" && <Notice tone="ok">Préparation de sortie enregistrée.</Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
       <div className="mb-6 flex flex-wrap gap-2 text-sm" data-er-head>
         <Badge tone={TRIAGE[v.triage].tone}>{TRIAGE[v.triage].label}</Badge>
@@ -70,6 +74,21 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </div>
 
       <div className="flex flex-col gap-6">
+        {clinical && (open || preparation || discharge?.error) && <section id="sortie"><Card title="Préparation de la sortie">
+          {discharge?.error ? <Notice tone="danger">Préparation indisponible.</Notice>
+            : open ? <form action={prepareDischarge.bind(null, id, preparation?.updated_at ?? null)} className="grid gap-3 sm:grid-cols-2">
+              <Field label="Consignes transmises ou à transmettre" className="sm:col-span-2"><Textarea name="instructions" required minLength={3} maxLength={1500} defaultValue={preparation?.instructions} /></Field>
+              <Field label="Rendez-vous de suivi"><Input name="appointment" maxLength={300} defaultValue={preparation?.appointment ?? ""} /></Field>
+              <Field label="Organisation du transport"><Input name="transport" maxLength={300} defaultValue={preparation?.transport ?? ""} /></Field>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="documents" defaultChecked={preparation?.documents_ready} /> Documents préparés</label>
+              <div><Submit>Enregistrer la préparation</Submit></div>
+            </form> : preparation && <dl className="space-y-1 text-sm">
+              <dt className="font-semibold">Consignes</dt><dd className="whitespace-pre-wrap">{preparation.instructions}</dd>
+              <dt className="font-semibold">Rendez-vous</dt><dd>{preparation.appointment ?? "—"}</dd>
+              <dt className="font-semibold">Transport</dt><dd>{preparation.transport ?? "—"}</dd>
+              <dt className="font-semibold">Documents</dt><dd>{preparation.documents_ready ? "Préparés" : "À préparer"}</dd>
+            </dl>}
+        </Card></section>}
         {clinical && v.departure_kind && <Card title={ER_DEPARTURE[v.departure_kind]}>
           <p className="whitespace-pre-wrap text-sm">{v.departure_note}</p>
         </Card>}

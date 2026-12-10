@@ -27,3 +27,14 @@ export async function logDischargeContact(visit: string, task: string, form: For
   });
   back(visit, error);
 }
+
+export async function prepareDischarge(visit: string, version: string | null, form: FormData) {
+  await requireRole(CLINICAL);
+  const db = await createClient();
+  const { error } = await db.rpc("save_er_discharge_preparation", {
+    p_visit: visit, p_version: version, p_documents: form.get("documents") === "on",
+    p_instructions: str(form.get("instructions")), p_appointment: str(form.get("appointment")),
+    p_transport: str(form.get("transport")),
+  });
+  redirect(`/urgences/${visit}?${error ? `erreur=${encodeURIComponent(error.message)}` : "ok=preparation"}#sortie`);
+}
