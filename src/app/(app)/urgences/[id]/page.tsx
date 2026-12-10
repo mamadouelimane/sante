@@ -4,17 +4,21 @@ import { Badge, Card, Field, Input, LinkButton, Notice, PageHeader, Select } fro
 import { Submit } from "@/components/submit";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
-import { age, dateTimeFr, fullName, minutesSince, timeFr } from "@/lib/format";
+import { age, dateFr, dateTimeFr, fullName, minutesSince, timeFr, todayISO } from "@/lib/format";
 import { ER_STATUS, TRIAGE } from "@/lib/labels";
 import { vitalsLine } from "@/lib/er-scores";
 import { ER_ROLES } from "@/lib/types";
 import { verifyEmergencyIdentity } from "../actions";
 import { PATHWAYS, REEVAL } from "@/lib/er-pathways";
 import { activatePathway, closePathway, pathwayStep } from "../pathway-actions";
+import { addDischargeFollowup, logDischargeContact } from "../suivi/actions";
 
 export const metadata = { title: "Passage aux urgences" };
 export const dynamic = "force-dynamic";
-const OK: Record<string, string> = { identite: "Identité vérifiée sur le dossier existant.", filiere: "Filière activée : le chronomètre est lancé.", etape: "Étape tracée.", close: "Filière close." };
+const OK: Record<string, string> = { suivi: "Suivi enregistré.", identite: "Identité vérifiée sur le dossier existant.", filiere: "Filière activée : le chronomètre est lancé.", etape: "Étape tracée.", close: "Filière close." };
+const FOLLOWUP_OUTCOMES: Record<string, string> = {
+  resultat_attendu: "Résultat encore attendu", injoignable: "Contact injoignable", joint: "Personne jointe", suivi_termine: "Suivi terminé",
+};
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const staff = await requireRole(["admin", "medecin", "infirmier", "accueil", "direction"]);
@@ -33,6 +37,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     .select("id, event, previous_triage, triage, suggested_triage, vitals, recorded_at, author:profiles(full_name)")
     .eq("er_visit_id", id).order("recorded_at", { ascending: false }).limit(50) : null;
   const doctor = can(staff, ["admin", "medecin"]);
+  const [followups, assignees] = clinical ? await Promise.all([
+    supabase.from("er_discharge_followups")
+      .select("id, subject, assigned_to, due_on, closed_at, contacts:er_discharge_contacts(id,outcome,note,noted_at)")
+      .eq("visit_id", id).order("due_on"),
+    supabase.from("profiles").select("id, full_name").eq("clinic_id", staff.clinic_id)
+      .eq("active", true).in("role", ["admin", "medecin", "infirmier"]).order("full_name"),
+  ]) : [null, null];
+  const assigneeNames = new Map((assignees?.data ?? []).map((person) => [person.id, person.full_name]));
+  const today = todayISO();
   const open = v.status !== "sorti";
   const lastEval = v.reevaluated_at ?? v.arrived_at;
   const reevalLate = open && minutesSince(lastEval) > REEVAL[v.triage];
@@ -57,6 +70,32 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </div>
 
       <div className="flex flex-col gap-6">
+        {clinical && <section id="suivi"><Card title="Suivi des résultats et actions après passage"
+          actions={<Link className="text-primary underline" href="/urgences/suivi">Mes suivis</Link>}>
+          {(followups?.error || assignees?.error) && <Notice tone="danger">Une partie du suivi est indisponible.</Notice>}
+          <ul className="divide-y divide-line">{(followups?.data ?? []).map((task) => <li key={task.id} className="space-y-2 py-3 text-sm">
+            <p><strong>{task.subject}</strong> · {assigneeNames.get(task.assigned_to) ?? "Responsable indisponible"} · {dateFr(task.due_on)}
+              {" "}<Badge tone={task.closed_at ? "ok" : task.due_on < today ? "danger" : "neutral"}>{task.closed_at ? "Terminé" : task.due_on < today ? "En retard" : "Ouvert"}</Badge></p>
+            <ol className="space-y-1">{[...task.contacts].sort((a, b) => b.noted_at.localeCompare(a.noted_at)).map((contact) =>
+              <li key={contact.id}>{dateTimeFr(contact.noted_at)} · {FOLLOWUP_OUTCOMES[contact.outcome]} · {contact.note}</li>)}</ol>
+            {!task.closed_at && (task.assigned_to === staff.id || can(staff, ["admin"])) &&
+              <form action={logDischargeContact.bind(null, id, task.id)} className="flex flex-wrap items-end gap-2">
+                <Field label="Suite donnée"><Select name="outcome">{Object.entries(FOLLOWUP_OUTCOMES).map(([key, label]) =>
+                  <option key={key} value={key}>{label}</option>)}</Select></Field>
+                <Field label="Compte rendu"><Input name="note" required minLength={3} maxLength={500} /></Field>
+                <Submit variant="secondary">Consigner</Submit>
+              </form>}
+          </li>)}</ul>
+          {!assignees?.error && <form action={addDischargeFollowup.bind(null, id)} className="mt-3 flex flex-wrap items-end gap-2">
+            <Field label="Résultat ou action attendue"><Input name="subject" required minLength={3} maxLength={250} /></Field>
+            <Field label="Responsable"><Select name="assigned" required defaultValue="">
+              <option value="" disabled>Choisir</option>
+              {(assignees?.data ?? []).map((person) => <option key={person.id} value={person.id}>{person.full_name}</option>)}
+            </Select></Field>
+            <Field label="Échéance"><Input type="date" name="due" required min={today} /></Field>
+            <Submit>Attribuer le suivi</Submit>
+          </form>}
+        </Card></section>}
         {identityError && <Notice tone="danger">Vérification de l’identité indisponible.</Notice>}
         {identity && !identity.verified_at && <Card title="Identité provisoire">
           <form action={verifyEmergencyIdentity.bind(null, id)} className="flex flex-wrap items-end gap-3">
