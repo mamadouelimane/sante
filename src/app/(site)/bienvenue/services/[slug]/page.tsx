@@ -13,20 +13,25 @@ export async function generateMetadata({ params }: Props) {
 }
 
 export default async function Page({ params }: Props) {
-  const service = await servicePresentation((await params).slug);
+  const { slug } = await params;
+  const service = await servicePresentation(slug);
   if (!service) notFound();
   const { name, description, services, diagnostics, hours, head, location, contact, updatedAt, pole } = service;
   const urgent = service.departmentCode === "URG" || service.departmentCode === "URP";
+  const photo = slug === "ophtalmologie" || slug === "neurologie" ? slug
+    : pole?.key === "mere" ? "maternite"
+    : service.departmentCode === "LAB" || service.departmentCode === "ANP" ? "laboratoire"
+    : pole?.key === "admin" || pole?.key === "soutien" ? "accueil" : "consultation";
   const appointment = pole && ["medecine", "chirurgie", "mere", "plateau", "publique"].includes(pole.key);
 
   return (
     <>
-      <ServiceHospitalHero title={name} description={description} color={pole?.color}
+      <ServiceHospitalHero title={name} description={description} color={pole?.color} photo={`/hopital/${photo}.webp`}
         icon={<PoleMark letter={pole?.letter ?? name[0]} color={pole?.color ?? "#318f9c"} size={84} />}
         breadcrumb={<><Link href="/bienvenue#poles">Pôles et services</Link>{pole && <> <span aria-hidden>/</span> {pole.name}</>}</>}>
         <div className="hero-actions">
-          <a href="#horaires" className="btn service-primary">Voir les horaires</a>
-          {appointment && <Link className="btn service-secondary" href={`/premier-rendez-vous?pole=${pole.key}#services`}>Préparer un rendez-vous</Link>}
+          {appointment && <Link className="btn service-primary" href={`/premier-rendez-vous?service=${slug}`}>Préparer un rendez-vous</Link>}
+          <a href="#horaires" className="btn service-secondary">Voir les horaires</a>
         </div>
       </ServiceHospitalHero>
       <section className="section">
