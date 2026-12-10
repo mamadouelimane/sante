@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { serviceHref } from "@/lib/public-services";
 import { PoleMark } from "@/components/site/chrome";
-import { HOSPITAL, JOURNEY, MODULES, POLES } from "@/lib/ecosystem";
+import { JOURNEY, POLES } from "@/lib/ecosystem";
 
 export const metadata = {
   title: { absolute: "Hôpital Excellence — Soigner chaque patient, de l'accueil au retour chez soi" },
@@ -19,13 +20,6 @@ const DIRECTION: Record<string, [number, string]> = {
   medecine: [-90, "à gauche"], chirurgie: [-45, "à gauche"], mere: [0, "tout droit"], plateau: [90, "à droite"],
   publique: [45, "à droite"], admin: [0, "tout droit, 1er étage"],
 };
-
-const DOORS = [
-  { c: "#C2407D", title: "Je suis patient", text: "Mes rendez-vous, mes résultats, mes ordonnances et mes factures, avec paiement par Wave ou Orange Money.", cta: "Ouvrir mon espace", href: "/portail" },
-  { c: "#12324A", title: "Je suis soignant ou agent", text: "Le dossier du patient, les soins, la pharmacie, la caisse et la gestion, selon votre métier.", cta: "Choisir mon service", href: "/acces" },
-  { c: "#0B7A7A", title: "Je suis agent communautaire", text: "Mes visites à domicile, même sans réseau, et les références vers l'hôpital.", cta: "Ouvrir l'application", href: "/asc" },
-  { c: "#9A6500", title: "Je découvre la plateforme", text: "Les 12 applications métier et les parcours de chaque profession, en un coup d'œil.", cta: "Voir les modules", href: "/modules" },
-];
 
 const PROMISES = [
   { c: "#1F6FB2", title: "Un seul dossier", text: "Vos allergies, traitements et résultats vous suivent dans chaque service : vous n'avez pas à tout répéter." },
@@ -70,21 +64,6 @@ export default function Page() {
         </div>
       </section>
 
-      <section className="section" style={{ paddingTop: 0 }} aria-labelledby="portes">
-        <div className="site-wrap">
-          <div className="section-head"><h2 id="portes">Par où voulez-vous entrer ?</h2></div>
-          <div className="doors">
-            {DOORS.map((d) => (
-              <Link key={d.title} href={d.href} className="door" style={{ "--c": d.c } as React.CSSProperties}>
-                <h3>{d.title}</h3>
-                <p>{d.text}</p>
-                <span>{d.cta}</span>
-              </Link>
-            ))}
-          </div>
-        </div>
-      </section>
-
       <section id="parcours" className="section journey" aria-labelledby="parcours-titre">
         <div className="site-wrap">
           <div className="section-head">
@@ -109,7 +88,10 @@ export default function Page() {
                 <PoleMark letter={p.letter} color={p.color} size={48} />
                 <h3>{p.name}</h3>
                 <p className="where">{p.where}, {p.services.length} services</p>
-                <ul>{p.services.map((s) => <li key={s}>{s}</li>)}</ul>
+                <ul>{p.services.map((service) => {
+                  const href = serviceHref(service);
+                  return <li key={service}>{href ? <Link href={href}>{service}</Link> : service}</li>;
+                })}</ul>
               </div>
             ))}
           </div>
@@ -130,20 +112,6 @@ export default function Page() {
         </div>
       </section>
 
-      <section className="section" style={{ paddingTop: 0 }}>
-        <div className="site-wrap">
-          <div className="cta-band">
-            <div>
-              <h2>Professionnels de santé : {MODULES.length} applications, un seul hôpital</h2>
-              <p>De l&apos;accueil au pilotage, chaque métier de l&apos;{HOSPITAL.name} a son application, reliée au même dossier patient.</p>
-            </div>
-            <div className="hero-actions" style={{ marginTop: 0 }}>
-              <Link href="/modules" className="btn btn-ink">Découvrir les modules</Link>
-              <Link href="/connexion" className="btn btn-line">Se connecter</Link>
-            </div>
-          </div>
-        </div>
-      </section>
     </>
   );
 }

@@ -27,7 +27,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <Field label="Mot de passe"><Input name="password" type="password" required autoComplete="current-password" /></Field>
         <Button type="submit">Se connecter</Button>
       </form>
-      <p className="mt-4 text-sm"><Link href="/acces" className="font-semibold text-primary">Se connecter depuis la page de son service</Link></p>
+      <p className="mt-4 text-sm"><Link href="/espace-professionnel" className="font-semibold text-primary">Retour à l’espace professionnel</Link></p>
       <p className="mt-2 text-sm text-muted" data-forgot>Mot de passe oublié ? Demandez à l&apos;administrateur de votre établissement un nouveau lien d&apos;activation : vous choisirez vous-même un nouveau mot de passe.</p>
       {open && (
         <p className="mt-5 text-center text-sm text-muted">

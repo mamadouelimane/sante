@@ -127,7 +127,7 @@
 /* Pied de page */
 .site-footer { background: var(--navy); color: #fff; padding: 56px 0 64px; }
 .site-footer .site-logo b, .site-footer .site-logo small { color: #fff; }
-.site-footer-grid { display: grid; grid-template-columns: 1.4fr 1fr 1fr 1.2fr; gap: 40px; }
+.site-footer-grid { display: grid; grid-template-columns: 1.4fr 1fr 1.2fr; gap: 40px; }
 .site-footer h2 { font-size: 1.125rem; margin-bottom: 12px; color: #fff; }
 .site-footer ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; color: #c9d6de; font-size: 0.9375rem; }
 .site-footer a { text-decoration: none; }
@@ -270,3 +270,6 @@
   .acc-card { margin-top: 0; order: -1; }
   .acc-band-row { align-items: flex-start; }
 }
+
+.dir-entry li a { text-decoration: underline; text-underline-offset: 0.2em; }
+.dir-entry li a:hover, .dir-entry li a:focus-visible { color: #fff; }
