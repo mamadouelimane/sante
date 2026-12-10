@@ -1,16 +1,17 @@
 import Link from "next/link";
 import { Badge, Notice, PageHeader } from "@/components/ui";
 import { AutoRefresh } from "@/components/auto-refresh";
-import { requireRole } from "@/lib/session";
+import { can, requireRole } from "@/lib/session";
+import { CLINICAL } from "@/lib/types";
 import { createClient } from "@/lib/supabase/server";
-import { fullName } from "@/lib/format";
+import { dateTimeFr, fullName } from "@/lib/format";
 import { DEVICE } from "@/lib/care-safety";
 import { VENT, gcs, icuAssess, map, type IcuObs } from "@/lib/icu";
 
 export const dynamic = "force-dynamic";
 type A = { id: string; admitted_at: string; ward: { name: string } | null; bed: { room: string | null; number: string | null } | null;
   patient: { first_name: string; last_name: string; file_number: string; birth_date: string | null } | null };
-const OBS = "admission_id, observed_at, gcs_e, gcs_v, gcs_m, rass, sys, dia, hr, spo2, temp, rr, vent_mode, fio2, peep, glycemia, intake_ml, output_ml, urine_ml";
+const OBS = "admission_id, observed_at, gcs_e, gcs_v, gcs_m, rass, sys, dia, hr, spo2, temp, rr, vent_mode, fio2, peep, glycemia, intake_ml, output_ml, urine_ml, author:profiles!icu_obs_observed_by_fkey(full_name)";
 const ago = (d: string) => { const m = Math.round((Date.now() - +new Date(d)) / 60_000); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`; };
 const days = (d: string) => Math.floor((Date.now() - +new Date(d)) / 86_400_000);
 
@@ -19,7 +20,7 @@ const days = (d: string) => Math.floor((Date.now() - +new Date(d)) / 86_400_000)
  * hémodynamique (PAM, amines), dispositifs invasifs et leur ancienneté, bilan entrées-sorties des 24 h, alertes, fiche du jour faite ou non.
  */
 export default async function Page() {
-  await requireRole(["admin", "medecin", "infirmier", "direction", "qualite"]);
+  const staff = await requireRole(["admin", "medecin", "infirmier", "direction", "qualite"]);
   const supabase = await createClient();
   const since = new Date(Date.now() - 24 * 3600_000).toISOString(), today = new Date().toISOString().slice(0, 10);
   const { data: rea } = await supabase.from("wards").select("id").eq("kind", "reanimation").eq("active", true);
@@ -36,7 +37,7 @@ export default async function Page() {
     supabase.from("vitals").select("admission_id, weight, taken_at").in("admission_id", ids).not("weight", "is", null).order("taken_at", { ascending: false }),
   ]) : [{ data: [] }, { data: [] }, { data: [] }, { data: [] }, { data: [] }];
   const group = <T extends { admission_id: string }>(rows: T[] | null) => { const m = new Map<string, T[]>(); for (const r of rows ?? []) m.set(r.admission_id, [...(m.get(r.admission_id) ?? []), r]); return m; };
-  const O = group(obsRaw as (IcuObs & { admission_id: string })[]), Dd = group(dayRaw as { admission_id: string; day: string; sofa: number | null; ventilated: boolean | null; cardio: number | null }[]);
+  const O = group(obsRaw as unknown as (IcuObs & { admission_id: string; author: { full_name: string } | null })[]), Dd = group(dayRaw as { admission_id: string; day: string; sofa: number | null; ventilated: boolean | null; cardio: number | null }[]);
   const Dv = group(devRaw as { admission_id: string; kind: string; inserted_at: string }[]), F = group(fluids as { admission_id: string; direction: string; volume_ml: number }[]);
   const W = new Map<string, number>(); for (const w of (weights ?? []) as { admission_id: string; weight: number }[]) if (!W.has(w.admission_id)) W.set(w.admission_id, Number(w.weight));
   const cards = adms.map((a) => {
@@ -70,12 +71,15 @@ export default async function Page() {
                     <dt className="text-muted">Hémodynamique</dt><dd>{map(last) ? `PAM ${map(last)}` : "—"}{last.hr ? ` · FC ${last.hr}` : ""}{(d0?.cardio ?? 0) >= 2 ? " · amines" : ""}</dd>
                     <dt className="text-muted">Neurologie</dt><dd>{gcs(last) ? `Glasgow ${gcs(last)}` : "—"}{last.rass !== null ? ` · RASS ${last.rass}` : ""}</dd>
                     <dt className="text-muted">Bilan 24 h</dt><dd data-bilan>{net > 0 ? "+" : ""}{net} ml</dd>
-                    <dt className="text-muted">Dernière mesure</dt><dd>il y a {ago(last.observed_at)}</dd>
+                    <dt className="text-muted">Dernière mesure</dt><dd>{dateTimeFr(last.observed_at)} · il y a {ago(last.observed_at)}{last.author && ` · ${last.author.full_name}`}</dd>
                   </dl>) : <p className="mt-2 text-sm text-warn">Aucune surveillance depuis 24 h.</p>}
                 {devices.length > 0 && <p className="mt-2 text-xs" data-dispositifs>{devices.map((d) => { const n = days(d.inserted_at), max = DEVICE[d.kind]?.maxDays;
                   return <span key={d.kind + d.inserted_at} className={`mr-2 ${max && n >= max ? "font-semibold text-danger" : ""}`}>{DEVICE[d.kind]?.label ?? d.kind} J{n}</span>; })}</p>}
                 {alerts.length > 0 && <ul className="mt-2 text-sm" data-alertes>{alerts.map((z, i) => <li key={i} className={z.level === "danger" ? "font-semibold text-danger" : "text-warn"}>{z.text}</li>)}</ul>}
-                <p className="mt-2 text-xs"><Link className="text-primary" href={`/admissions/${a.id}/reanimation/pancarte`}>Pancarte horaire</Link></p>
+                <p className="mt-2 flex flex-wrap gap-3 text-xs">
+                  <Link className="text-primary" href={`/admissions/${a.id}/reanimation/pancarte`}>Pancarte horaire</Link>
+                  {can(staff, CLINICAL) && <Link className="text-primary" href={`/lits/transferts?rea=${a.id}`}>Préparer le transfert</Link>}
+                </p>
               </article>);
           })}
         </div>)}
