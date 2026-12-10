@@ -11,6 +11,7 @@ do $$
 declare
   event_id uuid := '00994207-0000-4000-8000-000000000003';
   happened_at timestamptz := now()-interval '30 minutes';
+  offline_entry uuid := '00994207-0000-4000-8000-000000000004';
 begin
   if recover_crisis_paper_entry(event_id,'ABCDEF123456-01',happened_at,'action','Zone ouverte') <> 'importe' then
     raise exception 'Première saisie non importée';
@@ -29,6 +30,18 @@ begin
     raise exception 'Horodatage futur importé' using errcode='23514';
   exception when raise_exception then
     if sqlerrm <> 'Horodatage hors de la période admise pour cette crise' then raise; end if;
+  end;
+  if sync_crisis_offline_entry(event_id,offline_entry,happened_at,'info','Renfort arrivé') <> 'importe' then
+    raise exception 'Saisie hors connexion non importée';
+  end if;
+  if sync_crisis_offline_entry(event_id,offline_entry,happened_at,'info','Renfort arrivé') <> 'doublon' then
+    raise exception 'Nouvel envoi hors connexion non reconnu';
+  end if;
+  begin
+    perform sync_crisis_offline_entry(event_id,offline_entry,happened_at,'info','Texte différent');
+    raise exception 'Identifiant hors connexion réutilisé' using errcode='23514';
+  exception when raise_exception then
+    if sqlerrm <> 'Identifiant déjà associé à une autre saisie' then raise; end if;
   end;
 end $$;
 rollback;

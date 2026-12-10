@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr, fullName } from "@/lib/format";
 import { MCI_KIND, START } from "@/lib/mci";
 import { declare, endPlan, recall, registerVictim, retriage, saveTemporaryZone } from "./actions";
+import { PrepareCrisisOffline } from "./prepare-offline";
 
 export const metadata = { title: "Plan blanc" };
 const OK: Record<string, string> = { zone: "Capacité de la zone enregistrée.", declenche: "Plan blanc déclenché : tout le personnel connecté en est informé.", victime: "Victime enregistrée et inscrite aux urgences.", retri: "Catégorie mise à jour.", rappel: "Rappel du personnel mis à jour.", leve: "Plan blanc levé." };
@@ -71,6 +72,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <p>{ev.title}{ev.location ? ` · ${ev.location}` : ""} · déclenché le {dateTimeFr(ev.declared_at)}{ev.expected_victims ? ` · ${ev.expected_victims} victimes annoncées` : ""}</p>
       </div>
       {(canLead || canTriage) && <Link className="mb-4 inline-block text-primary underline" href="/urgences/plan-blanc/secours">Fiche de secours et reprise papier</Link>}
+      {(canLead || canTriage) && <PrepareCrisisOffline context={{ eventId: ev.id, eventCode: ev.code, clinicId: staff.clinic_id, authorId: staff.id }} />}
       {sp.ok && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <div className="mb-6 grid gap-3 sm:grid-cols-5" data-compteurs>
