@@ -17,6 +17,25 @@ async function recordVitals(supabase: Awaited<ReturnType<typeof createClient>>, 
 
 const err = (m: string): never => redirect(`/urgences?erreur=${encodeURIComponent(m)}`);
 
+export async function updateBoardingPlan(id: string, version: string | null, form: FormData) {
+  await requireRole(CLINICAL);
+  const { error } = await (await createClient()).rpc("save_er_boarding_plan", {
+    p_visit: id, p_version: version, p_assigned: str(form.get("assigned")), p_block: str(form.get("block")),
+    p_surveillance: str(form.get("surveillance")), p_minutes: Number(form.get("minutes")),
+  });
+  redirect(`/urgences/${id}?${error ? `erreur=${encodeURIComponent(error.message)}` : "ok=aval"}#attente-lit`);
+}
+
+export async function requestWardTransport(visit: string, form: FormData) {
+  await requireRole(CLINICAL);
+  const { error } = await (await createClient()).rpc("request_er_porter", {
+    p_visit: visit, p_mode: str(form.get("mode")), p_priority: str(form.get("priority")),
+    p_isolation: form.get("isolation") === "on", p_oxygen: form.get("oxygen") === "on",
+  });
+  revalidatePath("/brancardage");
+  redirect(`/urgences/${visit}?${error ? `erreur=${encodeURIComponent(error.message)}` : "ok=transport"}#transport`);
+}
+
 /** Enregistre une arrivée aux urgences : patient connu, ou identité minimale (patient non identifié possible). */
 export async function registerArrival(f: FormData) {
   const staff = await requireRole(ER_ROLES);

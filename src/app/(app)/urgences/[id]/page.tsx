@@ -1,17 +1,17 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Badge, Card, Field, Input, LinkButton, Notice, PageHeader, Select } from "@/components/ui";
+import { Badge, Card, Field, Input, LinkButton, Notice, PageHeader, Select, Textarea } from "@/components/ui";
 import { Submit } from "@/components/submit";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { age, dateFr, dateTimeFr, fullName, minutesSince, timeFr, todayISO } from "@/lib/format";
-import { ER_DEPARTURE, ER_STATUS, TRIAGE } from "@/lib/labels";
+import { ER_BOARDING_BLOCK, ER_DEPARTURE, ER_STATUS, TRIAGE } from "@/lib/labels";
 import { vitalsLine } from "@/lib/er-scores";
 import { ER_ROLES } from "@/lib/types";
-import { verifyEmergencyIdentity } from "../actions";
+import { requestWardTransport, updateBoardingPlan, verifyEmergencyIdentity } from "../actions";
 import { PATHWAYS, REEVAL } from "@/lib/er-pathways";
 import { activatePathway, closePathway, pathwayStep } from "../pathway-actions";
-import { addDischargeFollowup, logDischargeContact } from "../suivi/actions";
+import { addDischargeFollowup, logDischargeContact, prepareDischarge } from "../suivi/actions";
 
 export const metadata = { title: "Passage aux urgences" };
 export const dynamic = "force-dynamic";
@@ -37,6 +37,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     .select("id, event, previous_triage, triage, suggested_triage, vitals, recorded_at, author:profiles(full_name)")
     .eq("er_visit_id", id).order("recorded_at", { ascending: false }).limit(50) : null;
   const doctor = can(staff, ["admin", "medecin"]);
+  const handoffPending = v.ward_handoff_started_at && !v.ward_handoff_received_at;
+  const transport = clinical && v.ward_handoff_started_at ? await supabase.from("porter_requests")
+    .select("status, to_location, requested_at, arrived_at").eq("er_visit_id", id)
+    .neq("status", "annulee").maybeSingle() : null;
   const [followups, assignees] = clinical ? await Promise.all([
     supabase.from("er_discharge_followups")
       .select("id, subject, assigned_to, due_on, closed_at, contacts:er_discharge_contacts(id,outcome,note,noted_at)")
@@ -47,6 +51,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const assigneeNames = new Map((assignees?.data ?? []).map((person) => [person.id, person.full_name]));
   const today = todayISO();
   const open = v.status !== "sorti";
+  const discharge = clinical ? await supabase.from("er_discharge_preparations")
+    .select("documents_ready, instructions, appointment, transport, updated_at").eq("visit_id", id).maybeSingle() : null;
+  const preparation = discharge?.data;
+  const waitingForWard = clinical && v.decision_at && (open || (v.ward_handoff_started_at && !v.ward_handoff_received_at));
+  const boarding = waitingForWard ? await supabase.from("er_boarding_plans")
+    .select("assigned_to, block_reason, surveillance, review_at, updated_at").eq("visit_id", id).maybeSingle() : null;
+  const boardingPlan = boarding?.data;
   const lastEval = v.reevaluated_at ?? v.arrived_at;
   const reevalLate = open && minutesSince(lastEval) > REEVAL[v.triage];
   const used = new Set((paths ?? []).map((w) => w.kind));
@@ -58,6 +69,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           {v.admission_id && <LinkButton variant="secondary" href={`/admissions/${v.admission_id}`}>Séjour lié</LinkButton>}
           {can(staff, ["admin", "accueil"]) && <LinkButton variant="secondary" href={`/caisse/encaisser?patient=${p.id}`}>Compte financier</LinkButton>}</>} />
       {sp.ok && OK[sp.ok] && <Notice tone="ok">{OK[sp.ok]}</Notice>}
+      {sp.ok === "preparation" && <Notice tone="ok">Préparation de sortie enregistrée.</Notice>}
+      {sp.ok === "aval" && <Notice tone="ok">Plan d’attente enregistré.</Notice>}
+      {sp.ok === "transport" && <Notice tone="ok">Demande envoyée au brancardage.</Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
       <div className="mb-6 flex flex-wrap gap-2 text-sm" data-er-head>
         <Badge tone={TRIAGE[v.triage].tone}>{TRIAGE[v.triage].label}</Badge>
@@ -70,6 +84,57 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </div>
 
       <div className="flex flex-col gap-6">
+        {clinical && (open || preparation || discharge?.error) && <section id="sortie"><Card title="Préparation de la sortie">
+          {discharge?.error ? <Notice tone="danger">Préparation indisponible.</Notice>
+            : open ? <form action={prepareDischarge.bind(null, id, preparation?.updated_at ?? null)} className="grid gap-3 sm:grid-cols-2">
+              <Field label="Consignes transmises ou à transmettre" className="sm:col-span-2"><Textarea name="instructions" required minLength={3} maxLength={1500} defaultValue={preparation?.instructions} /></Field>
+              <Field label="Rendez-vous de suivi"><Input name="appointment" maxLength={300} defaultValue={preparation?.appointment ?? ""} /></Field>
+              <Field label="Organisation du transport"><Input name="transport" maxLength={300} defaultValue={preparation?.transport ?? ""} /></Field>
+              <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="documents" defaultChecked={preparation?.documents_ready} /> Documents préparés</label>
+              <div><Submit>Enregistrer la préparation</Submit></div>
+            </form> : preparation && <dl className="space-y-1 text-sm">
+              <dt className="font-semibold">Consignes</dt><dd className="whitespace-pre-wrap">{preparation.instructions}</dd>
+              <dt className="font-semibold">Rendez-vous</dt><dd>{preparation.appointment ?? "—"}</dd>
+              <dt className="font-semibold">Transport</dt><dd>{preparation.transport ?? "—"}</dd>
+              <dt className="font-semibold">Documents</dt><dd>{preparation.documents_ready ? "Préparés" : "À préparer"}</dd>
+            </dl>}
+        </Card></section>}
+        {waitingForWard && <section id="attente-lit"><Card title="Coordination de l’attente du lit">
+          {boarding?.error ? <Notice tone="danger">Plan d’attente indisponible.</Notice> : <>
+            {boardingPlan && <p className="mb-3 text-sm">
+              {ER_BOARDING_BLOCK[boardingPlan.block_reason]} · Réévaluation prévue le {dateTimeFr(boardingPlan.review_at)}
+            </p>}
+            <form action={updateBoardingPlan.bind(null, id, boardingPlan?.updated_at ?? null)} className="flex flex-wrap items-end gap-3">
+              <Field label="Responsable"><Select name="assigned" required defaultValue={boardingPlan?.assigned_to ?? staff.id}>
+                {(assignees?.data ?? []).map((person) => <option key={person.id} value={person.id}>{person.full_name}</option>)}
+              </Select></Field>
+              <Field label="Motif du blocage"><Select name="block" required defaultValue={boardingPlan?.block_reason ?? ""}>
+                <option value="" disabled>Choisir</option>
+                {Object.entries(ER_BOARDING_BLOCK).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </Select></Field>
+              <Field label="Surveillance attendue"><Input name="surveillance" minLength={3} maxLength={500} required defaultValue={boardingPlan?.surveillance} /></Field>
+              <Field label="Prochaine réévaluation dans (minutes)"><Input name="minutes" type="number" min={1} max={1440} required /></Field>
+              <Submit>Enregistrer le plan</Submit>
+            </form>
+          </>}
+        </Card></section>}
+        {transport && <section id="transport"><Card title="Transport vers l’unité"
+          actions={<Link className="text-primary underline" href="/brancardage">Brancardage</Link>}>
+          {transport.error ? <Notice tone="danger">Suivi du transport indisponible.</Notice> : transport.data ? (
+            <p className="text-sm">{transport.data.to_location} · {
+              ({ demande: "Demandé", prise_en_charge: "Pris en charge", arrivee: "Arrivée signalée" } as Record<string, string>)[transport.data.status]
+            } · {dateTimeFr(transport.data.arrived_at ?? transport.data.requested_at)}</p>
+          ) : handoffPending && <form action={requestWardTransport.bind(null, id)} className="flex flex-wrap items-end gap-3">
+            <Field label="Mode"><Select name="mode" defaultValue="" required>
+              <option value="" disabled>Choisir</option><option value="brancard">Brancard</option>
+              <option value="lit">Lit</option><option value="fauteuil">Fauteuil</option><option value="a_pied">À pied</option>
+            </Select></Field>
+            <Field label="Priorité"><Select name="priority"><option value="normale">Normale</option><option value="urgente">Urgente</option></Select></Field>
+            <label className="text-sm"><input type="checkbox" name="isolation" /> Isolement</label>
+            <label className="text-sm"><input type="checkbox" name="oxygen" /> Oxygène</label>
+            <Submit>Demander le brancardage</Submit>
+          </form>}
+        </Card></section>}
         {clinical && v.departure_kind && <Card title={ER_DEPARTURE[v.departure_kind]}>
           <p className="whitespace-pre-wrap text-sm">{v.departure_note}</p>
         </Card>}
