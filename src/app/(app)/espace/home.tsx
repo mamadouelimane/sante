@@ -58,7 +58,10 @@ export async function WorkspaceHome({ wsKey, refused }: { wsKey?: string; refuse
           <h1 className="font-[family-name:var(--font-display)] text-2xl font-bold">{title}</h1>
           {door && <p className="mt-0.5 text-sm text-ink-2">{door.lead}</p>}
         </div>
-        <Actions />
+        <div className="grid gap-2">
+          <Actions />
+          {staff.department_id && <Link className="text-sm font-semibold text-primary" href={`/services/${staff.department_id}/accueil`}>Accueil de mon département</Link>}
+        </div>
       </div>
     </div>
   );

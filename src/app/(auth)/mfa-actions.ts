@@ -2,6 +2,7 @@
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { passwordProblem } from "@/lib/password";
+import { staffDestination, verificationUrl } from "@/lib/staff-login-path";
 
 export type EnrollState = { factorId?: string; qr?: string; secret?: string; error?: string; done?: boolean };
 
@@ -31,8 +32,8 @@ export async function verifyMfa(f: FormData) {
   const factor = data?.totp?.[0];
   if (!factor) redirect("/compte/securite");
   const { error } = await supabase.auth.mfa.challengeAndVerify({ factorId: factor.id, code });
-  if (error) redirect("/connexion/verification?erreur=1");
-  redirect("/espace");
+  if (error) redirect(verificationUrl(f.get("service"), f.get("espace"), true));
+  redirect(staffDestination(f.get("service"), f.get("espace")));
 }
 
 export async function removeTotp(factorId: string) {

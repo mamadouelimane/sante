@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { serviceHref } from "@/lib/public-services";
+import { publishedServices } from "@/lib/service-catalog";
+import { publicServices, slugOf, serviceHref } from "@/lib/public-services";
 import { PoleMark } from "@/components/site/chrome";
 import { JOURNEY, POLES } from "@/lib/ecosystem";
 
@@ -30,7 +31,10 @@ const PROMISES = [
   { c: "#5A4AA6", title: "Vos données protégées", text: "Chaque consultation de votre dossier est tracée, et vous décidez du partage de vos données." },
 ];
 
-export default function Page() {
+export default async function Page() {
+  const published = await publishedServices();
+  const additions = published.filter(({ slug }) => !publicServices.has(slug));
+  const displayNames = new Map(published.map(({ slug, name }) => [slug, name]));
   const urgent = POLES[0];
   const rows = POLES.filter((p) => DIRECTION[p.key]);
   return (
@@ -90,10 +94,15 @@ export default function Page() {
                 <p className="where">{p.where}, {p.services.length} services</p>
                 <ul>{p.services.map((service) => {
                   const href = serviceHref(service);
-                  return <li key={service}>{href ? <Link href={href}>{service}</Link> : service}</li>;
+                  return <li key={service}>{href ? <Link href={href}>{displayNames.get(slugOf(service)) ?? service}</Link> : service}</li>;
                 })}</ul>
               </div>
             ))}
+            {additions.length > 0 && <div className="dir-entry">
+              <PoleMark letter="+" color="#318f9c" size={48} />
+              <h3>Autres services</h3>
+              <ul>{additions.map(({ slug, name }) => <li key={slug}><Link href={`/bienvenue/services/${slug}`}>{name}</Link></li>)}</ul>
+            </div>}
           </div>
         </div>
       </section>

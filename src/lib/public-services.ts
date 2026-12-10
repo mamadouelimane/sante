@@ -54,9 +54,78 @@ const presentations: Partial<Record<ServiceName, Presentation>> = {
   "Médecine du travail": ["Prévention et suivi de la santé au travail.", ["Visites de santé au travail", "Évaluation des risques professionnels", "Conseils d’aménagement du poste"]],
   "Hygiène hospitalière": ["Prévention des infections associées aux soins.", ["Conseils d’hygiène", "Surveillance et prévention des infections", "Accompagnement des équipes"]],
   "Service social": ["Accompagnement des patients et des familles dans les démarches sociales liées aux soins.", ["Évaluation des besoins", "Aide aux démarches de couverture", "Coordination des aides au retour à domicile"]],
+  "Morgue": ["Accueil et accompagnement des familles dans les démarches liées au décès.", ["Information des familles", "Organisation de la remise du défunt", "Orientation pour les démarches administratives"]],
+  "Ambulances": ["Coordination des transports sanitaires avec les équipes de soins.", ["Transport organisé par l’hôpital", "Transfert entre établissements", "Orientation auprès de la régulation"]],
+  "Services techniques et biomédical": ["Entretien des installations et des équipements nécessaires aux soins.", ["Maintenance des équipements", "Sécurité des installations", "Remise en service du matériel"]],
+  "Restauration": ["Préparation et distribution des repas dans l’hôpital.", ["Repas des patients", "Régimes prescrits", "Information sur les repas et les allergies"]],
+  "Blanchisserie": ["Mise à disposition et entretien du linge hospitalier.", ["Collecte du linge utilisé", "Traitement du linge", "Distribution aux unités"]],
+  "Informatique médicale": ["Support des outils numériques utilisés pour le parcours patient.", ["Assistance aux outils de l’hôpital", "Continuité des applications", "Protection de l’information"]],
+  "Direction générale": ["Coordination des services et des projets de l’établissement.", ["Accueil des demandes institutionnelles", "Coordination des services", "Relations avec les partenaires"]],
+  "Finances et comptabilité": ["Gestion administrative et financière de l’établissement.", ["Information sur les démarches de facturation", "Coordination avec la caisse centrale", "Suivi administratif des règlements"]],
+  "Accueil, admissions et facturation": ["Orientation des visiteurs et accompagnement dans les formalités de prise en charge.", ["Information et orientation", "Admission et vérification des pièces", "Facturation et couverture"]],
+  "Ressources humaines": ["Accompagnement administratif des professionnels de l’établissement.", ["Information sur le recrutement", "Accueil des nouveaux agents", "Orientation des demandes de personnel"]],
+  "Qualité et gestion des risques": ["Amélioration des parcours et recueil des retours des patients et familles.", ["Réception des réclamations", "Suivi des retours d’expérience", "Amélioration de la sécurité des soins"]],
+
 };
 
-const slugOf = (name: string) => name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
+const departmentCodes = {
+  urgences: ["URG", "URP", "REA", "USIC", "ANE"],
+  medecine: ["CEX", "MI", "CAR", "PNE", "GAS", "NEP", "NEU", "END", "MIT", "DER", "RHU", "HEM", "ONC", "RTH", "PSY", "GER", "MPR"],
+  chirurgie: ["CGD", "ORT", "NCH", "URO", "CCV", "CPE", "CPL", "ORL", "OPH", "SMF", "ODO", "BLOC"],
+  mere: ["GYN", "NEO", "PED", "SMI"],
+  plateau: ["LAB", "ANP", "BTS", "IMG", "EXP", "PHA", "STE"],
+  publique: ["CDT", "MTR", "HYG", "SOC"],
+  soutien: ["MOR", "AMB", "TEC", "RES", "BLA", "INF"],
+  admin: ["DIR", "FIN", "ADM", "GRH", "QUA"],
+} satisfies Record<Pole["key"], string[]>;
+
+const diagnostics: Record<string, string[]> = {
+  URG: ["Traumatismes récents", "Douleur aiguë ou malaise", "Difficultés respiratoires"],
+  URP: ["Fièvre aiguë", "Traumatisme chez l’enfant", "Déshydratation"],
+  REA: ["Insuffisance respiratoire aiguë", "Défaillance circulatoire", "Complications graves après intervention"],
+  USIC: ["Syndromes coronariens aigus", "Troubles du rythme", "Insuffisance cardiaque aiguë"],
+  ANE: ["Évaluation du risque anesthésique", "Bilan des antécédents avant intervention"],
+  CEX: ["Bilan de symptômes courants", "Dépistage de l’hypertension et du diabète"],
+  MI: ["Maladies auto-immunes", "Fièvres prolongées", "Troubles touchant plusieurs organes"],
+  CAR: ["Hypertension", "Troubles du rythme", "Insuffisance cardiaque"],
+  PNE: ["Asthme", "Tuberculose respiratoire", "Bronchopneumopathie chronique"],
+  GAS: ["Troubles digestifs persistants", "Maladies du foie", "Reflux gastro-œsophagien"],
+  NEP: ["Insuffisance rénale", "Anomalies urinaires", "Complications liées au diabète ou à l’hypertension"],
+  NEU: ["Épilepsie", "Troubles du mouvement", "Séquelles d’AVC"],
+  END: ["Diabète", "Troubles thyroïdiens", "Autres anomalies hormonales"],
+  MIT: ["Infections tropicales", "Fièvres prolongées", "Complications infectieuses"],
+  DER: ["Eczéma et psoriasis", "Infections de la peau", "Lésions cutanées suspectes"],
+  RHU: ["Arthrites inflammatoires", "Arthrose", "Ostéoporose"],
+  HEM: ["Anémies", "Troubles de la coagulation", "Anomalies de la numération sanguine"],
+  ONC: ["Évaluation d’une tumeur suspectée", "Bilan d’extension en lien avec l’imagerie", "Interprétation des résultats anatomopathologiques"],
+  RTH: ["Évaluation de l’indication de radiothérapie après bilan oncologique"],
+  PSY: ["Troubles anxieux et de l’humeur", "Troubles psychotiques", "Évaluation des difficultés après une hospitalisation"],
+  GER: ["Troubles de la mémoire", "Fragilité et perte d’autonomie", "Risque de chute"],
+  MPR: ["Limitations fonctionnelles", "Séquelles neurologiques ou orthopédiques"],
+  CGD: ["Hernies", "Affections de la vésicule biliaire", "Pathologies digestives chirurgicales"],
+  ORT: ["Fractures et luxations", "Lésions articulaires", "Affections de l’appareil locomoteur"],
+  NCH: ["Affections du cerveau ou du rachis nécessitant un avis chirurgical"],
+  URO: ["Calculs urinaires", "Troubles de la prostate", "Difficultés urinaires"],
+  CCV: ["Affections du thorax et des vaisseaux nécessitant un avis chirurgical"],
+  CPE: ["Malformations et affections chirurgicales de l’enfant"],
+  CPL: ["Évaluation des brûlures", "Plaies complexes", "Séquelles cicatricielles"],
+  ORL: ["Troubles auditifs", "Otites et sinusites", "Troubles de la voix et de la déglutition"],
+  OPH: ["Cataracte", "Glaucome", "Rétinopathie diabétique", "Troubles de la réfraction"],
+  SMF: ["Traumatismes de la face", "Lésions de la bouche", "Affections des mâchoires"],
+  ODO: ["Caries", "Maladies gingivales", "Douleurs bucco-dentaires"],
+  GYN: ["Affections gynécologiques", "Évaluation des risques pendant la grossesse"],
+  NEO: ["Prématurité", "Difficultés respiratoires ou alimentaires du nouveau-né"],
+  PED: ["Affections courantes de l’enfant", "Troubles de la croissance", "Difficultés nutritionnelles"],
+  SMI: ["Dépistages de la grossesse", "Surveillance prénatale et de la croissance"],
+  LAB: ["Hématologie", "Biochimie", "Microbiologie selon la prescription"],
+  ANP: ["Analyse de biopsies", "Identification des lésions tissulaires", "Études cytologiques"],
+  IMG: ["Recherche de lésions traumatiques", "Bilan abdominal", "Exploration thoracique selon prescription"],
+  EXP: ["Explorations du tube digestif", "Évaluation fonctionnelle sur prescription"],
+  CDT: ["Dépistage du VIH", "Dépistage de la tuberculose", "Dépistage des hépatites"],
+  MTR: ["Évaluation de l’aptitude professionnelle", "Bilan en lien avec les expositions au travail"],
+};
+
+export const slugOf = (name: string) => name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
   .replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 export const publicServices = new Map<string, {
@@ -65,14 +134,22 @@ export const publicServices = new Map<string, {
   description: string;
   services: string[];
   head?: string;
+  departmentCode: string;
+  diagnostics: string[];
+  hours?: string;
 }>();
 
 for (const pole of POLES) {
-  for (const name of pole.services) {
+  for (const [index, name] of pole.services.entries()) {
     const presentation = presentations[name];
     if (!presentation) continue;
     const [description, services, head] = presentation;
-    publicServices.set(slugOf(name), { name, pole, description, services, head });
+    const departmentCode = departmentCodes[pole.key][index];
+    publicServices.set(slugOf(name), {
+      name, pole, description, services, head, departmentCode,
+      diagnostics: diagnostics[departmentCode] ?? [],
+      hours: ["URG", "URP"].includes(departmentCode) ? "Ouvert 24 h sur 24, 7 j sur 7." : undefined,
+    });
   }
 }
 

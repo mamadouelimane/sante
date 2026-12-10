@@ -31,6 +31,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <>
       <PageHeader title="Services de l'hôpital" subtitle="Organisation par pôles : chaque service est un centre d'activité rattaché aux finances centrales"
         actions={<>
+          {can(staff, ["admin", "direction"]) && <LinkButton variant="secondary" href="/services/vitrine">Fiches de présentation</LinkButton>}
           {fin && <LinkButton variant="secondary" href="/rapports/services">Recettes par service</LinkButton>}
           <LinkButton variant="secondary" href={sp.tous ? "/services" : "/services?tous=1"}>{sp.tous ? "Services actifs" : "Tous les services"}</LinkButton>
         </>} />
@@ -50,7 +51,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               {ds.map((d) => {
                 const a = A.get(d.id), f = F.get(d.id);
                 return (
-                  <Link key={d.id} href={`/services/${d.id}`} className="rounded-xl border border-line bg-white p-4 transition hover:border-primary" data-dept={d.code}>
+                  <Link key={d.id} href={`/services/${d.id}/accueil`} className="rounded-xl border border-line bg-white p-4 transition hover:border-primary" data-dept={d.code}>
                     <div className="flex items-start justify-between gap-2">
                       <div className="font-semibold">{d.name}</div>
                       <span className="font-mono text-xs text-muted">{d.code}</span>
