@@ -58,7 +58,7 @@ declare
   d uuid;
   r uuid;
 begin
-  select id into strict c from clinics where is_demo and name = 'Hôpital de démonstration Gravity Santé';
+  select id into strict c from clinics where is_demo and name = 'Hôpital de démonstration Gravity Santé' and suspended_at is null;
   select id into d from departments where clinic_id = c and active and code = p_code;
   perform pg_advisory_xact_lock(hashtextextended(c::text || p_phone, 0));
   select id into r from first_visit_requests

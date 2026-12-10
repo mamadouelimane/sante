@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { POLES } from "@/lib/ecosystem";
 import { publicServices, slugOf } from "@/lib/public-services";
-import { servicePresentation } from "@/lib/service-catalog";
+import { publishedServices, servicePresentation } from "@/lib/service-catalog";
 import { serviceSlug } from "@/lib/staff-login-path";
 
 import { requestFirstVisit } from "./actions";
@@ -13,7 +13,9 @@ const appointmentPoles = POLES.filter(({ key }) => ["medecine", "chirurgie", "me
 export default async function Page({ searchParams }: { searchParams: Promise<{ pole?: string; service?: string; demande?: string }> }) {
   const { pole, service: requested, demande } = await searchParams;
   const slug = serviceSlug(requested);
-  const service = slug ? await servicePresentation(slug) : null;
+  const [service, publications] = await Promise.all([slug ? servicePresentation(slug) : null, publishedServices()]);
+  const names = new Map(publications.map((entry) => [entry.slug, entry.name]));
+  const additional = publications.filter((entry) => !publicServices.has(entry.slug));
   const specialty = service && appointmentPoles.some(({ key }) => key === service.pole?.key) ? service : null;
   const patientPortal = "/portail?vue=rendez-vous" + (specialty ? `&service=${slug}` : "");
   const selected = appointmentPoles.find(({ key }) => key === pole);
@@ -58,15 +60,18 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
                 <form action={requestFirstVisit} className="grid gap-3">
                   {demande && <p role="alert">{demande === "champs" ? "Vérifiez le numéro, le service et l’accord de rappel." : demande === "limite" ? "La limite de demandes est atteinte. Contactez l’accueil si vous avez besoin d’aide." : "L’envoi a échoué. Réessayez ou contactez l’accueil."}</p>}
                   <label className="grid gap-1">1. Quel service souhaitez-vous joindre ?
-                    <select name="service" defaultValue={slug && publicServices.has(slug) ? slug : "accueil-central"} className="rounded border p-2">
+                    <select name="service" defaultValue={slug && service ? slug : "accueil-central"} className="rounded border p-2">
                       <option value="accueil-central">Je ne sais pas encore · Accueil central</option>
                       {POLES.map((item) => (
                         <optgroup key={item.key} label={item.name}>
                           {[...publicServices].filter(([, entry]) => entry.pole.key === item.key).map(([key, entry]) => (
-                            <option key={key} value={key}>{entry.name}</option>
+                            <option key={key} value={key}>{names.get(key) ?? entry.name}</option>
                           ))}
                         </optgroup>
                       ))}
+                      {additional.length > 0 && <optgroup label="Autres services publiés">
+                        {additional.map((entry) => <option key={entry.slug} value={entry.slug}>{entry.name}</option>)}
+                      </optgroup>}
                     </select>
                   </label>
                   <label className="grid gap-1">2. À quel numéro peut-on vous rappeler ?
