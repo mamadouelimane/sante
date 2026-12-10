@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getStaff, getWorkspaceContext } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
+import { canNavigate } from "@/lib/navigation-access";
 import { DOOR } from "@/lib/service-doors";
 import { WS, type WorkspaceKey } from "@/lib/workspaces";
 import { loadQueue, type Panel, type Stat, type Tone } from "./queues";
@@ -65,7 +66,7 @@ export async function WorkspaceHome({ wsKey, refused }: { wsKey?: string; refuse
       </div>
     </div>
   );
-  const Actions = () => <div className="flex flex-wrap gap-2">{q.actions.map((a, i) => <Link key={a.href} href={a.href} className={`rounded-xl px-4 py-2.5 text-sm font-semibold ${i === 0 ? "bg-primary text-white hover:bg-primary-strong" : "border border-line-strong bg-surface hover:bg-bg"}`} data-action>{a.label}</Link>)}</div>;
+  const Actions = () => <div className="flex flex-wrap gap-2">{q.actions.filter((a) => canNavigate(staff, a.href)).map((a, i) => <Link key={a.href} href={a.href} className={`rounded-xl px-4 py-2.5 text-sm font-semibold ${i === 0 ? "bg-primary text-white hover:bg-primary-strong" : "border border-line-strong bg-surface hover:bg-bg"}`} data-action>{a.label}</Link>)}</div>;
 
   return (
     <div data-workspace={ws.key} data-style={style}>

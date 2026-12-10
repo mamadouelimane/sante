@@ -63,7 +63,7 @@ export function CommandPalette({ screens, actions }: { screens: PaletteScreen[];
   let lastGroup = "";
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} data-palette-open
+      <button type="button" onClick={() => setOpen(true)} aria-label="Rechercher dans Gravity Santé" data-palette-open
         className="flex h-10 w-full max-w-xl items-center gap-2.5 rounded-xl border border-line-strong bg-bg px-3 text-sm text-muted transition hover:border-primary/40 hover:bg-surface">
         <Icon name="recherche" size={17} />
         <span className="flex-1 truncate text-left">Rechercher un patient, une action, un écran…</span>
