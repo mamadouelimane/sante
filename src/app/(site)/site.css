@@ -326,7 +326,15 @@
 /* Photographies d’ambiance de la vitrine */
 .hero-photographic { position: relative; isolation: isolate; color: #fff; background: #132a3a; }
 .hero-photo-backdrop { position: absolute; z-index: -2; inset: 0; }
-.hero-photo-backdrop img { object-fit: cover; object-position: 50% 42%; }
+.hero-photo-backdrop :is(img, video) { object-fit: cover; object-position: 50% 42%; }
+.hero-photo-backdrop video { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; }
+.hero-photo-backdrop video[data-ready="true"] { opacity: 1; }
+.hero-video-toggle {
+  position: absolute; z-index: 1; right: max(1rem, calc((100% - 1132px) / 2)); bottom: .85rem;
+  min-height: 2.4rem; padding: .35rem .75rem; border: 1px solid #e0eff4; border-radius: .55rem;
+  background: #0b2538eb; color: #fff; font-size: .86rem; font-weight: 600;
+}
+.hero-video-toggle:hover { background: #1c4056; }
 .hero-photographic::after { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, #0b2234f5 0%, #0b2234dc 36%, #0b22347c 64%, #0b223439 100%); }
 .hero-photographic h1 { color: #fff; max-width: 15ch; }
 .hero-photographic :is(.hero-lead, .hero-facts, .hero-facts strong) { color: #edf6fa; }
@@ -345,10 +353,34 @@
   .service-hero-photo { min-height: 0; aspect-ratio: 2 / 1; }
 }
 .hospital-featured { background: #f3f6f7; }
-.hospital-featured-grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(.8rem, 2vw, 1.4rem); }
+.hospital-carousel-controls { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .8rem; margin: 0 0 1rem; }
+.hospital-carousel-filter, .hospital-carousel-buttons { display: flex; gap: .55rem; align-items: center; }
+.hospital-carousel-filter { flex-wrap: wrap; }
+.hospital-carousel-filter label { color: var(--navy); font-weight: 650; }
+.hospital-carousel-filter select {
+  max-width: min(18rem, 68vw); min-height: 2.6rem; padding: .4rem .65rem; border: 1px solid #aebfc9;
+  border-radius: .55rem; background: #fff; color: var(--ink); font: inherit;
+}
+.hospital-carousel-filter [role="status"] { color: var(--muted); font-size: .9rem; }
+.hospital-carousel-buttons button {
+  display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: .65rem;
+  border: 1px solid #aebfc9; background: #fff; color: var(--navy); font-size: 1.2rem;
+}
+.hospital-carousel-buttons button:not(:disabled):hover { background: #e0edf0; }
+.hospital-carousel-buttons button:disabled { color: #536673; opacity: .6; }
+.hospital-featured-grid {
+  position: relative; list-style: none; padding: .25rem .25rem .8rem; margin: 0; display: grid;
+  grid-auto-flow: column; grid-auto-columns: calc((100% - 3.8rem) / 4);
+  gap: clamp(.75rem, 1.6vw, 1.2rem); overflow-x: auto; overscroll-behavior-inline: contain;
+  scroll-snap-type: x mandatory; scroll-padding-inline: .25rem; scrollbar-color: #7d9ea9 #e4ecee;
+}
+.hospital-featured-grid > li { scroll-snap-align: start; min-width: 0; }
 .hospital-featured-link { display: flex; height: 100%; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: 1rem; background: #fff; text-decoration: none; }
 .hospital-featured-image { position: relative; aspect-ratio: 2 / 1; background: #dce8e8; }
 .hospital-featured-image img { object-fit: cover; }
-.hospital-featured-link > span { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: .65rem; padding: .85rem 1rem; color: var(--navy); font-weight: 650; }
-.hospital-featured-link:hover > span { text-decoration: underline; text-underline-offset: .2em; }
-@media (max-width: 660px) { .hospital-featured-grid { grid-template-columns: minmax(0, 1fr); } }
+.hospital-carousel-card-body { display: grid; gap: .3rem; flex: 1; padding: .75rem .9rem; color: var(--navy); }
+.hospital-carousel-card-body small { color: var(--muted); line-height: 1.2; }
+.hospital-carousel-card-body > span { align-self: start; display: flex; justify-content: space-between; align-items: start; gap: .5rem; font-weight: 650; line-height: 1.25; }
+.hospital-featured-link:hover .hospital-carousel-card-body > span { text-decoration: underline; text-underline-offset: .2em; }
+@media (max-width: 980px) { .hospital-featured-grid { grid-auto-columns: 39%; } }
+@media (max-width: 660px) { .hospital-featured-grid { grid-auto-columns: 82%; } }

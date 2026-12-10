@@ -1,8 +1,9 @@
-import Image from "next/image";
 import Link from "next/link";
 import { publishedServices } from "@/lib/service-catalog";
 import { servicePhoto } from "@/lib/service-photos";
 import { publicServices, slugOf, serviceHref } from "@/lib/public-services";
+import { HospitalHeroMedia } from "@/components/site/hospital-hero-media";
+import { HospitalServicesCarousel } from "@/components/site/hospital-services-carousel";
 import { PoleMark } from "@/components/site/chrome";
 import { JOURNEY, POLES } from "@/lib/ecosystem";
 
@@ -24,11 +25,6 @@ const DIRECTION: Record<string, [number, string]> = {
   publique: [45, "à droite"], admin: [0, "tout droit, 1er étage"],
 };
 
-const featuredServices = ["neurologie", "ophtalmologie", "gynecologie-obstetrique-et-maternite"].flatMap((slug) => {
-  const service = publicServices.get(slug);
-  return service ? [{ slug, name: service.name }] : [];
-});
-
 const PROMISES = [
   { c: "#1F6FB2", title: "Un seul dossier", text: "Vos allergies, traitements et résultats vous suivent dans chaque service : vous n'avez pas à tout répéter." },
   { c: "#16855A", title: "Payer sans file", text: "Wave, Orange Money, carte ou espèces. La part de la CSU, de l'assurance ou de la gratuité est déduite d'office." },
@@ -42,14 +38,21 @@ export default async function Page() {
   const published = await publishedServices();
   const additions = published.filter(({ slug }) => !publicServices.has(slug));
   const displayNames = new Map(published.map(({ slug, name }) => [slug, name]));
+  const services = [
+    ...Array.from(publicServices, ([slug, service]) => ({
+      slug, name: displayNames.get(slug) ?? service.name, image: servicePhoto(slug),
+      poleKey: service.pole.key, poleName: service.pole.name,
+    })),
+    ...additions.map(({ slug, name }) => ({
+      slug, name, image: servicePhoto(slug), poleKey: "autres", poleName: "Autres services",
+    })),
+  ];
   const urgent = POLES[0];
   const rows = POLES.filter((p) => DIRECTION[p.key]);
   return (
     <>
       <section className="hero hero-photographic">
-        <div className="hero-photo-backdrop" aria-hidden>
-          <Image src="/hopital/accueil.webp" alt="" fill unoptimized loading="eager" sizes="100vw" />
-        </div>
+        <HospitalHeroMedia />
         <div className="site-wrap hero-grid">
           <div>
             <h1>Bienvenue à l&apos;Hôpital Excellence</h1>
@@ -58,7 +61,7 @@ export default async function Page() {
               <Link href="/premier-rendez-vous" className="btn service-primary">Prendre rendez-vous</Link>
               <Link href="#poles" className="btn service-secondary">Trouver un service</Link>
             </div>
-            <p className="hero-facts"><strong>60 services</strong> répartis en <strong>8 pôles</strong>, <strong>29 unités</strong> d&apos;hospitalisation et des urgences ouvertes jour et nuit.</p>
+            <p className="hero-facts"><strong>{services.length} services</strong> répartis en <strong>8 pôles</strong>, <strong>29 unités</strong> d&apos;hospitalisation et des urgences ouvertes jour et nuit.</p>
           </div>
 
           <div className="signboard" role="img" aria-label="Panneau d'orientation de l'hôpital : urgences ouvertes 24 h sur 24 et direction de chaque pôle">
@@ -80,19 +83,8 @@ export default async function Page() {
 
       <section className="section hospital-featured" aria-labelledby="featured-services">
         <div className="site-wrap">
-          <div className="section-head"><h2 id="featured-services">Découvrir les services de soins</h2></div>
-          <ul className="hospital-featured-grid">
-            {featuredServices.map(({ slug, name }) => (
-              <li key={slug}>
-                <Link href={`/bienvenue/services/${slug}`} className="hospital-featured-link">
-                  <div className="hospital-featured-image">
-                    <Image src={servicePhoto(slug)} alt="" fill unoptimized sizes="(max-width: 660px) 100vw, 33vw" />
-                  </div>
-                  <span>{name}<span aria-hidden>→</span></span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+          <div className="section-head"><h2 id="featured-services">Découvrir tous les services</h2></div>
+          <HospitalServicesCarousel services={services} />
         </div>
       </section>
 
