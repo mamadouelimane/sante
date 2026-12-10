@@ -4,6 +4,16 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/session";
 import { str } from "@/lib/format";
+import { CLINICAL } from "@/lib/types";
+
+export async function saveObservationPlan(id: string, version: string | null, form: FormData) {
+  await requireRole(CLINICAL);
+  const { error } = await (await createClient()).rpc("set_uhcd_observation_plan", {
+    p_observation: id, p_version: version, p_objective: str(form.get("objective")),
+    p_exams: str(form.get("exams")), p_minutes: Number(form.get("minutes")),
+  });
+  redirect(`/urgences/uhcd?${error ? `erreur=${encodeURIComponent(error.message)}` : "ok=plan"}#observation-${id}`);
+}
 
 export async function saveUhcd(f: FormData) {
   const staff = await requireRole(["admin", "medecin", "direction"]);
