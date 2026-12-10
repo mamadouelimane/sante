@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { POLES } from "@/lib/ecosystem";
+import { serviceHref } from "@/lib/public-services";
 
 export const metadata = { title: "Prendre rendez-vous — Hôpital Excellence" };
 
@@ -43,7 +44,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
               {selected ? (
                 <>
                   <h3 className="text-xl">{selected.name} — {selected.where}</h3>
-                  <ul className="mt-2 list-disc space-y-1 pl-5">{selected.services.map((service) => <li key={service}>{service}</li>)}</ul>
+                  <ul className="mt-2 list-disc space-y-1 pl-5">{selected.services.map((service) => {
+                    const href = serviceHref(service);
+                    return <li key={service}>{href ? <Link className="underline" href={href}>{service}</Link> : service}</li>;
+                  })}</ul>
                 </>
               ) : <p>Si vous hésitez, commencez par l’accueil général.</p>}
             </div>

@@ -4,7 +4,7 @@ import { SUPABASE_ANON_KEY, SUPABASE_URL, supabaseConfigured } from "@/lib/env";
 
 const DEVICE_COOKIE = "gs_device";
 
-const PUBLIC = ["/connexion", "/compte/activation", "/inscription", "/configuration", "/api/fhir", "/hors-ligne", "/api/paiements", "/payer", "/api/demo/creation", "/verifier", "/etat", "/api/sante", "/api/erreurs", "/api/rappels", "/avis", "/visio", "/portail", "/langue", "/api/ussd", "/api/automates", "/api/dicom", "/asc", "/api/asc", "/bienvenue", "/modules", "/acces", "/api/hie", "/api/dhis2", "/api/whatsapp", "/api/registre", "/api/sauvegarde", "/api/reunions/purge", "/entreprise/"];
+const PUBLIC = ["/connexion", "/compte/activation", "/inscription", "/configuration", "/api/fhir", "/hors-ligne", "/api/paiements", "/payer", "/api/demo/creation", "/verifier", "/etat", "/api/sante", "/api/erreurs", "/api/rappels", "/avis", "/visio", "/portail", "/langue", "/api/ussd", "/api/automates", "/api/dicom", "/asc", "/api/asc", "/bienvenue", "/api/hie", "/api/dhis2", "/api/whatsapp", "/api/registre", "/api/sauvegarde", "/api/reunions/purge", "/entreprise/"];
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
@@ -30,7 +30,7 @@ export async function proxy(request: NextRequest) {
       },
     });
     const { data: { user } } = await supabase.auth.getUser();
-    const isPublic = path === "/premier-rendez-vous" || PUBLIC.some((p) => path.startsWith(p));
+    const isPublic = path === "/premier-rendez-vous" || path === "/espace-professionnel" || PUBLIC.some((p) => path.startsWith(p));
     // identifiant d'appareil (cookie aléatoire, 2 ans) : sert à l'inventaire et au contrôle des appareils autorisés
     // seulement sur une navigation de page : les requêtes parallèles (préchargements, actions) créeraient plusieurs identifiants
     if (user && !request.cookies.get(DEVICE_COOKIE) && request.method === "GET" && (request.headers.get("sec-fetch-mode") ?? "navigate") === "navigate" && !request.headers.get("rsc") && !request.headers.get("next-router-prefetch")) {

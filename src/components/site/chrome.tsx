@@ -30,10 +30,8 @@ export function SiteHeader() {
         <nav aria-label="Navigation principale" className="site-nav">
           <Link href="/bienvenue#poles">Pôles et services</Link>
           <Link href="/bienvenue#parcours">Votre parcours</Link>
-          <Link href="/modules">Modules</Link>
-          <Link href="/portail">Espace patient</Link>
         </nav>
-        <Link href="/acces" className="btn btn-ink">Espace professionnels</Link>
+        <Link href="/portail" className="btn btn-ink">Espace patient</Link>
       </div>
     </header>
   );
@@ -53,17 +51,6 @@ export function SiteFooter() {
             <li><Link href="/portail">Mon espace patient</Link></li>
             <li><Link href="/premier-rendez-vous">Prendre rendez-vous</Link></li>
             <li><Link href="/bienvenue#parcours">Votre parcours à l&apos;hôpital</Link></li>
-          </ul>
-        </div>
-        <div>
-          <h2>Professionnels</h2>
-          <ul>
-            <li><Link href="/acces">Accès par service</Link></li>
-            <li><Link href="/connexion">Se connecter</Link></li>
-            <li><Link href="/modules">Les modules</Link></li>
-            <li><Link href="/modules?vue=parcours">Les parcours métier</Link></li>
-            <li><Link href="/asc">Agents communautaires</Link></li>
-            <li><Link href="/etat">État du service</Link></li>
           </ul>
         </div>
         <div>
