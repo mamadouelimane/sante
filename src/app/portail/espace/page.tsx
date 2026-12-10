@@ -161,6 +161,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       {vue === "rendez-vous" && <Booking clinicId={s.clinic_id} rdv={(rdv ?? []) as unknown as A[]} sp={sp} phone={clinic?.phone ?? null} tr={tr} />}
       <p className="text-center text-xs text-muted">{tr("portail.session")}</p>
       <PortalNav active={vue} unread={unread ?? 0} />
+      {vue === "accueil" && <Link className="my-3 inline-block text-primary underline" href="/portail/pre-admissions">Préparer une admission</Link>}
     </main>
   );
 }
