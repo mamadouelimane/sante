@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { PoleMark } from "@/components/site/chrome";
 import { ServiceHospitalHero } from "@/components/site/service-hospital-hero";
 import { StaffServiceEntry } from "@/components/site/staff-service-entry";
+import { servicePhoto } from "@/lib/service-photos";
 import { serviceLanding } from "@/lib/service-catalog";
 import { workspaceForDepartment } from "@/lib/service-workspaces";
 import { DOOR } from "@/lib/service-doors";
@@ -17,7 +18,7 @@ export default async function Page({ params, searchParams }: {
   const { name, mission, services, pole, departmentCode } = service;
   const door = DOOR.get(workspaceForDepartment(departmentCode));
   return <>
-    <ServiceHospitalHero title={name} description={mission} color={pole?.color}
+    <ServiceHospitalHero title={name} description={mission} color={pole?.color} photo={servicePhoto(slug)}
       icon={<PoleMark letter={pole?.letter ?? name[0]} color={pole?.color ?? "#318f9c"} size={84} />}
       breadcrumb={<><Link href="/espace-professionnel">Espace professionnel</Link> <span aria-hidden>/</span> {pole?.name ?? "Services"}</>}>
       <div className="hero-actions"><a className="btn service-primary" href="#connexion">Accéder au service</a></div>

@@ -1,6 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { publishedServices } from "@/lib/service-catalog";
+import { servicePhoto } from "@/lib/service-photos";
 import { publicServices, slugOf, serviceHref } from "@/lib/public-services";
 import { PoleMark } from "@/components/site/chrome";
 import { JOURNEY, POLES } from "@/lib/ecosystem";
@@ -22,6 +23,11 @@ const DIRECTION: Record<string, [number, string]> = {
   medecine: [-90, "à gauche"], chirurgie: [-45, "à gauche"], mere: [0, "tout droit"], plateau: [90, "à droite"],
   publique: [45, "à droite"], admin: [0, "tout droit, 1er étage"],
 };
+
+const featuredServices = ["neurologie", "ophtalmologie", "gynecologie-obstetrique-et-maternite"].flatMap((slug) => {
+  const service = publicServices.get(slug);
+  return service ? [{ slug, name: service.name }] : [];
+});
 
 const PROMISES = [
   { c: "#1F6FB2", title: "Un seul dossier", text: "Vos allergies, traitements et résultats vous suivent dans chaque service : vous n'avez pas à tout répéter." },
@@ -69,6 +75,24 @@ export default async function Page() {
               </div>
             ))}
           </div>
+        </div>
+      </section>
+
+      <section className="section hospital-featured" aria-labelledby="featured-services">
+        <div className="site-wrap">
+          <div className="section-head"><h2 id="featured-services">Découvrir les services de soins</h2></div>
+          <ul className="hospital-featured-grid">
+            {featuredServices.map(({ slug, name }) => (
+              <li key={slug}>
+                <Link href={`/bienvenue/services/${slug}`} className="hospital-featured-link">
+                  <div className="hospital-featured-image">
+                    <Image src={servicePhoto(slug)} alt="" fill unoptimized sizes="(max-width: 660px) 100vw, 33vw" />
+                  </div>
+                  <span>{name}<span aria-hidden>→</span></span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </div>
       </section>
 
