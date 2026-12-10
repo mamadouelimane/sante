@@ -6,10 +6,10 @@ import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr, fullName } from "@/lib/format";
 import { MCI_KIND, START } from "@/lib/mci";
-import { declare, endPlan, recall, registerVictim, retriage } from "./actions";
+import { declare, endPlan, recall, registerVictim, retriage, saveTemporaryZone } from "./actions";
 
 export const metadata = { title: "Plan blanc" };
-const OK: Record<string, string> = { declenche: "Plan blanc déclenché : tout le personnel connecté en est informé.", victime: "Victime enregistrée et inscrite aux urgences.", retri: "Catégorie mise à jour.", rappel: "Rappel du personnel mis à jour.", leve: "Plan blanc levé." };
+const OK: Record<string, string> = { zone: "Capacité de la zone enregistrée.", declenche: "Plan blanc déclenché : tout le personnel connecté en est informé.", victime: "Victime enregistrée et inscrite aux urgences.", retri: "Catégorie mise à jour.", rappel: "Rappel du personnel mis à jour.", leve: "Plan blanc levé." };
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const staff = await requireRole(["admin", "direction", "medecin", "infirmier", "accueil"]);
@@ -60,6 +60,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   for (const b of (freeBeds ?? []) as unknown as { ward: { name: string } | null }[]) byWard.set(b.ward?.name ?? "—", (byWard.get(b.ward?.name ?? "—") ?? 0) + 1);
   const rc = new Map((recalls ?? []).map((r) => [r.profile_id, r]));
   const m = (mgmt ?? {}) as { sorties_aujourdhui?: number; demandes?: number };
+  const zones = await supabase.from("mci_temporary_zones").select("id, name, capacity, occupied, reinforcements, updated_at")
+    .eq("event_id", ev.id).order("name");
 
   return (
     <>
@@ -76,6 +78,31 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <Stat label="Lits libres" value={(freeBeds ?? []).length} hint={`${m.sorties_aujourdhui ?? 0} sortie(s) prévue(s) aujourd'hui · ${m.demandes ?? 0} demande(s) de lit`} />
       </div>
 
+      <section id="zones"><Card title="Zones temporaires et renforts" className="mb-6">
+        {zones.error && <Notice tone="danger">Les capacités déclarées sont indisponibles.</Notice>}
+        <ul className="divide-y divide-line">
+          {(zones.data ?? []).map((zone) => <li key={zone.id} className="space-y-2 py-2 text-sm">
+            <p><strong>{zone.name}</strong> · {zone.occupied}/{zone.capacity} places occupées · {zone.reinforcements} renfort(s) présent(s)</p>
+            <Badge tone={zone.occupied > zone.capacity ? "danger" : "neutral"}>
+              {zone.occupied > zone.capacity ? `Dépassement de ${zone.occupied - zone.capacity}` : `${zone.capacity - zone.occupied} place(s) disponible(s)`}
+            </Badge>
+            <p className="text-xs text-muted">Relevé déclaré le {dateTimeFr(zone.updated_at)}</p>
+            {(canLead || canTriage) && <form action={saveTemporaryZone.bind(null, ev.id, zone.id, zone.updated_at)} className="flex flex-wrap items-end gap-2">
+              <Field label="Capacité"><Input name="capacity" type="number" min={0} max={5000} defaultValue={zone.capacity} required /></Field>
+              <Field label="Places occupées"><Input name="occupied" type="number" min={0} max={9999} defaultValue={zone.occupied} required /></Field>
+              <Field label="Renforts présents"><Input name="reinforcements" type="number" min={0} max={5000} defaultValue={zone.reinforcements} required /></Field>
+              <Submit variant="secondary">Actualiser</Submit>
+            </form>}
+          </li>)}
+        </ul>
+        {(canLead || canTriage) && !zones.error && <form action={saveTemporaryZone.bind(null, ev.id, null, null)} className="mt-3 flex flex-wrap items-end gap-2">
+          <Field label="Nom de la zone"><Input name="name" minLength={2} maxLength={100} required /></Field>
+          <Field label="Capacité"><Input name="capacity" type="number" min={0} max={5000} required /></Field>
+          <Field label="Places occupées"><Input name="occupied" type="number" min={0} max={9999} defaultValue={0} required /></Field>
+          <Field label="Renforts présents"><Input name="reinforcements" type="number" min={0} max={5000} defaultValue={0} required /></Field>
+          <Submit>Ajouter la zone</Submit>
+        </form>}
+      </Card></section>
       <Card title="Enregistrer une victime (identité provisoire)" className="mb-6">
         <form action={registerVictim.bind(null, ev.id)} className="grid gap-3 sm:grid-cols-6">
           <fieldset className="flex flex-wrap gap-2 sm:col-span-6">
