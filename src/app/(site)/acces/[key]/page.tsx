@@ -34,9 +34,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { data: { user } } = await supabase.auth.getUser();
   let me: { name: string; allowed: boolean; own: string | null } | null = null;
   if (user) {
-    const { data: p } = await supabase.from("profiles").select("full_name, role, workspaces").eq("id", user.id).maybeSingle();
+    const { data: p } = await supabase.from("profiles").select("full_name, role, workspaces, extra_roles").eq("id", user.id).maybeSingle();
     if (p) {
-      const list = workspacesFor(p.role as Role, p.workspaces as string[] | null);
+      const list = workspacesFor(p.role as Role, p.workspaces as string[] | null, (p.extra_roles ?? []) as Role[]);
       me = { name: p.full_name, allowed: list.some((w) => w.key === key), own: list[0]?.label ?? null };
     }
   }

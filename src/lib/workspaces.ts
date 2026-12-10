@@ -49,9 +49,13 @@ const DEFAULT_BY_ROLE: Record<Role, WorkspaceKey[]> = {
   secretariat: ["accueil", "support"], communication: ["support"], archives: ["support"],
 };
 
-export function workspacesFor(role: Role, assigned: string[] | null | undefined): Workspace[] {
-  const keys = (assigned?.length ? assigned : DEFAULT_BY_ROLE[role] ?? []).filter((k): k is WorkspaceKey => WS.has(k as WorkspaceKey));
-  return keys.map((k) => WS.get(k)!).filter((w) => w.roles.includes(role) || role === "admin" || (assigned ?? []).includes(w.key));
+export function workspacesFor(role: Role, assigned: readonly string[] | null | undefined, extraRoles: readonly Role[] = []): Workspace[] {
+  const roles = [role, ...extraRoles];
+  const requested = assigned?.length ? assigned : roles.flatMap((key) => DEFAULT_BY_ROLE[key] ?? []);
+  return Array.from(new Set(requested)).flatMap((key) => {
+    const workspace = WS.get(key as WorkspaceKey);
+    return workspace && roles.some((value) => workspace.roles.includes(value)) ? [workspace] : [];
+  });
 }
 
 export const UI_STYLES = { gravity: "Gravity (espaces de travail)", expanse: "Type MEDITECH Expanse (tableau de widgets)", epic: "Type Epic (barre d'activités et dossiers en onglets)" } as const;

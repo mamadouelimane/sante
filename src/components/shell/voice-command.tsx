@@ -1,7 +1,7 @@
 "use client";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { parseVoiceCommand, VOICE_EXAMPLES } from "@/lib/voice-commands";
+import { parseVoiceCommand } from "@/lib/voice-commands";
 import { idleSignOut } from "../../app/(auth)/idle-action";
 import { toggleTheme } from "./ui-actions";
 
@@ -12,7 +12,7 @@ type State = "idle" | "rec" | "busy";
  * Commande vocale : quelques secondes au micro, transcrites par le service de dictée de l'établissement
  * (le même que la dictée des observations), puis traduites en navigation. Aucune écriture à la voix.
  */
-export function VoiceCommand({ home }: { home: string }) {
+export function VoiceCommand({ home, destinations, canReadVitals }: { home: string; destinations: string[]; canReadVitals: boolean }) {
   const router = useRouter();
   const path = usePathname();
   const [supported, setSupported] = useState(false);
@@ -35,11 +35,18 @@ export function VoiceCommand({ home }: { home: string }) {
       if (!r.ok) throw new Error(j.error || "Transcription indisponible");
       const patient = /^\/patients\/([0-9a-f-]{36})/.exec(path)?.[1] ?? null;
       const a = parseVoiceCommand(String(j.text ?? ""), { home, patient });
-      if (a.kind === "go") { setMsg(`${a.label}`); router.push(a.href); }
+      if (a.kind === "go") {
+        const target = a.href.split(/[?#]/, 1)[0];
+        const patientPage = patient && destinations.includes("/patients")
+          && (target === `/patients/${patient}` || (canReadVitals && target === `/patients/${patient}/courbes`));
+        if (!destinations.includes(target) && !patientPage) { setMsg("Cet écran n’est pas dans vos raccourcis autorisés."); return; }
+        setMsg(a.label);
+        router.push(a.href);
+      }
       else if (a.kind === "theme") { setMsg(a.label); themeRef.current?.requestSubmit(); }
       else if (a.kind === "lock") { lockRef.current?.requestSubmit(); }
-      else if (a.kind === "help") setMsg(`Dites par exemple : ${VOICE_EXAMPLES.join(", ")}.`);
-      else if (a.kind === "unknown") setMsg(`Commande non comprise : « ${a.heard || "…"} ». Exemples : ${VOICE_EXAMPLES.slice(0, 4).join(", ")}.`);
+      else if (a.kind === "help") setMsg(`Dites par exemple : « Ma file », « Alertes » ou « Mode nuit ».`);
+      else if (a.kind === "unknown") setMsg(`Commande non comprise : « ${a.heard || "…"} ». Exemples : « Ma file » ou « Alertes ».`);
     } catch (e) {
       setMsg(e instanceof Error ? e.message : "Transcription indisponible");
     } finally { setState("idle"); }

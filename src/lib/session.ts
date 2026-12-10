@@ -60,7 +60,7 @@ export function deviceLabel(ua: string) {
 /** Espace de travail actif (cookie du poste) parmi ceux de l'agent, et style d'interface retenu. */
 export async function getWorkspaceContext(staff: Staff) {
   const { workspacesFor } = await import("./workspaces");
-  const list = workspacesFor(staff.role, staff.workspaces);
+  const list = workspacesFor(staff.role, staff.workspaces, staff.extra_roles ?? []);
   const jar = await cookies();
   const fromPath = /^\/espace\/([a-z]+)/.exec((await headers()).get("x-gs-path") ?? "")?.[1];
   const wanted = fromPath ?? jar.get("gs-ws")?.value;

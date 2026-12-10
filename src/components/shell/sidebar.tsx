@@ -1,54 +1,66 @@
 "use client";
+
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
 import { Icon } from "./icons";
 
-export type NavItem = { href: string; label: string };
+export type NavItem = { href: string; label: string; icon?: string };
 export type NavSpace = { key: string; label: string; items: NavItem[] };
 
-const isActive = (path: string, href: string) => (href === "/" ? path === "/" : path === href || path.startsWith(href + "/"));
+function isCurrent(path: string, href: string) {
+  return path === href || (href !== "/" && path.startsWith(href + "/"));
+}
 
-/** Menu par espaces de travail : l'espace courant est ouvert, les autres repliés (mémorisé sur ce poste). */
-export function Sidebar({ top, spaces, topIcons }: { top: NavItem[]; spaces: NavSpace[]; topIcons: string[] }) {
+export function Sidebar({ primary, spaces, workspaces, currentWorkspace, lang }: {
+  primary: NavItem[];
+  spaces: NavSpace[];
+  workspaces: NavItem[];
+  currentWorkspace?: string;
+  lang: "fr" | "en";
+}) {
   const path = usePathname();
-  const current = spaces.find((s) => s.items.some((i) => isActive(path, i.href)))?.key;
-  const [open, setOpen] = useState<Record<string, boolean>>({});
-  useEffect(() => {
-    try { setOpen(JSON.parse(localStorage.getItem("gs-nav-open") ?? "{}")); } catch { /* stockage indisponible */ }
-  }, []);
-  const toggle = (k: string, v: boolean) => {
-    const n = { ...open, [k]: v };
-    setOpen(n);
-    try { localStorage.setItem("gs-nav-open", JSON.stringify(n)); } catch { /* stockage indisponible */ }
-  };
-  const link = (i: NavItem, sub = false, icon?: string) => {
-    const a = isActive(path, i.href);
+  const active = [...primary, ...spaces.flatMap(({ items }) => items), ...workspaces]
+    .filter(({ href }) => isCurrent(path, href))
+    .reduce((best, { href }) => href.length > best.length ? href : best, "");
+  const heading = lang === "en" ? "My work" : "Mon travail";
+  const sections = lang === "en" ? "Other functions" : "Autres fonctions";
+  const switchLabel = lang === "en" ? "Change workspace" : "Changer d’espace";
+
+  function item(link: NavItem, nested = false) {
     return (
-      <Link key={i.href} href={i.href} aria-current={a ? "page" : undefined}
-        className={`flex items-center gap-3 rounded-[10px] ${sub ? "py-1.5 pl-3 pr-2 text-[13.5px]" : "px-3 py-2 text-sm font-medium"} transition ${a ? "bg-primary-soft font-semibold text-primary" : sub ? "text-ink-2 hover:bg-bg hover:text-ink" : "text-ink hover:bg-bg"}`}>
-        {icon && <Icon name={icon} size={18} />}{i.label}
-      </Link>
+      <li key={link.href}>
+        <Link className={nested ? "staff-nav-link staff-nav-sub" : "staff-nav-link"} href={link.href}
+          aria-current={link.href === active ? (path === link.href ? "page" : "location") : undefined}>
+          {link.icon && <Icon name={link.icon} size={18} />}
+          <span>{link.label}</span>
+        </Link>
+      </li>
     );
-  };
+  }
+
   return (
-    <nav className="flex flex-1 flex-col gap-0.5" aria-label="Menu principal">
-      {top.map((t, n) => link(t, false, topIcons[n]))}
-      <div className="mb-1 mt-4 px-3 text-xs font-semibold text-muted">Espaces</div>
-      {spaces.map((s) => {
-        const isOpen = open[s.key] ?? s.key === current;
-        return (
-          <details key={s.key} open={isOpen || s.key === current} data-space={s.key} className="group"
-            onToggle={(e) => { const v = (e.currentTarget as HTMLDetailsElement).open; if (v !== isOpen) toggle(s.key, v); }}>
-            <summary className={`flex cursor-pointer list-none items-center gap-3 rounded-[10px] px-3 py-2 text-sm font-medium hover:bg-bg [&::-webkit-details-marker]:hidden ${s.key === current ? "text-primary" : "text-ink"}`}>
-              <Icon name={s.key} size={18} />
-              <span className="flex-1">{s.label}</span>
-              <Icon name="chevron" size={14} className="text-muted transition group-open:rotate-90" />
-            </summary>
-            <div className="mb-1 ml-[21px] flex flex-col gap-px border-l border-line pl-2">{s.items.map((i) => link(i, true))}</div>
+    <nav className="staff-nav" aria-label={lang === "en" ? "Staff navigation" : "Navigation du personnel"}>
+      {currentWorkspace && <div className="staff-workspace" data-ws-current>
+        <Icon name="accueil" size={18} /><span>{currentWorkspace}</span>
+      </div>}
+      {workspaces.length > 1 && <details className="staff-nav-switch">
+        <summary><span>{switchLabel}</span><Icon name="chevron" size={14} /></summary>
+        <ul>{workspaces.map((link) => item(link, true))}</ul>
+      </details>}
+      {primary.length > 0 && <>
+        <p className="staff-nav-heading">{heading}</p>
+        <ul data-ws-nav>{primary.map((link) => item(link))}</ul>
+      </>}
+      {spaces.length > 0 && <>
+        <p className="staff-nav-heading">{sections}</p>
+        {spaces.map((space) => (
+          <details key={space.key} open={space.items.some(({ href }) => active === href) || undefined}
+            data-space={space.key} className="staff-nav-group">
+            <summary><Icon name={space.key} size={18} /><span>{space.label}</span><Icon name="chevron" size={14} /></summary>
+            <ul>{space.items.map((link) => item(link, true))}</ul>
           </details>
-        );
-      })}
+        ))}
+      </>}
     </nav>
   );
 }

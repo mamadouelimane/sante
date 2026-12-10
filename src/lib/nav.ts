@@ -92,14 +92,14 @@ export const NAV: { href: string; label: string; icon: string; roles: Role[] }[]
 /** Espaces de travail : le menu range les modules par métier ; chaque agent ne voit que les espaces où il a au moins un écran. */
 export type SpaceKey = "accueil" | "soins" | "plateau" | "finances" | "sante_publique" | "pilotage" | "logistique" | "administration";
 export const SPACES: { key: SpaceKey; label: string; en: string; hrefs: string[] }[] = [
-  { key: "accueil", label: "Accueil des patients", en: "Front desk", hrefs: ["/secretariat", "/rendez-vous", "/salle-attente", "/messagerie", "/telesante", "/garde"] },
-  { key: "soins", label: "Soins", en: "Care", hrefs: ["/services-cliniques", "/opd", "/admissions", "/lits", "/urgences", "/samu", "/bloc", "/soins", "/chevet", "/maternite", "/oncologie", "/sante-mentale", "/reeducation", "/dialyse", "/pediatrie", "/specialites", "/parcours", "/comptes-rendus", "/references", "/deces", "/assistant", "/services"] },
+  { key: "accueil", label: "Accueil des patients", en: "Front desk", hrefs: ["/secretariat", "/rendez-vous", "/salle-attente", "/messagerie", "/telesante", "/accompagnants", "/garde"] },
+  { key: "soins", label: "Soins", en: "Care", hrefs: ["/services-cliniques", "/opd", "/admissions", "/lits", "/lits/capacite", "/lits/sorties/taches", "/urgences", "/samu", "/bloc", "/soins", "/chevet", "/maternite", "/oncologie", "/sante-mentale", "/reeducation", "/dialyse", "/pediatrie/malnutrition", "/pediatrie/vaccination", "/pediatrie/hospitalises", "/specialites", "/parcours", "/comptes-rendus", "/references", "/deces", "/assistant", "/services"] },
   { key: "plateau", label: "Plateau technique", en: "Clinical services", hrefs: ["/labo", "/imagerie", "/pharmacie", "/banque-de-sang", "/sterilisation"] },
   { key: "finances", label: "Facturation et caisse", en: "Billing", hrefs: ["/factures", "/devis", "/caisse", "/tiers-payant"] },
   { key: "sante_publique", label: "Santé publique", en: "Public health", hrefs: ["/programmes", "/suivi-communautaire", "/surveillance", "/etat-civil", "/essais-cliniques"] },
   { key: "pilotage", label: "Pilotage", en: "Management", hrefs: ["/validations", "/tableaux-de-bord", "/controle-interne", "/pilotage", "/previsions", "/qualite", "/process", "/rapports", "/ergonomie", "/editions", "/recherche"] },
-  { key: "logistique", label: "Logistique et RH", en: "Operations and HR", hrefs: ["/logistique", "/achats", "/maintenance", "/restauration", "/blanchisserie", "/brancardage", "/hygiene", "/patrimoine", "/parc", "/surete", "/surete/declarer", "/rh", "/comptabilite", "/formation-continue", "/archives"] },
-  { key: "administration", label: "Administration", en: "Administration", hrefs: ["/parametres", "/securite", "/formation", "/support", "/modules"] },
+  { key: "logistique", label: "Logistique et RH", en: "Operations and HR", hrefs: ["/logistique", "/achats", "/maintenance", "/restauration", "/blanchisserie", "/brancardage", "/hygiene", "/hygiene/aes", "/patrimoine", "/parc", "/surete", "/surete/declarer", "/rh", "/comptabilite", "/formation-continue", "/archives"] },
+  { key: "administration", label: "Administration", en: "Administration", hrefs: ["/parametres", "/securite", "/dsi", "/formation", "/visite-guidee", "/support", "/modules"] },
 ];
 /** Entrées communes en tête du menu. */
 export const TOP_HREFS = ["/", "/patients", "/communication"];
