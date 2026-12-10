@@ -21,7 +21,23 @@ begin
   exception when raise_exception then
     if sqlerrm <> 'Venue indisponible' then raise; end if;
   end;
+  begin
+    perform deposit_preadmission_document(venue,'00994206-0000-4000-8000-000000000004',clinic,
+      'identity','recette.pdf','application/pdf',repeat('0',64),convert_to('%PDF-recette','UTF8'));
+    raise exception 'Dépôt pour un autre patient accepté' using errcode = '23514';
+  exception when raise_exception then
+    if sqlerrm <> 'Venue indisponible' then raise; end if;
+  end;
   perform submit_preadmission_portal(venue,'00994206-0000-4000-8000-000000000003',clinic,true,false);
+  perform deposit_preadmission_document(venue,'00994206-0000-4000-8000-000000000003',clinic,
+    'identity','recette.pdf','application/pdf',repeat('0',64),convert_to('%PDF-recette','UTF8'));
+  begin
+    perform deposit_preadmission_document(venue,'00994206-0000-4000-8000-000000000003',clinic,
+      'identity','recette.pdf','application/pdf',repeat('0',64),convert_to('%PDF-recette','UTF8'));
+    raise exception 'Deux pièces du même type ont été acceptées' using errcode = '23514';
+  exception when raise_exception then
+    if sqlerrm <> 'Une pièce de ce type a déjà été déposée' then raise; end if;
+  end;
 end $$;
 reset role;
 set local role authenticated;
@@ -33,6 +49,11 @@ declare
 begin
   select submitted_at into revision from preadmission_portal_responses where pre_admission_id = venue;
   if revision is null then raise exception 'Déclaration invisible au guichet'; end if;
+  if not exists (
+    select 1 from preadmission_portal_documents d join patient_attachments a on a.id = d.attachment_id
+    where d.pre_admission_id = venue and d.kind = 'identity'
+      and a.patient_id = '00994206-0000-4000-8000-000000000003' and a.file_name = 'recette.pdf'
+  ) then raise exception 'Justificatif inaccessible au guichet ou dossier incorrect'; end if;
   begin
     perform review_preadmission_portal(venue,revision - interval '1 second');
     raise exception 'Une version obsolète a été acceptée' using errcode = '23514';
