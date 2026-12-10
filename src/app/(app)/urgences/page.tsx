@@ -84,6 +84,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           {pending.map((entry) => <li key={entry.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
             <Link href={`/admissions/${entry.admission_id}`} className="text-primary underline">{entry.patient ? fullName(entry.patient) : "Ouvrir le séjour"}</Link>
             <span>{minutesSince(entry.decision_at ?? entry.ward_handoff_started_at)} min depuis {entry.decision_at ? "la décision" : "la création du séjour"}</span>
+            <Link href={`/urgences/${entry.id}#transport`} className="text-primary underline">Transport vers l’unité</Link>
           </li>)}
         </ul>
       </Card>}
