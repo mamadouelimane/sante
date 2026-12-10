@@ -5,9 +5,9 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr, fullName } from "@/lib/format";
-import { ER_ROLES } from "@/lib/types";
+import { CLINICAL, ER_ROLES } from "@/lib/types";
 import { orientPatient } from "../actions";
-import { saveUhcd } from "./actions";
+import { saveObservationPlan, saveUhcd } from "./actions";
 
 export const dynamic = "force-dynamic";
 type Ob = { id: string; er_visit_id: string; started_at: string; ended_at: string | null; outcome: string | null;
@@ -34,11 +34,17 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     return { o, el, left, level: left === null ? "none" : left <= 0 ? "over" : alert && left <= alert * 3600_000 ? "soon" : "ok" }; }).sort((a, b) => (a.left ?? 1e15) - (b.left ?? 1e15));
   const closed = O.filter((o) => o.ended_at), hrs = closed.map((o) => (+new Date(o.ended_at!) - +new Date(o.started_at)) / 3600_000).sort((a, b) => a - b);
   const doc = can(staff, ["admin", "medecin"]);
+  const clinical = can(staff, CLINICAL);
+  const plans = clinical && open.length ? await supabase.from("er_observation_plans")
+    .select("observation_id, objective, expected_exams, review_due_at, updated_at").in("observation_id", open.map(({ o }) => o.id)) : null;
+  const planByObservation = new Map((plans?.data ?? []).map((plan) => [plan.observation_id, plan]));
   return (
     <>
       <AutoRefresh seconds={60} />
       <PageHeader title="Unité d'hospitalisation de courte durée" subtitle={`${open.length} patient(s) en observation`} actions={<Link className="text-sm text-primary" href="/urgences">Urgences</Link>} />
       {sp.ok === "reglage" && <Notice tone="ok">Durées enregistrées.</Notice>}
+      {sp.ok === "plan" && <Notice tone="ok">Plan d’observation enregistré.</Notice>}
+      {plans?.error && <Notice tone="danger">Les plans d’observation sont indisponibles.</Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
       {max === null && <Notice tone="info">Aucune durée maximale d&apos;observation n&apos;est fixée : renseignez celle de l&apos;établissement pour être alerté avant l&apos;échéance.</Notice>}
       <div className="mb-4 grid gap-3 sm:grid-cols-4" data-kpi>
@@ -48,8 +54,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <Stat label="Durée médiane (30 j)" value={hrs.length ? `${String(Math.round(hrs[Math.floor(hrs.length / 2)] * 10) / 10).replace(".", ",")} h` : "—"} />
       </div>
       {!open.length ? <Notice tone="info">Aucun patient en observation. Un patient passe en observation depuis sa fiche aux urgences.</Notice> : (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3" data-uhcd>{open.map(({ o, el, left, level }) => (
-          <article key={o.id} className={`rounded-[var(--radius-card)] border-2 bg-surface p-4 text-sm ${level === "over" ? "border-danger" : level === "soon" ? "border-warn" : "border-line"}`} data-observation={o.er_visit_id}>
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3" data-uhcd>{open.map(({ o, el, left, level }) => {
+          const plan = planByObservation.get(o.id);
+          const overdue = plan && Date.parse(plan.review_due_at) <= now;
+          return (
+          <article key={o.id} id={`observation-${o.id}`} className={`rounded-[var(--radius-card)] border-2 bg-surface p-4 text-sm ${level === "over" ? "border-danger" : level === "soon" ? "border-warn" : "border-line"}`} data-observation={o.er_visit_id}>
             <header className="flex items-start justify-between gap-2">
               <Link className="font-semibold" href={`/urgences/${o.er_visit_id}`}>{o.visit?.patient ? fullName(o.visit.patient) : "Patient"}</Link>
               {o.visit?.triage && <Badge tone={o.visit.triage <= 2 ? "danger" : o.visit.triage === 3 ? "warn" : "info"}>Tri {o.visit.triage}</Badge>}
@@ -58,12 +67,26 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             <p className="mt-1" data-duree>En observation depuis {dur(el)}{left !== null ? (left > 0 ? ` · reste ${dur(left)}` : ` · dépassement de ${dur(-left)}`) : ""}</p>
             {level === "over" && <p className="font-semibold text-danger" data-alerte>Durée maximale dépassée : décision à prendre</p>}
             {level === "soon" && <p className="font-semibold text-warn" data-alerte>Échéance proche : préparer la décision</p>}
+            {plan && <dl className="mt-2 space-y-1">
+              <dt className="font-semibold">Objectif</dt><dd>{plan.objective}</dd>
+              <dt className="font-semibold">Examens attendus</dt><dd>{plan.expected_exams ?? "—"}</dd>
+              <dt className="font-semibold">Réexamen prévu</dt><dd>{dateTimeFr(plan.review_due_at)}{overdue && <span className="ml-2 text-danger">En retard</span>}</dd>
+            </dl>}
+            {clinical && !plans?.error && <details className="mt-2">
+              <summary className="cursor-pointer text-primary">{plan ? "Mettre à jour le plan" : "Préparer le plan d’observation"}</summary>
+              <form action={saveObservationPlan.bind(null, o.id, plan?.updated_at ?? null)} className="mt-2 grid gap-2">
+                <Field label="Objectif"><Input name="objective" required minLength={3} maxLength={500} defaultValue={plan?.objective} /></Field>
+                <Field label="Examens attendus"><Input name="exams" maxLength={1000} defaultValue={plan?.expected_exams ?? ""} /></Field>
+                <Field label="Réexaminer dans (minutes)"><Input type="number" name="minutes" required min={1} max={10080} /></Field>
+                <Submit variant="secondary">Enregistrer le plan</Submit>
+              </form>
+            </details>}
             {doc && (
               <form action={orientPatient.bind(null, o.er_visit_id)} className="mt-2 flex flex-wrap gap-2" data-decision>
                 <Select name="orientation" defaultValue="domicile" className="w-44"><option value="domicile">Retour à domicile</option><option value="hospitalisation">Hospitaliser</option><option value="transfert">Transfert</option></Select>
                 <Submit variant="secondary" className="px-2 py-1" pendingText="…">Décider</Submit>
               </form>)}
-          </article>))}</div>)}
+          </article>); })}</div>)}
       {closed.length > 0 && (
         <Card title="Observations terminées (30 jours)" className="mt-4">
           <ul className="text-sm" data-terminees>{closed.slice(-20).reverse().map((o) => <li key={o.id}>{o.visit?.patient ? fullName(o.visit.patient) : ""} · {dateTimeFr(o.started_at)} · {dur(+new Date(o.ended_at!) - +new Date(o.started_at))} · {OUT[o.outcome ?? ""] ?? o.outcome}</li>)}</ul>
