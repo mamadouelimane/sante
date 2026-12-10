@@ -323,3 +323,24 @@
   .service-info { grid-row: 1; }
   .staff-directory { grid-template-columns: minmax(0, 1fr); }
 }
+/* Photographies d’ambiance de la vitrine */
+.hero-photographic { position: relative; isolation: isolate; color: #fff; background: #132a3a; }
+.hero-photo-backdrop { position: absolute; z-index: -2; inset: 0; }
+.hero-photo-backdrop img { object-fit: cover; object-position: 50% 42%; }
+.hero-photographic::after { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, #0b2234f5 0%, #0b2234dc 36%, #0b22347c 64%, #0b223439 100%); }
+.hero-photographic h1 { color: #fff; max-width: 15ch; }
+.hero-photographic :is(.hero-lead, .hero-facts, .hero-facts strong) { color: #edf6fa; }
+.hero-photographic .signboard { background: #112d44ee; }
+.service-hero-photographic .service-hero-grid { grid-template-columns: minmax(0, 1fr) minmax(0, .95fr); }
+.service-hero-photo {
+  position: relative; min-height: 15rem; align-self: stretch; overflow: hidden;
+  border-radius: clamp(.9rem, 2vw, 1.35rem); border: 1px solid #ffffff37; box-shadow: 0 18px 42px #08172255;
+}
+.service-hero-photo img { object-fit: cover; object-position: center; }
+@media (max-width: 960px) {
+  .hero-photographic::after { background: linear-gradient(180deg, #0b2234da 0%, #0b2234a1 45%, #0b2234da 100%); }
+}
+@media (max-width: 670px) {
+  .service-hero-photographic .service-hero-grid { grid-template-columns: minmax(0, 1fr); gap: 1.4rem; }
+  .service-hero-photo { min-height: 0; aspect-ratio: 2 / 1; }
+}

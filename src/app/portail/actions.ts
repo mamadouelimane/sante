@@ -1,6 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
+import { appointmentServiceSlug } from "@/lib/public-services";
 import { createServiceClient } from "@/lib/supabase/server";
 import { PORTAL_COOKIE, clientIp, codeHash, normCode, openSession, portalSession, sha256 } from "@/lib/portal";
 import { appUrl, createSession, type Account, type Provider, resolveAccount } from "@/lib/mobile-money";
@@ -9,7 +10,8 @@ const MAX_FAILS = 8;
 
 export async function portalLogin(f: FormData) {
   const appointments = f.get("vue") === "rendez-vous";
-  const loginQuery = appointments ? "&vue=rendez-vous" : "";
+  const service = appointments ? appointmentServiceSlug(f.get("service")) : null;
+  const loginQuery = appointments ? "&vue=rendez-vous" + (service ? `&service=${service}` : "") : "";
   const file = String(f.get("file") ?? "").trim().toUpperCase();
   const code = normCode(String(f.get("code") ?? ""));
   const db = createServiceClient();
@@ -31,7 +33,7 @@ export async function portalLogin(f: FormData) {
   await db.from("patient_portal_attempts").insert({ ip, ok });
   if (!ok || !patient) redirect(`/portail?erreur=identifiants${loginQuery}`);
   await openSession(patient.id, patient.clinic_id);
-  redirect(appointments ? "/portail/espace?vue=rendez-vous" : "/portail/espace");
+  redirect(appointments ? "/portail/espace?" + loginQuery.slice(1) : "/portail/espace");
 }
 
 export async function portalLogout() {

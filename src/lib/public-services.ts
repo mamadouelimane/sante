@@ -157,3 +157,10 @@ export function serviceHref(name: ServiceName) {
   const slug = slugOf(name);
   return publicServices.has(slug) ? `/bienvenue/services/${slug}` : undefined;
 }
+
+
+export function appointmentServiceSlug(value: unknown) {
+  if (typeof value !== "string") return null;
+  const service = publicServices.get(value);
+  return service && ["medecine", "chirurgie", "mere", "plateau", "publique"].includes(service.pole.key) ? value : null;
+}

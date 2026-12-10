@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { publishedServices } from "@/lib/service-catalog";
 import { publicServices, slugOf, serviceHref } from "@/lib/public-services";
@@ -39,14 +40,17 @@ export default async function Page() {
   const rows = POLES.filter((p) => DIRECTION[p.key]);
   return (
     <>
-      <section className="hero">
+      <section className="hero hero-photographic">
+        <div className="hero-photo-backdrop" aria-hidden>
+          <Image src="/hopital/accueil.webp" alt="" fill unoptimized loading="eager" sizes="100vw" />
+        </div>
         <div className="site-wrap hero-grid">
           <div>
             <h1>Bienvenue à l&apos;Hôpital Excellence</h1>
             <p className="hero-lead">Nous soignons chaque patient du premier rendez-vous jusqu&apos;au retour chez soi, avec un dossier unique partagé par toute l&apos;équipe.</p>
             <div className="hero-actions">
-              <Link href="/premier-rendez-vous" className="btn btn-ink">Prendre rendez-vous</Link>
-              <Link href="#poles" className="btn btn-line">Trouver un service</Link>
+              <Link href="/premier-rendez-vous" className="btn service-primary">Prendre rendez-vous</Link>
+              <Link href="#poles" className="btn service-secondary">Trouver un service</Link>
             </div>
             <p className="hero-facts"><strong>60 services</strong> répartis en <strong>8 pôles</strong>, <strong>29 unités</strong> d&apos;hospitalisation et des urgences ouvertes jour et nuit.</p>
           </div>

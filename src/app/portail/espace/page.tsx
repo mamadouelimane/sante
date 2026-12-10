@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { appointmentServiceSlug, publicServices } from "@/lib/public-services";
 import { PLAN_STATE, type PlanRow } from "@/lib/complaints";
 import { redirect } from "next/navigation";
 import { createServiceClient } from "@/lib/supabase/server";
@@ -18,9 +19,10 @@ const TABS = [["accueil", "portail.tab.accueil"], ["resultats", "portail.tab.res
 const ERR: Record<string, string> = { operateur: "Ce moyen de paiement n'est pas proposé par l'établissement.", facture: "Facture introuvable.", reglee: "Cette facture est déjà réglée.", paiement: "Le paiement n'a pas pu être lancé. Réessayez ou réglez à la caisse." };
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
-  const s = await portalSession();
-  if (!s) redirect("/portail?erreur=session");
   const sp = await searchParams;
+  const service = sp.vue === "rendez-vous" ? appointmentServiceSlug(sp.service) : null;
+  const s = await portalSession();
+  if (!s) redirect("/portail?erreur=session" + (sp.vue === "rendez-vous" ? "&vue=rendez-vous" : "") + (service ? `&service=${service}` : ""));
   const lang = await getLang(), tr = translator(lang);
   const vue = TABS.some(([k]) => k === sp.vue) ? sp.vue : "accueil";
   const db = createServiceClient();
@@ -175,8 +177,14 @@ async function Booking({ clinicId, rdv, sp, phone, tr }: { clinicId: string; rdv
   const { data: free } = await db.rpc("free_slots", { p_clinic: clinicId, p_doctor: null, p_from: new Date().toISOString().slice(0, 10), p_days: 21 });
   const slots = (free ?? []) as { doctor_id: string; start_at: string }[];
   const docIds = [...new Set(slots.map((x) => x.doctor_id))];
-  const { data: docs } = docIds.length ? await db.from("profiles").select("id, full_name").in("id", docIds).order("full_name") : { data: [] };
-  const doc = docIds.includes(sp.medecin) ? sp.medecin : null;
+  const slug = appointmentServiceSlug(sp.service);
+  const specialty = slug ? publicServices.get(slug) : undefined;
+  const { data: department } = specialty ? await db.from("departments").select("id")
+    .eq("clinic_id", clinicId).eq("code", specialty.departmentCode).eq("active", true).maybeSingle() : { data: null };
+  const doctors = db.from("profiles").select("id, full_name").eq("clinic_id", clinicId).in("id", docIds).order("full_name");
+  const { data: docs } = docIds.length && (!specialty || department)
+    ? await (department ? doctors.eq("department_id", department.id) : doctors) : { data: [] };
+  const doc = (docs ?? []).some((doctor) => doctor.id === sp.medecin) ? sp.medecin : null;
   const byDay = new Map<string, string[]>();
   for (const x of slots.filter((x) => x.doctor_id === doc)) { const d = x.start_at.slice(0, 10); byDay.set(d, [...(byDay.get(d) ?? []), x.start_at]); }
   const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
@@ -197,11 +205,12 @@ async function Booking({ clinicId, rdv, sp, phone, tr }: { clinicId: string; rdv
         </section>
       ))}
       <section className="rounded-xl border border-line bg-surface p-4" data-prise-rdv>
-        <h2 className="mb-2 font-semibold">Prendre un rendez-vous</h2>
-        {docIds.length === 0 ? <p className="text-sm text-muted">Aucun créneau ouvert en ligne pour le moment{phone ? ` : appelez le ${phone}` : ""}.</p> : (
+        <h2 className="mb-2 font-semibold">{specialty ? `Créneaux · ${specialty.name}` : "Prendre un rendez-vous"}</h2>
+        {specialty && <Link href="/portail/espace?vue=rendez-vous" className="mb-3 inline-block text-sm text-primary underline">Tous les services</Link>}
+        {!docs?.length ? <p className="text-sm text-muted">Aucun créneau ouvert en ligne pour le moment{phone ? ` : appelez le ${phone}` : ""}.</p> : (
           <>
             <div className="mb-3 flex flex-wrap gap-2">
-              {(docs ?? []).map((d) => <a key={d.id} href={`/portail/espace?vue=rendez-vous&medecin=${d.id}`} className={`rounded-full px-3 py-1 text-sm ${doc === d.id ? "bg-primary text-white" : "border border-line"}`} data-medecin={d.full_name}>{d.full_name}</a>)}
+              {(docs ?? []).map((d) => <a key={d.id} href={`/portail/espace?vue=rendez-vous&medecin=${d.id}${slug ? `&service=${slug}` : ""}`} className={`rounded-full px-3 py-1 text-sm ${doc === d.id ? "bg-primary text-white" : "border border-line"}`} data-medecin={d.full_name}>{d.full_name}</a>)}
             </div>
             {doc && [...byDay.entries()].slice(0, 7).map(([d, times]) => (
               <div key={d} className="mb-3">
