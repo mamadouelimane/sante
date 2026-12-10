@@ -1,63 +1,58 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PoleMark } from "@/components/site/chrome";
-import { publicServices } from "@/lib/public-services";
+import { ServiceHospitalHero } from "@/components/site/service-hospital-hero";
+import { servicePresentation } from "@/lib/service-catalog";
 
 type Props = { params: Promise<{ slug: string }> };
 
-export const dynamicParams = false;
-
-export function generateStaticParams() {
-  return Array.from(publicServices.keys(), (slug) => ({ slug }));
-}
-
 export async function generateMetadata({ params }: Props) {
-  const { slug } = await params;
-  const service = publicServices.get(slug);
+  const service = await servicePresentation((await params).slug);
   if (!service) notFound();
   return { title: service.name, description: service.description };
 }
 
 export default async function Page({ params }: Props) {
-  const { slug } = await params;
-  const service = publicServices.get(slug);
+  const service = await servicePresentation((await params).slug);
   if (!service) notFound();
-  const { name, pole, description, services, head } = service;
-  const emergency = pole.key === "urgences";
+  const { name, description, services, diagnostics, hours, head, location, contact, updatedAt, pole } = service;
+  const urgent = service.departmentCode === "URG" || service.departmentCode === "URP";
+  const appointment = pole && ["medecine", "chirurgie", "mere", "plateau", "publique"].includes(pole.key);
 
   return (
     <>
-      <section className="eco-hero">
-        <div className="site-wrap">
-          <nav aria-label="Fil d’Ariane">
-            <Link href="/bienvenue#poles" className="underline">Pôles et services</Link>
-            <span aria-hidden> / </span>{pole.name}
-          </nav>
-          <div className="mt-5 flex items-center gap-4">
-            <PoleMark letter={pole.letter} color={pole.color} size={48} />
-            <h1>{name}</h1>
-          </div>
-          <p className="mt-4">{description}</p>
+      <ServiceHospitalHero title={name} description={description} color={pole?.color}
+        icon={<PoleMark letter={pole?.letter ?? name[0]} color={pole?.color ?? "#318f9c"} size={84} />}
+        breadcrumb={<><Link href="/bienvenue#poles">Pôles et services</Link>{pole && <> <span aria-hidden>/</span> {pole.name}</>}</>}>
+        <div className="hero-actions">
+          <a href="#horaires" className="btn service-primary">Voir les horaires</a>
+          {appointment && <Link className="btn service-secondary" href={`/premier-rendez-vous?pole=${pole.key}#services`}>Préparer un rendez-vous</Link>}
         </div>
-      </section>
+      </ServiceHospitalHero>
       <section className="section">
-        <div className="site-wrap grid gap-8 md:grid-cols-2">
-          <div>
-            <h2 className="text-3xl">Prestations</h2>
-            <ul className="mt-4 list-disc space-y-2 pl-5">
-              {services.map((item) => <li key={item}>{item}</li>)}
-            </ul>
+        <div className="site-wrap service-detail-grid">
+          <div className="service-stack">
+            {services.length > 0 && <article className="service-card">
+              <h2>Prestations</h2>
+              <ul className="service-list">{services.map((item) => <li key={item}>{item}</li>)}</ul>
+            </article>}
+            {diagnostics.length > 0 && <article className="service-card">
+              <h2>Motifs de consultation et diagnostics</h2>
+              <ul className="service-list">{diagnostics.map((item) => <li key={item}>{item}</li>)}</ul>
+              <p className="service-muted">L’équipe détermine les examens adaptés lors de la consultation.</p>
+            </article>}
           </div>
-          <div className="rounded-xl border bg-white p-6">
-            <h2 className="text-2xl">Responsable du service</h2>
-            <p className="mt-2">{head ?? "Nom en attente de publication."}</p>
-            <h2 className="mt-6 text-2xl">Où nous trouver</h2>
-            <p className="mt-2">{pole.where}</p>
-            <div className="hero-actions">
-              {emergency ? <p>En cas d’urgence, contactez votre service d’urgence local ou présentez-vous à l’entrée des urgences.</p>
-                : <Link href={`/premier-rendez-vous?pole=${pole.key}#services`} className="btn btn-ink">Préparer un rendez-vous</Link>}
-            </div>
-          </div>
+          <aside className="service-card service-info" id="horaires">
+            <h2>Informations pratiques</h2>
+            <dl>
+              <dt>Horaires d’accueil</dt><dd className="whitespace-pre-line">{hours ?? "Horaires à confirmer auprès de l’accueil avant votre déplacement."}</dd>
+              {location && <><dt>Emplacement</dt><dd>{location}</dd></>}
+              {contact && <><dt>Contact du service</dt><dd>{contact}</dd></>}
+              <dt>Responsable du service</dt><dd>{head ?? "Nom en attente de publication."}</dd>
+              {updatedAt && <><dt>Dernière mise à jour</dt><dd>{new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "Africa/Dakar" }).format(new Date(updatedAt))}</dd></>}
+            </dl>
+            {urgent && <p className="service-muted">En cas d’urgence, contactez le service d’urgence local ou présentez-vous à l’entrée des urgences.</p>}
+          </aside>
         </div>
       </section>
     </>

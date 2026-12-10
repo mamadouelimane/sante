@@ -5,17 +5,21 @@ import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { str } from "@/lib/format";
 import { passwordProblem } from "@/lib/password";
 import { WS, type WorkspaceKey } from "@/lib/workspaces";
+import { serviceSlug, staffDestination, verificationUrl } from "@/lib/staff-login-path";
 
 export async function signIn(formData: FormData) {
   const email = String(formData.get("email") ?? "").trim().toLowerCase();
   // connexion depuis la page d'un service (/acces/<espace>) : on y revient en cas d'erreur, on y entre en cas de succès
   const espace = String(formData.get("espace") ?? "");
   const space = WS.has(espace as WorkspaceKey) ? espace : null;
-  const back = space ? `/acces/${space}` : "/connexion";
+  const service = serviceSlug(formData.get("service"));
+  const professionalEntry = formData.get("entree") === "professionnel";
+  const back = service ? `/espace-professionnel/services/${service}`
+    : space ? (professionalEntry ? `/espace-professionnel/metiers/${space}` : `/acces/${space}`) : "/connexion";
   // blocage temporaire après 5 échecs en 15 minutes pour cette adresse
   const admin = createServiceClient();
   const { data: lock } = await admin.rpc("login_lock_seconds", { p_email: email });
-  if (Number(lock) > 0) redirect(`${back}?erreur=bloque&min=${Math.ceil(Number(lock) / 60)}`);
+  if (Number(lock) > 0) redirect(`${back}?erreur=bloque&min=${Math.ceil(Number(lock) / 60)}#connexion`);
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password: String(formData.get("password") ?? "") });
   if (error) {
@@ -29,8 +33,8 @@ export async function signIn(formData: FormData) {
   // l'espace choisi devient l'espace actif (la page de l'espace vérifie ensuite que le compte y a droit)
   if (space) jar.set("gs-ws", space, { path: "/", sameSite: "lax", maxAge: 60 * 60 * 24 * 365 });
   const { data: aal } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
-  if (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2") redirect("/connexion/verification");
-  redirect(space ? `/espace/${space}` : "/espace");
+  if (aal?.nextLevel === "aal2" && aal.currentLevel !== "aal2") redirect(verificationUrl(service, space));
+  redirect(staffDestination(service, space));
 }
 
 export async function signUp(formData: FormData) {
