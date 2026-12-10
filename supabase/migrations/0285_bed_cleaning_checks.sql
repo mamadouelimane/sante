@@ -48,3 +48,14 @@ begin
 end $$;
 revoke all on function public.change_bed_availability(uuid,text,text) from public,anon;
 grant execute on function public.change_bed_availability(uuid,text,text) to authenticated;
+
+create function public.guard_direct_bed_availability()
+returns trigger language plpgsql set search_path = public as $$
+begin
+  if current_user in ('authenticated','anon') and old.status is distinct from new.status then
+    raise exception 'Utilisez le circuit de gestion des lits pour modifier la disponibilité';
+  end if;
+  return new;
+end $$;
+create trigger guard_direct_bed_availability before update of status on public.beds
+for each row execute function public.guard_direct_bed_availability();
