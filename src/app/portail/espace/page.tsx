@@ -160,7 +160,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         </div>
       )}
 
-      {vue === "rendez-vous" && <Booking clinicId={s.clinic_id} rdv={(rdv ?? []) as unknown as A[]} sp={sp} phone={clinic?.phone ?? null} tr={tr} />}
+      {vue === "rendez-vous" && <Booking patientId={s.patient_id} clinicId={s.clinic_id} rdv={(rdv ?? []) as unknown as A[]} sp={sp} phone={clinic?.phone ?? null} tr={tr} />}
       <p className="text-center text-xs text-muted">{tr("portail.session")}</p>
       <PortalNav active={vue} unread={unread ?? 0} />
       {vue === "accueil" && <Link className="my-3 inline-block text-primary underline" href="/portail/pre-admissions">Préparer une admission</Link>}
@@ -172,15 +172,30 @@ type A = { id: string; start_at: string; status: string; reason: string | null; 
 type Tr = ReturnType<typeof translator>;
 
 /** Rendez-vous à venir, annulation, et réservation d'un créneau libre. */
-async function Booking({ clinicId, rdv, sp, phone, tr }: { clinicId: string; rdv: A[]; sp: Record<string, string>; phone: string | null; tr: Tr }) {
+async function Booking({ patientId, clinicId, rdv, sp, phone, tr }: {
+  patientId: string; clinicId: string; rdv: A[]; sp: Record<string, string>; phone: string | null; tr: Tr;
+}) {
   const db = createServiceClient();
-  const { data: free } = await db.rpc("free_slots", { p_clinic: clinicId, p_doctor: null, p_from: new Date().toISOString().slice(0, 10), p_days: 21 });
-  const slots = (free ?? []) as { doctor_id: string; start_at: string }[];
-  const docIds = [...new Set(slots.map((x) => x.doctor_id))];
   const slug = appointmentServiceSlug(sp.service);
   const specialty = slug ? publicServices.get(slug) : undefined;
   const { data: department } = specialty ? await db.from("departments").select("id")
     .eq("clinic_id", clinicId).eq("code", specialty.departmentCode).eq("active", true).maybeSingle() : { data: null };
+  const appointmentId = sp.ok === "rdv" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(sp.rdv ?? "") ? sp.rdv : null;
+  const [availability, confirmation] = await Promise.all([
+    !specialty || department ? db.rpc("free_slots", {
+      p_clinic: clinicId, p_doctor: null, p_from: new Date().toISOString().slice(0, 10), p_days: 21,
+      p_department: department?.id ?? null,
+    }) : Promise.resolve({ data: [] }),
+    appointmentId ? db.from("appointments")
+      .select("id, start_at, status, reason, source, doctor:profiles!appointments_doctor_id_fkey(full_name)")
+      .eq("id", appointmentId).eq("patient_id", patientId).eq("clinic_id", clinicId).eq("status", "prevu")
+      .in("source", ["portail", "ussd", "whatsapp"]).gt("start_at", new Date().toISOString()).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
+  const confirmed = confirmation.data as unknown as A | null;
+  const appointments = confirmed && !rdv.some(({ id }) => id === confirmed.id) ? [confirmed, ...rdv] : rdv;
+  const slots = (availability.data ?? []) as { doctor_id: string; start_at: string }[];
+  const docIds = [...new Set(slots.map((x) => x.doctor_id))];
   const doctors = db.from("profiles").select("id, full_name").eq("clinic_id", clinicId).in("id", docIds).order("full_name");
   const { data: docs } = docIds.length && (!specialty || department)
     ? await (department ? doctors.eq("department_id", department.id) : doctors) : { data: [] };
@@ -190,12 +205,17 @@ async function Booking({ clinicId, rdv, sp, phone, tr }: { clinicId: string; rdv
   const day = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long", timeZone: "UTC" });
   return (
     <div className="flex flex-col gap-3">
-      {sp.ok === "rdv" && <p className="rounded-lg bg-ok-soft p-3 text-sm text-ok" data-rdv-ok>Rendez-vous confirmé. Présentez-vous 15 minutes avant.</p>}
+      {confirmed && <div id="confirmation" role="status" className="scroll-mt-5 rounded-lg bg-ok-soft p-4 text-sm text-ok" data-rdv-ok>
+        <h2 className="text-base font-bold">Rendez-vous confirmé</h2>
+        <p>{dateTimeFr(confirmed.start_at)}{confirmed.doctor?.full_name ? ` · ${confirmed.doctor.full_name}` : ""}.</p>
+        <p>Présentez-vous 15 minutes avant.</p>
+        <Link href={`/portail/preparer/${confirmed.id}`} className="mt-2 inline-block font-semibold underline">Préparer ma consultation</Link>
+      </div>}
       {sp.ok === "prepare" && <p className="rounded-lg bg-ok-soft p-3 text-sm text-ok" data-prep-ok>Merci : vos réponses ont été transmises au médecin.</p>}
       {sp.ok === "annule" && <p className="rounded-lg bg-ok-soft p-3 text-sm text-ok">Rendez-vous annulé.</p>}
       {sp.erreur_rdv && <p className="rounded-lg bg-danger-soft p-3 text-sm text-danger" data-rdv-erreur>{sp.erreur_rdv}</p>}
-      {rdv.length === 0 && <p className="text-sm text-muted">{tr("portail.aucun")}</p>}
-      {rdv.map((a) => (
+      {appointments.length === 0 && <p className="text-sm text-muted">{tr("portail.aucun")}</p>}
+      {appointments.map((a) => (
         <section key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-line bg-surface p-4" data-rdv>
           <div><h2 className="font-semibold">{dateTimeFr(a.start_at)}</h2><p className="text-sm">{a.doctor?.full_name ?? ""}{a.reason ? ` — ${a.reason}` : ""}</p></div>
           {a.status === "prevu" && new Date(a.start_at).getTime() > Date.now() + 2 * 3600000 && (
@@ -217,7 +237,7 @@ async function Booking({ clinicId, rdv, sp, phone, tr }: { clinicId: string; rdv
                 <h3 className="mb-1 text-sm font-semibold first-letter:uppercase">{day(d)}</h3>
                 <div className="flex flex-wrap gap-2">
                   {times.slice(0, 16).map((t) => (
-                    <form key={t} action={portalBook.bind(null, doc, t)}><button className="rounded-lg border border-primary px-2 py-1 text-sm text-primary" data-creneau={t}>{t.slice(11, 16)}</button></form>
+                    <form key={t} action={portalBook.bind(null, doc, t, slug)}><button className="rounded-lg border border-primary px-2 py-1 text-sm text-primary" data-creneau={t}>{t.slice(11, 16)}</button></form>
                   ))}
                 </div>
               </div>
