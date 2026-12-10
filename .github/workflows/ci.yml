@@ -21,6 +21,8 @@ jobs:
         run: npx tsc --noEmit
       - name: Lint (erreurs bloquantes, comme sur Vercel)
         run: npx eslint . --quiet
+      - name: Accès aux départements
+        run: node --test tests/department-access.test.mjs
       - name: Construction
         run: npx next build
   migrations:
