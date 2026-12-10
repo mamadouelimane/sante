@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { offline, syncQueue } from "@/lib/offline";
+import { crisisContext, syncCrisisEntries } from "@/lib/crisis-offline";
 
 /** Bandeau réseau : signale l'absence de connexion et envoie les saisies en attente au retour du réseau. */
 export function OfflineStatus() {
@@ -16,6 +17,16 @@ export function OfflineStatus() {
       refresh();
       if (r.sent) setMsg(`${r.sent} saisie(s) faite(s) hors ligne envoyée(s).`);
       else if (r.error) setMsg(r.error);
+      try {
+        const context = crisisContext();
+        if (context) {
+          const crisis = await syncCrisisEntries(context);
+          if (crisis.accepted) setMsg(`${crisis.accepted} saisie(s) du plan blanc synchronisée(s).`);
+          if (crisis.error) setMsg(crisis.error);
+        }
+      } catch {
+        // La file de crise reste disponible dans son écran de reprise.
+      }
     };
     const down = () => setOnline(false);
     setOnline(navigator.onLine);

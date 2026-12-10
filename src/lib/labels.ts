@@ -98,6 +98,11 @@ export const ER_BOARDING_BLOCK: Record<string, string> = {
   lit: "Lit indisponible", nettoyage: "Nettoyage", transport: "Transport interne",
   accueil_unite: "Accueil par l’unité", autre: "Autre blocage",
 };
+export const ER_DEPARTURE: Record<string, string> = {
+  avant_evaluation: "Départ avant évaluation",
+  apres_evaluation: "Départ après évaluation",
+  refus: "Refus de soins",
+};
 export const PAYER_KIND: Record<string, string> = { csu: "Mutuelle CSU", ipm: "IPM", assurance: "Assurance", etat: "État", entreprise: "Entreprise conventionnée" };
 /** Types de prestations facturées (lignes de facture), pour les conventions de tiers payant. */
 export const ITEM_KIND: Record<string, string> = { consultation: "Consultations", acte: "Actes et soins", examen: "Examens (laboratoire, imagerie)", medicament: "Médicaments et consommables", sejour: "Séjours (hospitalisation)", service: "Autres prestations", supplement: "Suppléments de confort (chambre particulière, accompagnant)" };
