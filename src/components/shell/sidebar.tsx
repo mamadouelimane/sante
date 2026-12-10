@@ -26,11 +26,11 @@ export function Sidebar({ primary, spaces, workspaces, currentWorkspace, lang }:
   const sections = lang === "en" ? "Other functions" : "Autres fonctions";
   const switchLabel = lang === "en" ? "Change workspace" : "Changer d’espace";
 
-  function item(link: NavItem, nested = false) {
+  function item(link: NavItem, nested = false, markCurrent = true) {
     return (
       <li key={link.href}>
         <Link className={nested ? "staff-nav-link staff-nav-sub" : "staff-nav-link"} href={link.href}
-          aria-current={link.href === active ? (path === link.href ? "page" : "location") : undefined}>
+          aria-current={markCurrent && link.href === active ? (path === link.href ? "page" : "location") : undefined}>
           {link.icon && <Icon name={link.icon} size={18} />}
           <span>{link.label}</span>
         </Link>
@@ -45,7 +45,7 @@ export function Sidebar({ primary, spaces, workspaces, currentWorkspace, lang }:
       </div>}
       {workspaces.length > 1 && <details className="staff-nav-switch">
         <summary><span>{switchLabel}</span><Icon name="chevron" size={14} /></summary>
-        <ul>{workspaces.map((link) => item(link, true))}</ul>
+        <ul>{workspaces.map((link) => item(link, true, !primary.some(({ href }) => href === link.href)))}</ul>
       </details>}
       {primary.length > 0 && <>
         <p className="staff-nav-heading">{heading}</p>
