@@ -36,7 +36,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <Stat label="Passages" value={n("visits")} hint={`${n("admitted")} hospitalisés`} />
         <Stat label="Sortis en moins de 4 h" value={pct(n("within_4h"), n("left"))} hint={`durée médiane ${m("los_median_h", "h")}`} />
         <Stat label="Délai médian jusqu'au médecin" value={m("door_to_doctor_median", "min")} />
-        <Stat label="Partis sans soins · retours < 72 h" value={`${pct(n("lwbs"), n("visits"))} · ${pct(n("revisits"), n("visits"))}`} />
+        <Stat label="Départs non planifiés · retours < 72 h" value={`${pct(n("lwbs"), n("visits"))} · ${pct(n("revisits"), n("visits"))}`} />
         <Stat label="Attente d'un lit (médiane)" value={m("boarding_median_h", "h")} hint="décision d'hospitaliser → départ" />
         <Stat label="Sepsis : antibiotique en 1 h" value={pct(n("sepsis_abx_1h"), n("sepsis"))} hint={`${n("sepsis")} sepsis`} />
         <Stat label="AVC : imagerie (médiane)" value={m("avc_imaging_median", "min")} hint={`${n("avc")} AVC · ${n("avc_thrombolysis")} thrombolyse(s) · délai médian ${m("avc_dtn_median", "min")}`} />

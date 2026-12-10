@@ -5,7 +5,7 @@ import { Submit } from "@/components/submit";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { age, dateTimeFr, fullName, minutesSince, timeFr } from "@/lib/format";
-import { ER_STATUS, TRIAGE } from "@/lib/labels";
+import { ER_DEPARTURE, ER_STATUS, TRIAGE } from "@/lib/labels";
 import { vitalsLine } from "@/lib/er-scores";
 import { ER_ROLES } from "@/lib/types";
 import { verifyEmergencyIdentity } from "../actions";
@@ -57,6 +57,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </div>
 
       <div className="flex flex-col gap-6">
+        {clinical && v.departure_kind && <Card title={ER_DEPARTURE[v.departure_kind]}>
+          <p className="whitespace-pre-wrap text-sm">{v.departure_note}</p>
+        </Card>}
         {identityError && <Notice tone="danger">Vérification de l’identité indisponible.</Notice>}
         {identity && !identity.verified_at && <Card title="Identité provisoire">
           <form action={verifyEmergencyIdentity.bind(null, id)} className="flex flex-wrap items-end gap-3">
