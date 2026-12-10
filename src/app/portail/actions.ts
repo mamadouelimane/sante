@@ -1,7 +1,7 @@
 "use server";
 import { redirect } from "next/navigation";
 import { cookies, headers } from "next/headers";
-import { appointmentServiceSlug } from "@/lib/public-services";
+import { appointmentServiceSlug, publicServices } from "@/lib/public-services";
 import { createServiceClient } from "@/lib/supabase/server";
 import { PORTAL_COOKIE, clientIp, codeHash, normCode, openSession, portalSession, sha256 } from "@/lib/portal";
 import { appUrl, createSession, type Account, type Provider, resolveAccount } from "@/lib/mobile-money";
@@ -74,13 +74,32 @@ export async function portalPay(invoiceId: string, provider: Provider) {
 }
 
 /** Réservation d'un créneau libre par le patient connecté. */
-export async function portalBook(doctorId: string, startAt: string, f: FormData) {
+export async function portalBook(doctorId: string, startAt: string, service: string | null, f: FormData) {
+  const slug = appointmentServiceSlug(service);
+  const specialty = slug ? publicServices.get(slug) : undefined;
+  const context = slug ? `&service=${slug}` : "";
+  const back = `/portail/espace?vue=rendez-vous${context}`;
   const s = await portalSession();
-  if (!s) redirect("/portail?erreur=session");
+  if (!s) redirect(`/portail?erreur=session&vue=rendez-vous${context}`);
+
   const db = createServiceClient();
-  const { error } = await db.rpc("book_online", { p_clinic: s!.clinic_id, p_patient: s!.patient_id, p_doctor: doctorId, p_start: startAt, p_source: "portail", p_reason: String(f.get("reason") ?? "") || null });
-  if (error) redirect(`/portail/espace?vue=rendez-vous&medecin=${doctorId}&erreur_rdv=${encodeURIComponent(error.message)}`);
-  redirect("/portail/espace?vue=rendez-vous&ok=rdv");
+  if (specialty) {
+    const { data: doctor } = await db.from("profiles")
+      .select("department:departments!profiles_department_id_fkey!inner(code, active, clinic_id)")
+      .eq("clinic_id", s.clinic_id).eq("id", doctorId).eq("active", true)
+      .eq("department.code", specialty.departmentCode).eq("department.active", true)
+      .eq("department.clinic_id", s.clinic_id).maybeSingle();
+    if (!doctor) redirect(back + "&erreur_rdv=" + encodeURIComponent("Ce médecin n’est plus disponible pour ce service."));
+  }
+
+  const { data: id, error } = await db.rpc("book_online", {
+    p_clinic: s.clinic_id, p_patient: s.patient_id, p_doctor: doctorId, p_start: startAt,
+    p_source: "portail", p_reason: String(f.get("reason") ?? "") || null,
+  });
+  if (error || typeof id !== "string") {
+    redirect(`${back}&medecin=${doctorId}&erreur_rdv=${encodeURIComponent(error?.message ?? "La réservation n’a pas pu être confirmée.")}`);
+  }
+  redirect(`${back}&ok=rdv&rdv=${encodeURIComponent(id)}#confirmation`);
 }
 export async function portalCancel(appointmentId: string) {
   const s = await portalSession();
