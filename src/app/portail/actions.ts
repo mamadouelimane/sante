@@ -85,7 +85,7 @@ export async function portalBook(doctorId: string, startAt: string, service: str
   const db = createServiceClient();
   if (specialty) {
     const { data: doctor } = await db.from("profiles")
-      .select("department:departments!inner(code, active, clinic_id)")
+      .select("department:departments!profiles_department_id_fkey!inner(code, active, clinic_id)")
       .eq("clinic_id", s.clinic_id).eq("id", doctorId).eq("active", true)
       .eq("department.code", specialty.departmentCode).eq("department.active", true)
       .eq("department.clinic_id", s.clinic_id).maybeSingle();
