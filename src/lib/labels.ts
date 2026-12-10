@@ -94,6 +94,10 @@ export const ER_STATUS: Record<string, { label: string; tone: T }> = {
 export const ER_ORIENT: Record<string, string> = {
   domicile: "Retour à domicile", hospitalisation: "Hospitalisation", transfert: "Transfert", decede: "Décès", parti_sans_soins: "Parti sans soins",
 };
+export const ER_BOARDING_BLOCK: Record<string, string> = {
+  lit: "Lit indisponible", nettoyage: "Nettoyage", transport: "Transport interne",
+  accueil_unite: "Accueil par l’unité", autre: "Autre blocage",
+};
 export const ER_DEPARTURE: Record<string, string> = {
   avant_evaluation: "Départ avant évaluation",
   apres_evaluation: "Départ après évaluation",

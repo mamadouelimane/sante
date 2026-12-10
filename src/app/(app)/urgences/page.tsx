@@ -3,8 +3,8 @@ import { Badge, Button, Card, Field, Input, Notice, PageHeader, Select, Stat, Ta
 import { Submit } from "@/components/submit";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
-import { fullName, minutesSince, timeFr } from "@/lib/format";
-import { ER_DEPARTURE, ER_ORIENT, ER_STATUS, TRIAGE } from "@/lib/labels";
+import { dateTimeFr, fullName, minutesSince, timeFr } from "@/lib/format";
+import { ER_BOARDING_BLOCK, ER_DEPARTURE, ER_ORIENT, ER_STATUS, TRIAGE } from "@/lib/labels";
 import { CLINICAL, ER_ROLES } from "@/lib/types";
 import { confirmPrealert, orientPatient, reevaluate, registerArrival, takeCharge, updateEr } from "./actions";
 import { VitalsFields } from "./vitals-fields";
@@ -67,6 +67,23 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     patient: { first_name: string; last_name: string } | null;
   }[];
   const prealerts = clinical ? await supabase.rpc("list_er_prealert_transmissions") : null;
+  const boardingIds = [...rows.filter((row) => row.decision_at).map((row) => row.id), ...pending.map((row) => row.id)];
+  const boarding = clinical && boardingIds.length ? await supabase.from("er_boarding_plans")
+    .select("visit_id, block_reason, surveillance, review_at, owner:profiles!er_boarding_plans_assigned_to_fkey(full_name)")
+    .in("visit_id", boardingIds) : null;
+  const boardingByVisit = new Map((boarding?.data ?? []).map((plan) => [plan.visit_id, plan]));
+  const boardingSummary = (id: string) => {
+    const plan = boardingByVisit.get(id);
+    const owner = plan?.owner as unknown as { full_name: string } | null;
+    return <div className="space-y-1 text-xs">
+      {plan ? <>
+        <p>{owner?.full_name ?? "Responsable indisponible"} · {ER_BOARDING_BLOCK[plan.block_reason]}</p>
+        <p>{plan.surveillance}</p>
+        <p className={Date.parse(plan.review_at) <= Date.now() ? "text-danger" : undefined}>Réévaluation le {dateTimeFr(plan.review_at)}</p>
+      </> : <p>Plan d’attente à renseigner</p>}
+      <Link className="text-primary underline" href={`/urgences/${id}#attente-lit`}>Plan d’attente</Link>
+    </div>;
+  };
   return (
     <>
       <PageHeader title="Urgences" subtitle="Tri à l'arrivée, prise en charge et orientation"
@@ -79,11 +96,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       {sp.soustri && <Notice tone="danger"><span data-soustri={sp.soustri}>Les constantes suggèrent un tri <b>{TRIAGE[Number(sp.soustri)]?.label}</b> ({sp.motifs}) : vérifiez le niveau de tri.</span></Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
       {handoffError && <Notice tone="danger">Suivi des arrivées en unité indisponible.</Notice>}
+      {boarding?.error && <Notice tone="danger">Plans d’attente indisponibles.</Notice>}
       {pending.length > 0 && <Card title={`Admissions en attente de confirmation (${pending.length})`} className="mb-4">
         <ul className="divide-y divide-line">
           {pending.map((entry) => <li key={entry.id} className="flex flex-wrap items-center gap-3 py-2 text-sm">
             <Link href={`/admissions/${entry.admission_id}`} className="text-primary underline">{entry.patient ? fullName(entry.patient) : "Ouvrir le séjour"}</Link>
             <span>{minutesSince(entry.decision_at ?? entry.ward_handoff_started_at)} min depuis {entry.decision_at ? "la décision" : "la création du séjour"}</span>
+            {entry.decision_at && !boarding?.error && boardingSummary(entry.id)}
           </li>)}
         </ul>
       </Card>}
@@ -184,6 +203,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                   {(paths ?? []).filter((w) => w.er_visit_id === r.id).map((w) => <Badge key={w.kind} tone="danger">{PATHWAYS[w.kind].label}</Badge>)}
                   {r.revisit_72h && <Badge tone="warn">Retour &lt; 72 h</Badge>}
                   {r.decision_at && <Badge tone="warn">Attend un lit</Badge>}
+                  {r.decision_at && clinical && !boarding?.error && boardingSummary(r.id)}
                   {r.status !== "attente" && minutesSince(r.reevaluated_at ?? r.arrived_at) > REEVAL[r.triage] && <Badge tone="danger">Réévaluer</Badge>}
                 </div>
                 <div className="text-xs text-muted">{r.patient?.file_number}{r.box ? ` · ${r.box}` : ""}</div>
