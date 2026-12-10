@@ -23,7 +23,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     const { data: past } = await supabase.from("mci_events").select("id, code, title, declared_at, ended_at, summary").order("declared_at", { ascending: false }).limit(10);
     return (
       <>
-        <PageHeader title="Plan blanc" subtitle="Afflux massif de victimes" actions={<><Link className="text-sm text-primary" href="/urgences/crise">Gestion de crise</Link><Link className="text-sm text-primary" href="/urgences">Urgences</Link></>} />
+        <PageHeader title="Plan blanc" subtitle="Afflux massif de victimes" actions={<><Link className="text-sm text-primary" href="/urgences/crise">Gestion de crise</Link>{(canLead || canTriage) && <Link className="text-sm text-primary" href="/urgences/plan-blanc/secours">Fiche de secours</Link>}<Link className="text-sm text-primary" href="/urgences">Urgences</Link></>} />
         {sp.ok && <Notice tone="ok">{OK[sp.ok]}</Notice>}
         {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
         {canLead ? (
@@ -68,6 +68,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <p className="text-lg font-bold">PLAN BLANC EN COURS — {ev.code}</p>
         <p>{ev.title}{ev.location ? ` · ${ev.location}` : ""} · déclenché le {dateTimeFr(ev.declared_at)}{ev.expected_victims ? ` · ${ev.expected_victims} victimes annoncées` : ""}</p>
       </div>
+      {(canLead || canTriage) && <Link className="mb-4 inline-block text-primary underline" href="/urgences/plan-blanc/secours">Fiche de secours et reprise papier</Link>}
       {sp.ok && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <div className="mb-6 grid gap-3 sm:grid-cols-5" data-compteurs>

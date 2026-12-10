@@ -9,7 +9,7 @@ import { addDrill, addLog, checkSupply, saveCard, saveSupply } from "./actions";
 
 export const metadata = { title: "Gestion de crise" };
 const VIEWS = [["", "Cellule de crise"], ["fiches", "Fiches réflexes"], ["exercices", "Exercices"], ["materiel", "Matériel de crise"]];
-type L = { id: string; at: string; kind: string; entry: string; author: { full_name: string } | null };
+type L = { id: string; at: string; kind: string; entry: string; paper_reference: string | null; created_at: string; author: { full_name: string } | null };
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const staff = await requireRole(["admin", "direction", "medecin", "infirmier", "accueil", "qualite", "technique", "communication", "pharmacie"]);
@@ -20,7 +20,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const today = todayISO();
   const { data: active } = await supabase.from("mci_events").select("id, code, title, declared_at, kind, location").is("ended_at", null).order("declared_at", { ascending: false }).limit(1).maybeSingle();
   const [{ data: log }, { data: cards }, { data: drills }, { data: sup }] = await Promise.all([
-    active ? supabase.from("crisis_log").select("id, at, kind, entry, author:profiles(full_name)").eq("event_id", active.id).order("at", { ascending: false }) : Promise.resolve({ data: [] }),
+    active ? supabase.from("crisis_log").select("id, at, kind, entry, paper_reference, created_at, author:profiles(full_name)").eq("event_id", active.id).order("at", { ascending: false }) : Promise.resolve({ data: [] }),
     vue === "fiches" ? supabase.from("crisis_cards").select("*").order("crisis_kind").order("sort") : Promise.resolve({ data: [] }),
     vue === "exercices" ? supabase.from("crisis_drills").select("*").order("drill_date", { ascending: false }) : Promise.resolve({ data: [] }),
     supabase.from("crisis_supplies").select("*").order("name"),
@@ -45,7 +45,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             <Field label="Type"><Select name="kind" defaultValue="info">{Object.entries(LOG_KIND).map(([k, [v]]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
             <div className="min-w-80 flex-1"><Field label="Entrée"><Input name="entry" required /></Field></div><Button>Consigner</Button>
           </form>
-          <ul className="space-y-1 text-sm" data-main-courante>{((log ?? []) as unknown as L[]).map((l) => <li key={l.id}><span className="tabular-nums text-muted">{timeFr(l.at)}</span> <Badge tone={LOG_KIND[l.kind][1]}>{LOG_KIND[l.kind][0]}</Badge> {l.entry} <span className="text-xs text-muted">— {l.author?.full_name ?? ""}</span></li>)}</ul>
+          <ul className="space-y-1 text-sm" data-main-courante>{((log ?? []) as unknown as L[]).map((l) => <li key={l.id}><span className="tabular-nums text-muted">{l.paper_reference ? dateTimeFr(l.at) : timeFr(l.at)}</span> <Badge tone={LOG_KIND[l.kind][1]}>{LOG_KIND[l.kind][0]}</Badge> {l.entry} <span className="text-xs text-muted">— {l.author?.full_name ?? ""}{l.paper_reference && ` · Reprise papier ${l.paper_reference}, saisie le ${dateTimeFr(l.created_at)}`}</span></li>)}</ul>
         </Card>
       ) : (
         <Card><p className="text-sm" data-pas-de-crise>Aucune crise en cours. La main courante s&apos;ouvre au déclenchement du <Link className="text-primary" href="/urgences/plan-blanc">plan blanc</Link> ; elle sert aussi pendant les exercices.</p>
