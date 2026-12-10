@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import Link from "next/link";
 import { Badge, Card, LinkButton, Notice, PageHeader, Table, Td } from "@/components/ui";
 import { Submit } from "@/components/submit";
-import { requireRole } from "@/lib/session";
+import { can, requireRole } from "@/lib/session";
 import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { age, dateFr, dateTimeFr, fullName, timeFr, todayISO } from "@/lib/format";
 import { APPT_STATUS } from "@/lib/labels";
@@ -221,6 +221,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           <form className="flex items-center gap-2"><input type="hidden" name="vue" value={vue} />
             <select name="service" defaultValue={dept.id} className="h-10 rounded-[10px] border border-line-strong bg-surface px-3 text-sm" aria-label="Service">{depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
             <button className="h-10 rounded-[10px] border border-line-strong bg-surface px-3 text-sm font-semibold">Changer</button></form>) : undefined} />
+      {can(staff, ["admin", "secretariat"]) && <div className="mb-4"><LinkButton href="/secretariat/premieres-visites">Premières visites · Demandes de rappel</LinkButton></div>}
       {sp.ok && OK[sp.ok] && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <section aria-label="Indicateurs du secrétariat" className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5" data-sec-stats>
