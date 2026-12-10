@@ -8,7 +8,7 @@ import { age, dateFr, dateTimeFr, fullName, minutesSince, timeFr, todayISO } fro
 import { ER_DEPARTURE, ER_STATUS, TRIAGE } from "@/lib/labels";
 import { vitalsLine } from "@/lib/er-scores";
 import { ER_ROLES } from "@/lib/types";
-import { verifyEmergencyIdentity } from "../actions";
+import { requestWardTransport, verifyEmergencyIdentity } from "../actions";
 import { PATHWAYS, REEVAL } from "@/lib/er-pathways";
 import { activatePathway, closePathway, pathwayStep } from "../pathway-actions";
 import { addDischargeFollowup, logDischargeContact } from "../suivi/actions";
@@ -37,6 +37,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     .select("id, event, previous_triage, triage, suggested_triage, vitals, recorded_at, author:profiles(full_name)")
     .eq("er_visit_id", id).order("recorded_at", { ascending: false }).limit(50) : null;
   const doctor = can(staff, ["admin", "medecin"]);
+  const handoffPending = v.ward_handoff_started_at && !v.ward_handoff_received_at;
+  const transport = clinical && v.ward_handoff_started_at ? await supabase.from("porter_requests")
+    .select("status, to_location, requested_at, arrived_at").eq("er_visit_id", id)
+    .neq("status", "annulee").maybeSingle() : null;
   const [followups, assignees] = clinical ? await Promise.all([
     supabase.from("er_discharge_followups")
       .select("id, subject, assigned_to, due_on, closed_at, contacts:er_discharge_contacts(id,outcome,note,noted_at)")
@@ -58,6 +62,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           {v.admission_id && <LinkButton variant="secondary" href={`/admissions/${v.admission_id}`}>Séjour lié</LinkButton>}
           {can(staff, ["admin", "accueil"]) && <LinkButton variant="secondary" href={`/caisse/encaisser?patient=${p.id}`}>Compte financier</LinkButton>}</>} />
       {sp.ok && OK[sp.ok] && <Notice tone="ok">{OK[sp.ok]}</Notice>}
+      {sp.ok === "transport" && <Notice tone="ok">Demande envoyée au brancardage.</Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
       <div className="mb-6 flex flex-wrap gap-2 text-sm" data-er-head>
         <Badge tone={TRIAGE[v.triage].tone}>{TRIAGE[v.triage].label}</Badge>
@@ -70,6 +75,23 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </div>
 
       <div className="flex flex-col gap-6">
+        {transport && <section id="transport"><Card title="Transport vers l’unité"
+          actions={<Link className="text-primary underline" href="/brancardage">Brancardage</Link>}>
+          {transport.error ? <Notice tone="danger">Suivi du transport indisponible.</Notice> : transport.data ? (
+            <p className="text-sm">{transport.data.to_location} · {
+              ({ demande: "Demandé", prise_en_charge: "Pris en charge", arrivee: "Arrivée signalée" } as Record<string, string>)[transport.data.status]
+            } · {dateTimeFr(transport.data.arrived_at ?? transport.data.requested_at)}</p>
+          ) : handoffPending && <form action={requestWardTransport.bind(null, id)} className="flex flex-wrap items-end gap-3">
+            <Field label="Mode"><Select name="mode" defaultValue="" required>
+              <option value="" disabled>Choisir</option><option value="brancard">Brancard</option>
+              <option value="lit">Lit</option><option value="fauteuil">Fauteuil</option><option value="a_pied">À pied</option>
+            </Select></Field>
+            <Field label="Priorité"><Select name="priority"><option value="normale">Normale</option><option value="urgente">Urgente</option></Select></Field>
+            <label className="text-sm"><input type="checkbox" name="isolation" /> Isolement</label>
+            <label className="text-sm"><input type="checkbox" name="oxygen" /> Oxygène</label>
+            <Submit>Demander le brancardage</Submit>
+          </form>}
+        </Card></section>}
         {clinical && v.departure_kind && <Card title={ER_DEPARTURE[v.departure_kind]}>
           <p className="whitespace-pre-wrap text-sm">{v.departure_note}</p>
         </Card>}

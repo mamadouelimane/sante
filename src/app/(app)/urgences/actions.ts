@@ -17,6 +17,16 @@ async function recordVitals(supabase: Awaited<ReturnType<typeof createClient>>, 
 
 const err = (m: string): never => redirect(`/urgences?erreur=${encodeURIComponent(m)}`);
 
+export async function requestWardTransport(visit: string, form: FormData) {
+  await requireRole(CLINICAL);
+  const { error } = await (await createClient()).rpc("request_er_porter", {
+    p_visit: visit, p_mode: str(form.get("mode")), p_priority: str(form.get("priority")),
+    p_isolation: form.get("isolation") === "on", p_oxygen: form.get("oxygen") === "on",
+  });
+  revalidatePath("/brancardage");
+  redirect(`/urgences/${visit}?${error ? `erreur=${encodeURIComponent(error.message)}` : "ok=transport"}#transport`);
+}
+
 /** Enregistre une arrivée aux urgences : patient connu, ou identité minimale (patient non identifié possible). */
 export async function registerArrival(f: FormData) {
   const staff = await requireRole(ER_ROLES);
