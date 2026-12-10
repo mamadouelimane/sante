@@ -11,7 +11,7 @@ import { ER_ROLES } from "@/lib/types";
 import { requestWardTransport, updateBoardingPlan, verifyEmergencyIdentity } from "../actions";
 import { PATHWAYS, REEVAL } from "@/lib/er-pathways";
 import { activatePathway, closePathway, pathwayStep } from "../pathway-actions";
-import { addDischargeFollowup, logDischargeContact, prepareDischarge } from "../suivi/actions";
+import { addDischargeFollowup, logDischargeContact, orientAmbulatory, prepareDischarge } from "../suivi/actions";
 
 export const metadata = { title: "Passage aux urgences" };
 export const dynamic = "force-dynamic";
@@ -51,6 +51,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const assigneeNames = new Map((assignees?.data ?? []).map((person) => [person.id, person.full_name]));
   const today = todayISO();
   const open = v.status !== "sorti";
+  const canOrientAmbulatory = can(staff, ["medecin"]) && !!v.seen_at && !v.decision_at && !v.admission_id
+    && ["en_soins", "observation"].includes(v.status);
+  const ambulatory = clinical ? await supabase.from("er_ambulatory_orientations")
+    .select("destination, protocol_reference, eligibility_note, reviewed_at").eq("visit_id", id).maybeSingle() : null;
+  const orientation = ambulatory?.data;
   const discharge = clinical ? await supabase.from("er_discharge_preparations")
     .select("documents_ready, instructions, appointment, transport, updated_at").eq("visit_id", id).maybeSingle() : null;
   const preparation = discharge?.data;
@@ -69,6 +74,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           {v.admission_id && <LinkButton variant="secondary" href={`/admissions/${v.admission_id}`}>Séjour lié</LinkButton>}
           {can(staff, ["admin", "accueil"]) && <LinkButton variant="secondary" href={`/caisse/encaisser?patient=${p.id}`}>Compte financier</LinkButton>}</>} />
       {sp.ok && OK[sp.ok] && <Notice tone="ok">{OK[sp.ok]}</Notice>}
+      {sp.ok === "ambulatoire" && <Notice tone="ok">Décision ambulatoire enregistrée.</Notice>}
       {sp.ok === "preparation" && <Notice tone="ok">Préparation de sortie enregistrée.</Notice>}
       {sp.ok === "aval" && <Notice tone="ok">Plan d’attente enregistré.</Notice>}
       {sp.ok === "transport" && <Notice tone="ok">Demande envoyée au brancardage.</Notice>}
@@ -84,6 +90,20 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </div>
 
       <div className="flex flex-col gap-6">
+        {(canOrientAmbulatory || orientation) && <section id="ambulatoire"><Card title="Orientation ambulatoire">
+          {ambulatory?.error ? <Notice tone="danger">Orientation ambulatoire indisponible.</Notice> : <>
+            {orientation && <p className="mb-3 text-sm">
+              {orientation.destination} · {orientation.protocol_reference} · {dateTimeFr(orientation.reviewed_at)}
+              <span className="block whitespace-pre-wrap">{orientation.eligibility_note}</span>
+            </p>}
+            {canOrientAmbulatory && <form action={orientAmbulatory.bind(null, id, orientation?.reviewed_at ?? null)} className="grid gap-3 sm:grid-cols-2">
+              <Field label="Service ambulatoire"><Input name="destination" required minLength={2} maxLength={150} defaultValue={orientation?.destination} /></Field>
+              <Field label="Référence et version de la procédure validée"><Input name="protocol" required minLength={3} maxLength={150} defaultValue={orientation?.protocol_reference} /></Field>
+              <Field label="Éléments d’éligibilité vérifiés" className="sm:col-span-2"><Textarea name="eligibility" required minLength={3} maxLength={500} defaultValue={orientation?.eligibility_note} /></Field>
+              <div><Submit>Consigner la décision</Submit></div>
+            </form>}
+          </>}
+        </Card></section>}
         {clinical && (open || preparation || discharge?.error) && <section id="sortie"><Card title="Préparation de la sortie">
           {discharge?.error ? <Notice tone="danger">Préparation indisponible.</Notice>
             : open ? <form action={prepareDischarge.bind(null, id, preparation?.updated_at ?? null)} className="grid gap-3 sm:grid-cols-2">
