@@ -28,6 +28,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       .select("identity_document_ready, coverage_document_ready, submitted_at, reviewed_at")
       .eq("pre_admission_id", id).maybeSingle()
     : { data: null, error: null };
+  const documents = can(staff, ["admin", "medecin", "infirmier", "accueil"])
+    ? await supabase.from("preadmission_portal_documents").select("kind, attachment_id").eq("pre_admission_id", id)
+    : null;
   const done = r.items.filter((i) => i.ok).length;
 
   return (
@@ -44,6 +47,14 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {(p.allergies ?? []).length > 0 && <Notice tone="danger"><b>Allergies :</b> {(p.allergies ?? []).join(", ")}</Notice>}
       {pre.status === "annulee" && <Notice tone="info">Annulée : {pre.cancel_reason}</Notice>}
       {responseError && <Notice tone="danger">Déclaration du portail indisponible.</Notice>}
+      {documents?.error && <Notice tone="danger">Justificatifs du portail indisponibles.</Notice>}
+      {!!documents?.data?.length && <Card title="Justificatifs déposés" className="mb-6">
+        <ul className="space-y-1 text-sm">{documents.data.map((doc) => <li key={doc.attachment_id}>
+          <a className="text-primary underline" href={`/api/pieces/${doc.attachment_id}`} download>
+            {doc.kind === "identity" ? "Télécharger la pièce d’identité" : "Télécharger le justificatif de prise en charge"}
+          </a>
+        </li>)}</ul>
+      </Card>}
       {response && <Card title="Pièces déclarées sur le portail" className="mb-6">
         <p className="text-sm text-muted">Déclaration du {dateTimeFr(response.submitted_at)}. Vérifiez les pièces lors de la venue.</p>
         <ul className="my-2 space-y-1 text-sm">
