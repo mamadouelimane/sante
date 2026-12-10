@@ -11,12 +11,12 @@ function load(path) {
   const { outputText } = ts.transpileModule(readFileSync(path, "utf8"), {
     compilerOptions: { module: ts.ModuleKind.CommonJS },
   });
-  const module = { exports: {} };
+  const compiled = { exports: {} };
   new Function("require", "module", "exports", outputText)(
-    (relative) => load(relative.startsWith("@/") ? resolve(lib, "..", relative.slice(2) + ".ts") : resolve(dirname(path), relative + ".ts")), module, module.exports,
+    (relative) => load(relative.startsWith("@/") ? resolve(lib, "..", relative.slice(2) + ".ts") : resolve(dirname(path), relative + ".ts")), compiled, compiled.exports,
   );
-  cache.set(path, module.exports);
-  return module.exports;
+  cache.set(path, compiled.exports);
+  return compiled.exports;
 }
 const lib = fileURLToPath(new URL("../src/lib/", import.meta.url));
 const { canNavigate } = load(resolve(lib, "navigation-access.ts"));
