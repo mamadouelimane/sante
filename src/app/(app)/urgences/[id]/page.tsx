@@ -5,10 +5,10 @@ import { Submit } from "@/components/submit";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { age, dateFr, dateTimeFr, fullName, minutesSince, timeFr, todayISO } from "@/lib/format";
-import { ER_DEPARTURE, ER_STATUS, TRIAGE } from "@/lib/labels";
+import { ER_BOARDING_BLOCK, ER_DEPARTURE, ER_STATUS, TRIAGE } from "@/lib/labels";
 import { vitalsLine } from "@/lib/er-scores";
 import { ER_ROLES } from "@/lib/types";
-import { verifyEmergencyIdentity } from "../actions";
+import { updateBoardingPlan, verifyEmergencyIdentity } from "../actions";
 import { PATHWAYS, REEVAL } from "@/lib/er-pathways";
 import { activatePathway, closePathway, pathwayStep } from "../pathway-actions";
 import { addDischargeFollowup, logDischargeContact, prepareDischarge } from "../suivi/actions";
@@ -50,6 +50,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const discharge = clinical ? await supabase.from("er_discharge_preparations")
     .select("documents_ready, instructions, appointment, transport, updated_at").eq("visit_id", id).maybeSingle() : null;
   const preparation = discharge?.data;
+  const waitingForWard = clinical && v.decision_at && (open || (v.ward_handoff_started_at && !v.ward_handoff_received_at));
+  const boarding = waitingForWard ? await supabase.from("er_boarding_plans")
+    .select("assigned_to, block_reason, surveillance, review_at, updated_at").eq("visit_id", id).maybeSingle() : null;
+  const boardingPlan = boarding?.data;
   const lastEval = v.reevaluated_at ?? v.arrived_at;
   const reevalLate = open && minutesSince(lastEval) > REEVAL[v.triage];
   const used = new Set((paths ?? []).map((w) => w.kind));
@@ -62,6 +66,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           {can(staff, ["admin", "accueil"]) && <LinkButton variant="secondary" href={`/caisse/encaisser?patient=${p.id}`}>Compte financier</LinkButton>}</>} />
       {sp.ok && OK[sp.ok] && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.ok === "preparation" && <Notice tone="ok">Préparation de sortie enregistrée.</Notice>}
+      {sp.ok === "aval" && <Notice tone="ok">Plan d’attente enregistré.</Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
       <div className="mb-6 flex flex-wrap gap-2 text-sm" data-er-head>
         <Badge tone={TRIAGE[v.triage].tone}>{TRIAGE[v.triage].label}</Badge>
@@ -88,6 +93,25 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               <dt className="font-semibold">Transport</dt><dd>{preparation.transport ?? "—"}</dd>
               <dt className="font-semibold">Documents</dt><dd>{preparation.documents_ready ? "Préparés" : "À préparer"}</dd>
             </dl>}
+        </Card></section>}
+        {waitingForWard && <section id="attente-lit"><Card title="Coordination de l’attente du lit">
+          {boarding?.error ? <Notice tone="danger">Plan d’attente indisponible.</Notice> : <>
+            {boardingPlan && <p className="mb-3 text-sm">
+              {ER_BOARDING_BLOCK[boardingPlan.block_reason]} · Réévaluation prévue le {dateTimeFr(boardingPlan.review_at)}
+            </p>}
+            <form action={updateBoardingPlan.bind(null, id, boardingPlan?.updated_at ?? null)} className="flex flex-wrap items-end gap-3">
+              <Field label="Responsable"><Select name="assigned" required defaultValue={boardingPlan?.assigned_to ?? staff.id}>
+                {(assignees?.data ?? []).map((person) => <option key={person.id} value={person.id}>{person.full_name}</option>)}
+              </Select></Field>
+              <Field label="Motif du blocage"><Select name="block" required defaultValue={boardingPlan?.block_reason ?? ""}>
+                <option value="" disabled>Choisir</option>
+                {Object.entries(ER_BOARDING_BLOCK).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </Select></Field>
+              <Field label="Surveillance attendue"><Input name="surveillance" minLength={3} maxLength={500} required defaultValue={boardingPlan?.surveillance} /></Field>
+              <Field label="Prochaine réévaluation dans (minutes)"><Input name="minutes" type="number" min={1} max={1440} required /></Field>
+              <Submit>Enregistrer le plan</Submit>
+            </form>
+          </>}
         </Card></section>}
         {clinical && v.departure_kind && <Card title={ER_DEPARTURE[v.departure_kind]}>
           <p className="whitespace-pre-wrap text-sm">{v.departure_note}</p>
