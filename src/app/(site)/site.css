@@ -344,3 +344,11 @@
   .service-hero-photographic .service-hero-grid { grid-template-columns: minmax(0, 1fr); gap: 1.4rem; }
   .service-hero-photo { min-height: 0; aspect-ratio: 2 / 1; }
 }
+.hospital-featured { background: #f3f6f7; }
+.hospital-featured-grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(.8rem, 2vw, 1.4rem); }
+.hospital-featured-link { display: flex; height: 100%; flex-direction: column; overflow: hidden; border: 1px solid var(--line); border-radius: 1rem; background: #fff; text-decoration: none; }
+.hospital-featured-image { position: relative; aspect-ratio: 2 / 1; background: #dce8e8; }
+.hospital-featured-image img { object-fit: cover; }
+.hospital-featured-link > span { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: .65rem; padding: .85rem 1rem; color: var(--navy); font-weight: 650; }
+.hospital-featured-link:hover > span { text-decoration: underline; text-underline-offset: .2em; }
+@media (max-width: 660px) { .hospital-featured-grid { grid-template-columns: minmax(0, 1fr); } }

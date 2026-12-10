@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PoleMark } from "@/components/site/chrome";
 import { ServiceHospitalHero } from "@/components/site/service-hospital-hero";
+import { servicePhoto } from "@/lib/service-photos";
 import { servicePresentation } from "@/lib/service-catalog";
 
 type Props = { params: Promise<{ slug: string }> };
@@ -18,15 +19,11 @@ export default async function Page({ params }: Props) {
   if (!service) notFound();
   const { name, description, services, diagnostics, hours, head, location, contact, updatedAt, pole } = service;
   const urgent = service.departmentCode === "URG" || service.departmentCode === "URP";
-  const photo = slug === "ophtalmologie" || slug === "neurologie" ? slug
-    : pole?.key === "mere" ? "maternite"
-    : service.departmentCode === "LAB" || service.departmentCode === "ANP" ? "laboratoire"
-    : pole?.key === "admin" || pole?.key === "soutien" ? "accueil" : "consultation";
   const appointment = pole && ["medecine", "chirurgie", "mere", "plateau", "publique"].includes(pole.key);
 
   return (
     <>
-      <ServiceHospitalHero title={name} description={description} color={pole?.color} photo={`/hopital/${photo}.webp`}
+      <ServiceHospitalHero title={name} description={description} color={pole?.color} photo={servicePhoto(slug)}
         icon={<PoleMark letter={pole?.letter ?? name[0]} color={pole?.color ?? "#318f9c"} size={84} />}
         breadcrumb={<><Link href="/bienvenue#poles">Pôles et services</Link>{pole && <> <span aria-hidden>/</span> {pole.name}</>}</>}>
         <div className="hero-actions">
