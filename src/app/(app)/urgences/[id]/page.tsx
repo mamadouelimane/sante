@@ -5,7 +5,7 @@ import { Submit } from "@/components/submit";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { age, dateFr, dateTimeFr, fullName, minutesSince, timeFr, todayISO } from "@/lib/format";
-import { ER_STATUS, TRIAGE } from "@/lib/labels";
+import { ER_DEPARTURE, ER_STATUS, TRIAGE } from "@/lib/labels";
 import { vitalsLine } from "@/lib/er-scores";
 import { ER_ROLES } from "@/lib/types";
 import { requestWardTransport, verifyEmergencyIdentity } from "../actions";
@@ -92,6 +92,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <Submit>Demander le brancardage</Submit>
           </form>}
         </Card></section>}
+        {clinical && v.departure_kind && <Card title={ER_DEPARTURE[v.departure_kind]}>
+          <p className="whitespace-pre-wrap text-sm">{v.departure_note}</p>
+        </Card>}
         {clinical && <section id="suivi"><Card title="Suivi des résultats et actions après passage"
           actions={<Link className="text-primary underline" href="/urgences/suivi">Mes suivis</Link>}>
           {(followups?.error || assignees?.error) && <Notice tone="danger">Une partie du suivi est indisponible.</Notice>}

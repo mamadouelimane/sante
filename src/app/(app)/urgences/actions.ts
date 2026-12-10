@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { requireRole } from "@/lib/session";
 import { str, toInt } from "@/lib/format";
 import { CLINICAL, ER_ROLES } from "@/lib/types";
+import { ER_DEPARTURE, ER_ORIENT } from "@/lib/labels";
 import { erScores, isChild, readVitals, type ErVitals } from "@/lib/er-scores";
 
 /** Enregistre un relevé de constantes (historique du patient, courbes) ; sans effet si le rôle ne saisit pas de constantes. */
@@ -90,6 +91,19 @@ export async function orientPatient(id: string, f: FormData) {
   const supabase = await createClient();
   const orientation = str(f.get("orientation"));
   if (!orientation) err("Choisissez l'orientation.");
+  const departure = orientation && Object.hasOwn(ER_DEPARTURE, orientation) ? orientation : null;
+  if (departure) {
+    await requireRole(CLINICAL);
+    const reason = str(f.get("notes"));
+    if (!reason || reason.length < 3 || reason.length > 500) err("Renseignez les circonstances du départ (3 à 500 caractères).");
+    const { data, error } = await supabase.from("er_visits").update({
+      status: "sorti", orientation: "parti_sans_soins", departure_kind: departure, departure_note: reason,
+    }).eq("id", id).neq("status", "sorti").select("id").maybeSingle();
+    if (error || !data) err("Départ non enregistré. Vérifiez si le patient a été évalué et si le passage est ouvert.");
+    revalidatePath("/urgences");
+    redirect("/urgences?ok=sorti");
+  }
+  if (!orientation || !Object.hasOwn(ER_ORIENT, orientation)) err("Orientation invalide.");
   const { data: v } = await supabase.from("er_visits").select("patient_id, complaint").eq("id", id).single();
   if (orientation === "hospitalisation") {
     await supabase.from("er_visits").update({ decision_at: new Date().toISOString() }).eq("id", id).is("decision_at", null);
