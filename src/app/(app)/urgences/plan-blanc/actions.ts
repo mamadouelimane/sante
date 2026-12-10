@@ -9,6 +9,21 @@ const P = "/urgences/plan-blanc";
 const back = (q: string): never => redirect(`${P}?${q}`);
 const fail = (m: string): never => back("erreur=" + encodeURIComponent(m));
 
+export async function saveTemporaryZone(event: string, zone: string | null, version: string | null, form: FormData) {
+  await requireRole(["admin", "direction", "medecin", "infirmier"]);
+  const count = (key: string) => {
+    const value = str(form.get(key));
+    return value && /^\d{1,4}$/.test(value) ? Number(value) : null;
+  };
+  const db = await createClient();
+  const { error } = await db.rpc("save_mci_temporary_zone", {
+    p_event: event, p_zone: zone, p_version: version, p_name: str(form.get("name")),
+    p_capacity: count("capacity"), p_occupied: count("occupied"), p_reinforcements: count("reinforcements"),
+  });
+  if (error) fail(error.message);
+  back("ok=zone#zones");
+}
+
 export async function declare(f: FormData) {
   await requireRole(["admin", "direction", "medecin"]);
   const supabase = await createClient();
