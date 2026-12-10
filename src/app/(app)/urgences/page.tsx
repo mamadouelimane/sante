@@ -4,7 +4,7 @@ import { Submit } from "@/components/submit";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { fullName, minutesSince, timeFr } from "@/lib/format";
-import { ER_ORIENT, ER_STATUS, TRIAGE } from "@/lib/labels";
+import { ER_DEPARTURE, ER_ORIENT, ER_STATUS, TRIAGE } from "@/lib/labels";
 import { CLINICAL, ER_ROLES } from "@/lib/types";
 import { confirmPrealert, orientPatient, reevaluate, registerArrival, takeCharge, updateEr } from "./actions";
 import { VitalsFields } from "./vitals-fields";
@@ -233,11 +233,23 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                     <form action={orientPatient.bind(null, r.id)} className="flex gap-1">
                       <Select name="orientation" defaultValue="" required className="py-1 text-xs" aria-label="Orientation">
                         <option value="" disabled>Orientation…</option>
-                        {Object.entries(ER_ORIENT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                        {Object.entries(ER_ORIENT).filter(([k]) => k !== "parti_sans_soins").map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                       </Select>
                       <Submit variant="secondary" className="px-2 py-1 text-xs" pendingText="…">Sortir</Submit>
                     </form>
                   )}
+                  {clinical && <details className="text-xs">
+                    <summary className="cursor-pointer text-primary">Départ non planifié</summary>
+                    <form action={orientPatient.bind(null, r.id)} className="mt-2 grid gap-2">
+                      <Field label="Type de départ"><Select name="orientation" required defaultValue="">
+                        <option value="" disabled>Choisir</option>
+                        <option value={r.seen_at ? "apres_evaluation" : "avant_evaluation"}>{ER_DEPARTURE[r.seen_at ? "apres_evaluation" : "avant_evaluation"]}</option>
+                        <option value="refus">{ER_DEPARTURE.refus}</option>
+                      </Select></Field>
+                      <Field label="Circonstances"><Input name="notes" required minLength={3} maxLength={500} /></Field>
+                      <Submit variant="secondary">Enregistrer le départ</Submit>
+                    </form>
+                  </details>}
                 </div>
               </Td>
             </tr>
