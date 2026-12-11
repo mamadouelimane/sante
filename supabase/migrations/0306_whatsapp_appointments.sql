@@ -80,7 +80,9 @@ begin
     insert into outbound_messages(clinic_id,patient_id,appointment_id,kind,channel,to_phone,body)
     select new.clinic_id,a.patient_id,a.id,'confirmation_rdv','whatsapp',new.phone,'Confirmation de rendez-vous'
     from appointments a where a.id=new.appointment_id
-    on conflict (appointment_id,kind) where appointment_id is not null do nothing;
+    on conflict (appointment_id,kind) where appointment_id is not null do update
+      set to_phone = excluded.to_phone, channel = 'whatsapp'
+      where outbound_messages.status = 'a_envoyer' and outbound_messages.attempts = 0;
   end if;
   return new;
 end $$;
@@ -98,3 +100,20 @@ begin
 end $$;
 create trigger whatsapp_reminder_contact before insert on public.outbound_messages
 for each row execute function public.whatsapp_reminder_contact();
+
+create function public.queue_known_patient_whatsapp_confirmation() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.status <> 'prevu' or new.start_at <= now() then return new; end if;
+  insert into outbound_messages(clinic_id,patient_id,appointment_id,kind,channel,to_phone,body)
+  select new.clinic_id,p.id,new.id,'confirmation_rdv','whatsapp',normalize_phone_sn(p.phone),'Confirmation de rendez-vous'
+  from patients p join patient_contact_prefs prefs on prefs.patient_id = p.id and prefs.clinic_id = p.clinic_id
+  join clinics c on c.id = p.clinic_id
+  where p.id = new.patient_id and p.clinic_id = new.clinic_id and c.whatsapp_phone_id is not null
+    and prefs.channel = 'whatsapp' and p.deceased_at is null and not p.reminders_opt_out
+    and normalize_phone_sn(p.phone) is not null
+  on conflict (appointment_id,kind) where appointment_id is not null do nothing;
+  return new;
+end $$;
+create trigger queue_known_patient_whatsapp_confirmation after insert on public.appointments
+for each row execute function public.queue_known_patient_whatsapp_confirmation();
