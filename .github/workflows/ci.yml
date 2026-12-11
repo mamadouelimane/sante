@@ -22,7 +22,7 @@ jobs:
       - name: Lint (erreurs bloquantes, comme sur Vercel)
         run: npx eslint . --quiet
       - name: Accès aux départements
-        run: node --test tests/department-access.test.mjs tests/navigation-access.test.mjs
+        run: node --test tests/department-access.test.mjs tests/navigation-access.test.mjs tests/first-visit-voice.test.mjs
       - name: Construction
         run: npx next build
   migrations:
