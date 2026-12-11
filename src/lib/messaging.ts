@@ -1,5 +1,6 @@
 import { createServiceClient } from "./supabase/server";
 import { oauthToken } from "./connector-auth";
+import { dispatchAppointmentWhatsApp, whatsappAppointmentsEnabled } from "./whatsapp-appointments";
 import { SCHEDULE } from "./vaccines";
 
 // Envoi des rappels : passerelle HTTPS générique (agrégateur SMS sénégalais ou WhatsApp Business)
@@ -118,15 +119,27 @@ export const inSendWindow = (from: number, until: number, now = new Date()) => n
 export async function runReminders(clinicId: string | null, prepare: (db: ReturnType<typeof createServiceClient>) => Promise<number>) {
   const db = createServiceClient();
   const queued = await prepare(db);
-  let q = db.from("outbound_messages").select("id, clinic_id, to_phone, body, channel").eq("status", "a_envoyer").order("created_at").limit(200);
+  let q = db.from("outbound_messages").select("id, clinic_id, to_phone, body, channel, kind, appointment_id").eq("status", "a_envoyer").order("created_at").limit(200);
   if (clinicId) q = q.eq("clinic_id", clinicId);
+  if (!whatsappAppointmentsEnabled()) q = q.neq("kind", "confirmation_rdv");
   const { data: pending } = await q;
   const ids = [...new Set((pending ?? []).map((m) => m.clinic_id))];
   const { data: settings } = ids.length ? await db.from("messaging_settings").select("clinic_id, mode, channel, endpoint, sender, send_from, send_until").in("clinic_id", ids) : { data: [] };
+  const { data: senders } = ids.length && whatsappAppointmentsEnabled()
+    ? await db.from("clinics").select("id,whatsapp_phone_id").in("id", ids).is("suspended_at", null)
+    : { data: [] };
+  const whatsapp = new Map((senders ?? []).map((clinic) => [clinic.id, clinic.whatsapp_phone_id]));
   const by = new Map((settings ?? []).map((s) => [s.clinic_id, s as Settings & { send_from: number; send_until: number }]));
   const out = { queued, sent: 0, simulated: 0, failed: 0, deferred: 0 };
-  for (const m of (pending ?? []) as Msg[]) {
+  for (const m of pending ?? []) {
     const s = by.get(m.clinic_id);
+    const sender = whatsapp.get(m.clinic_id);
+    if (m.kind === "confirmation_rdv" || (sender && m.kind === "rappel_rdv")) {
+      if (!sender || !inSendWindow(s?.send_from ?? 8, s?.send_until ?? 20)) { out.deferred++; continue; }
+      const result = await dispatchAppointmentWhatsApp(db, sender, m);
+      if (result !== "cancelled") out[result]++;
+      continue;
+    }
     if (!s || s.mode === "desactive") continue;
     // hors de la plage horaire de l'établissement, le message attend le prochain passage
     if (!inSendWindow(s.send_from ?? 8, s.send_until ?? 20)) { out.deferred++; continue; }
