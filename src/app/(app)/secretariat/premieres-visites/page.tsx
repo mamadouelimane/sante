@@ -16,9 +16,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const sp = await searchParams;
   const db = await createClient();
   const history = sp.vue === "historique";
+  const page = /^[1-9]\d{0,3}$/.test(sp.page ?? "") ? Number(sp.page) : 1;
+  const offset = (page - 1) * 50;
+  const pageHref = (n: number) => detailHref(history, n);
   const queue = db.from("first_visit_requests").select("id, department_id, service_label, phone, availability, status, created_at")
     .in("status", history ? ["booked", "closed"] : ["pending", "retry", "reached"])
-    .order("created_at", { ascending: !history }).limit(50);
+    .order("created_at", { ascending: !history }).order("id").range(offset, offset + 50);
   const [{ data: rows, error }, { data: doctors }] = await Promise.all([
     queue,
     db.from("profiles").select("id, full_name, department_id").eq("clinic_id", staff.clinic_id).eq("active", true)
@@ -38,7 +41,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       {!history && <CallbackAssistant />}
       <div className="grid gap-4">
         {!error && !rows?.length && <Notice tone="info">Aucune demande dans cette vue.</Notice>}
-        {rows?.map((row) => {
+        {rows?.slice(0, 50).map((row) => {
           const practitioners = doctors?.filter((doctor) => !row.department_id || row.department_id === doctor.department_id) ?? [];
           const update = processFirstVisit.bind(null, row.id, row.status);
           return (
@@ -76,6 +79,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           );
         })}
       </div>
+      {(page > 1 || (rows?.length ?? 0) > 50) && <nav aria-label="Pages de demandes" className="mt-4 flex gap-4">
+        {page > 1 && <Link className="underline" href={pageHref(page - 1)}>Page précédente</Link>}
+        {(rows?.length ?? 0) > 50 && <Link className="underline" href={pageHref(page + 1)}>Page suivante</Link>}
+      </nav>}
     </>
   );
+}
+
+function detailHref(history: boolean, page: number) {
+  return `/secretariat/premieres-visites?${new URLSearchParams({ ...(history ? { vue: "historique" } : {}), page: String(page) })}`;
 }

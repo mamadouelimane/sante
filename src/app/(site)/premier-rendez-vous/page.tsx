@@ -53,9 +53,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
           <div className="grid gap-6 md:grid-cols-2">
             <article id="premiere-visite" className="scroll-mt-20 rounded-xl border p-5">
               <h2 className="text-2xl">Première visite ou accès manquant</h2>
-              <p className="my-3">L’assistant recueille votre demande. Le secrétariat du service vous rappelle pour convenir d’un créneau et confirmer le rendez-vous.</p>
+              <p className="my-3">L’assistant recueille votre demande. Le secrétariat du service ou l’accueil vous rappelle pour convenir d’un créneau et confirmer le rendez-vous.</p>
               {demande === "recue" ? (
-                <p role="status" className="rounded-lg border p-4 font-semibold">Demande enregistrée. Attendez l’appel du secrétariat avant de vous déplacer.</p>
+                <p role="status" className="rounded-lg border p-4 font-semibold">Demande enregistrée. Attendez l’appel du secrétariat ou de l’accueil avant de vous déplacer.</p>
               ) : (
                 <form action={requestFirstVisit} className="grid gap-3">
                   {demande && <p role="alert">{demande === "champs" ? "Vérifiez le numéro, le service et l’accord de rappel." : demande === "limite" ? "La limite de demandes est atteinte. Contactez l’accueil si vous avez besoin d’aide." : "L’envoi a échoué. Réessayez ou contactez l’accueil."}</p>}
