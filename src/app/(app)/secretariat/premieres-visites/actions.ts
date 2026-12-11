@@ -1,9 +1,11 @@
 "use server";
 
+import { after } from "next/server";
+import { sendFirstVisitConfirmation } from "@/lib/whatsapp-appointments";
 import { redirect } from "next/navigation";
 import { aiCall } from "@/lib/ai-gateway";
 import { requireRole } from "@/lib/session";
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
 
 const route = "/secretariat/premieres-visites";
 
@@ -21,6 +23,7 @@ export async function processFirstVisit(id: string, expected: string, form: Form
       p_start: start, p_minutes: Number(form.get("minutes")) || null,
     } : {}),
   });
+  if (!error && status === "booked") after(() => sendFirstVisitConfirmation(createServiceClient(), id));
   redirect(`${route}?${error ? `erreur=${error.code === "23P01" ? "creneau" : "traitement"}` : "ok=1"}`);
 }
 

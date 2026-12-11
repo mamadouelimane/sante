@@ -1,7 +1,7 @@
 begin;
 
-insert into clinics(id,name,is_demo) values
-  ('0a113170-0000-4000-8000-000000000001','Hôpital de démonstration Gravity Santé',true);
+insert into clinics(id,name,is_demo,whatsapp_phone_id) values
+  ('0a113170-0000-4000-8000-000000000001','Hôpital de démonstration Gravity Santé',true,'100001');
 insert into departments(id,clinic_id,name,code) values
   ('0a113170-0000-4000-8000-000000000002','0a113170-0000-4000-8000-000000000001','Neurologie','NEU'),
   ('0a113170-0000-4000-8000-000000000003','0a113170-0000-4000-8000-000000000001','ORL','ORL');
@@ -30,6 +30,11 @@ begin
     raise exception 'La reprise d’un même appel doit conserver sa demande initiale';
   end if;
   perform submit_first_visit(null,'Accueil central','+221000000003','any');
+  if whatsapp_first_visit_step('0a113170-0000-4000-8000-000000000001','+221000000001','test-1','consent','0a113170-0000-4000-8000-000000000002') <> 'consent'
+    or whatsapp_first_visit_step('0a113170-0000-4000-8000-000000000001','+221000000001','test-2','confirm',null) <> 'received'
+    or whatsapp_first_visit_step('0a113170-0000-4000-8000-000000000001','+221000000001','test-2','confirm',null) <> 'duplicate' then
+    raise exception 'Consentement ou idempotence WhatsApp incorrect';
+  end if;
 end $$;
 reset role;
 
@@ -68,4 +73,13 @@ begin
 end $$;
 
 reset role;
+do $$ begin
+  if not exists (select 1 from outbound_messages where to_phone = '+221000000001' and kind = 'confirmation_rdv' and channel = 'whatsapp') then
+    raise exception 'Confirmation WhatsApp non préparée';
+  end if;
+  perform whatsapp_first_visit_step('0a113170-0000-4000-8000-000000000001','+221000000001','test-3','stop',null);
+  if exists (select 1 from first_visit_requests where phone='+221000000001' and whatsapp_consent_at is not null) then
+    raise exception 'Retrait WhatsApp non appliqué';
+  end if;
+end $$;
 rollback;

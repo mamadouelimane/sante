@@ -4,6 +4,7 @@ import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr } from "@/lib/format";
 import { aiOn, getAi } from "@/lib/ai-settings";
+import { whatsappAppointmentsEnabled } from "@/lib/whatsapp-appointments";
 import { saveWhatsapp, simulateBot } from "./actions";
 
 export const metadata = { title: "Assistant WhatsApp" };
@@ -33,6 +34,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         </p>
         <p className="mb-3 text-sm" data-wa-state>État : <b>{live ? "relié à WhatsApp" : "simulation (essai ci-dessous)"}</b>. Raccordement : application Meta WhatsApp Business, webhook <code>/api/whatsapp</code>,
           variables <code>WHATSAPP_TOKEN</code>, <code>WHATSAPP_APP_SECRET</code> et <code>WHATSAPP_VERIFY_TOKEN</code> sur le serveur.</p>
+        <p className="mb-3 text-sm">Confirmations et rappels : <strong>{live && whatsappAppointmentsEnabled() ? "configuration présente" : "raccordement à terminer"}</strong>. Pour une première visite, écrivez « Premier rendez-vous en neurologie », puis « OUI ».</p>
         {staff.role === "admin" && (
           <form action={saveWhatsapp} className="flex items-end gap-3">
             <Field label="Identifiant du numéro WhatsApp (phone_number_id)"><Input name="phone_id" defaultValue={clinic?.whatsapp_phone_id ?? ""} inputMode="numeric" /></Field>
