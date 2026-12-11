@@ -1,4 +1,5 @@
 begin;
+set local jit = off;
 
 insert into clinics(id,name,is_demo) values
   ('eb5d891c-0000-4000-8000-000000000001','Hôpital de démonstration Gravity Santé',true);
