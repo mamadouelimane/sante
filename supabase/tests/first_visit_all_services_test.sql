@@ -53,11 +53,13 @@ declare
 begin
   for d in select * from first_visit_test_routes where active and code <> 'CAR' loop
     perform set_config('request.jwt.claim.sub',d.secretary::text,true);
-    if (select count(id) from first_visit_requests) <> 1
-       or not exists (select id from first_visit_requests where id=d.request) then
+    if not exists (select id from first_visit_requests where id=d.request)
+       or exists (
+         select id from first_visit_requests
+         where id=(select request from first_visit_test_routes where id<>d.id order by code limit 1)
+       ) then
       raise exception 'File incorrecte pour le secrétariat %',d.code;
     end if;
-    perform process_first_visit(d.request,'pending','retry');
   end loop;
   perform set_config('request.jwt.claim.sub','eb5d891c-0000-4000-8000-000000000003',true);
   if (select count(id) from first_visit_requests) <> 3

@@ -32,9 +32,19 @@ returns boolean language sql stable security definer set search_path = public as
       and (u.banned_until is null or u.banned_until <= now())
       and (not c.is_demo or (lower(u.email) !~ '^demo[.@]' and (not demo_role_switch_allowed() or auth.jwt()->>'aal' = 'aal2')))
       and (
-        has_role('admin')
-        or (has_role('secretariat') and p_department in (select my_secretariat_departments()))
-        or (has_role('accueil') and not first_visit_has_secretariat(p.clinic_id, p_department))
+        p.role = 'admin' or 'admin' = any(p.extra_roles)
+        or (
+          (p.role = 'secretariat' or 'secretariat' = any(p.extra_roles))
+          and (p.department_id = p_department or exists (
+            select 1 from secretariat_scopes s where s.clinic_id = p.clinic_id
+              and s.profile_id = p.id and s.department_id = p_department
+              and (s.valid_until is null or s.valid_until >= current_date)
+          ))
+        )
+        or (
+          (p.role = 'accueil' or 'accueil' = any(p.extra_roles))
+          and not first_visit_has_secretariat(p.clinic_id, p_department)
+        )
       )
   );
 $$;
