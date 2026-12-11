@@ -25,7 +25,10 @@ begin
   if r is distinct from submit_first_visit('NEU','Neurologie','+221000000001','morning') then
     raise exception 'La demande renvoyée doit rester unique';
   end if;
-  perform submit_first_visit('ORL','ORL','+221000000002','any');
+  r := submit_voice_first_visit(repeat('a',64),'ORL','ORL','+221000000002');
+  if r is distinct from submit_voice_first_visit(repeat('a',64),'NEU','Neurologie','+221000000004') then
+    raise exception 'La reprise d’un même appel doit conserver sa demande initiale';
+  end if;
   perform submit_first_visit(null,'Accueil central','+221000000003','any');
 end $$;
 reset role;

@@ -8,6 +8,7 @@ const PUBLIC = ["/connexion", "/compte/activation", "/inscription", "/configurat
 
 export async function proxy(request: NextRequest) {
   const path = request.nextUrl.pathname;
+  if (path === "/api/telephonie/premier-rendez-vous") return NextResponse.next();
   // Clés Supabase absentes : page d'explication au lieu d'une erreur 500
   if (!supabaseConfigured) {
     if (path.startsWith("/configuration")) return NextResponse.next();
