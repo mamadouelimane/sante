@@ -75,6 +75,8 @@ jobs:
         run: PGPASSWORD=ci psql -h localhost -U postgres -d app -v ON_ERROR_STOP=1 -f supabase/tests/portal_department_booking_test.sql
       - name: Recette des premières visites par service
         run: PGPASSWORD=ci psql -h localhost -U postgres -d app -v ON_ERROR_STOP=1 -f supabase/tests/first_visit_requests_test.sql
+      - name: Routage des premières visites pour tous les services
+        run: PGPASSWORD=ci psql -h localhost -U postgres -d app -v ON_ERROR_STOP=1 -f supabase/tests/first_visit_all_services_test.sql
       - name: Recette de reprise papier du plan blanc
         run: PGPASSWORD=ci psql -h localhost -U postgres -d app -v ON_ERROR_STOP=1 -f supabase/tests/crisis_paper_test.sql
       - name: Contrôles des moteurs de calcul
