@@ -1,17 +1,21 @@
 import Link from "next/link";
 import { POLES } from "@/lib/ecosystem";
-import { slugOf } from "@/lib/public-services";
-import { servicePresentation } from "@/lib/service-catalog";
+import { publicServices, slugOf } from "@/lib/public-services";
+import { publishedServices, servicePresentation } from "@/lib/service-catalog";
 import { serviceSlug } from "@/lib/staff-login-path";
+
+import { requestFirstVisit } from "./actions";
 
 export const metadata = { title: "Prendre rendez-vous — Hôpital Excellence" };
 
 const appointmentPoles = POLES.filter(({ key }) => ["medecine", "chirurgie", "mere", "plateau", "publique"].includes(key));
 
-export default async function Page({ searchParams }: { searchParams: Promise<{ pole?: string; service?: string }> }) {
-  const { pole, service: requested } = await searchParams;
+export default async function Page({ searchParams }: { searchParams: Promise<{ pole?: string; service?: string; demande?: string }> }) {
+  const { pole, service: requested, demande } = await searchParams;
   const slug = serviceSlug(requested);
-  const service = slug ? await servicePresentation(slug) : null;
+  const [service, publications] = await Promise.all([slug ? servicePresentation(slug) : null, publishedServices()]);
+  const names = new Map(publications.map((entry) => [entry.slug, entry.name]));
+  const additional = publications.filter((entry) => !publicServices.has(entry.slug));
   const specialty = service && appointmentPoles.some(({ key }) => key === service.pole?.key) ? service : null;
   const patientPortal = "/portail?vue=rendez-vous" + (specialty ? `&service=${slug}` : "");
   const selected = appointmentPoles.find(({ key }) => key === pole);
@@ -47,10 +51,46 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
             </aside>
           </div>}
           <div className="grid gap-6 md:grid-cols-2">
-            <article className="rounded-xl border p-5">
+            <article id="premiere-visite" className="scroll-mt-20 rounded-xl border p-5">
               <h2 className="text-2xl">Première visite ou accès manquant</h2>
-              <p className="my-3">Le guichet d’accueil vous aide à identifier le service, créer votre dossier et vérifier les créneaux. Apportez votre lettre d’orientation si vous en avez une.</p>
-              <Link className="btn btn-ink" href={specialty ? "/bienvenue/services/" + slug + "#horaires" : "/bienvenue#poles"}>{specialty ? "Voir l’accès au service" : "Repérer l’accueil et les services"}</Link>
+              <p className="my-3">L’assistant recueille votre demande. Le secrétariat du service vous rappelle pour convenir d’un créneau et confirmer le rendez-vous.</p>
+              {demande === "recue" ? (
+                <p role="status" className="rounded-lg border p-4 font-semibold">Demande enregistrée. Attendez l’appel du secrétariat avant de vous déplacer.</p>
+              ) : (
+                <form action={requestFirstVisit} className="grid gap-3">
+                  {demande && <p role="alert">{demande === "champs" ? "Vérifiez le numéro, le service et l’accord de rappel." : demande === "limite" ? "La limite de demandes est atteinte. Contactez l’accueil si vous avez besoin d’aide." : "L’envoi a échoué. Réessayez ou contactez l’accueil."}</p>}
+                  <label className="grid gap-1">1. Quel service souhaitez-vous joindre ?
+                    <select name="service" defaultValue={slug && service ? slug : "accueil-central"} className="rounded border p-2">
+                      <option value="accueil-central">Je ne sais pas encore · Accueil central</option>
+                      {POLES.map((item) => (
+                        <optgroup key={item.key} label={item.name}>
+                          {[...publicServices].filter(([, entry]) => entry.pole.key === item.key).map(([key, entry]) => (
+                            <option key={key} value={key}>{names.get(key) ?? entry.name}</option>
+                          ))}
+                        </optgroup>
+                      ))}
+                      {additional.length > 0 && <optgroup label="Autres services publiés">
+                        {additional.map((entry) => <option key={entry.slug} value={entry.slug}>{entry.name}</option>)}
+                      </optgroup>}
+                    </select>
+                  </label>
+                  <label className="grid gap-1">2. À quel numéro peut-on vous rappeler ?
+                    <input required type="tel" name="phone" maxLength={28} autoComplete="tel" placeholder="+221 77 000 00 00" className="rounded border p-2" />
+                  </label>
+                  <label className="grid gap-1">3. Quand êtes-vous joignable ?
+                    <select name="availability" className="rounded border p-2">
+                      <option value="any">Indifférent</option>
+                      <option value="morning">De préférence le matin</option>
+                      <option value="afternoon">De préférence l’après-midi</option>
+                    </select>
+                  </label>
+                  <div hidden><label>Site web <input name="website" tabIndex={-1} autoComplete="off" /></label></div>
+                  <label className="flex items-start gap-2"><input type="checkbox" name="consent" required className="mt-1" /> J’accepte que le secrétariat utilise ce numéro pour me rappeler au sujet de ma demande.</label>
+                  <button className="btn btn-ink justify-self-start">Demander un rappel</button>
+                </form>
+              )}
+              <p className="mt-4 text-sm">Pour une urgence, contactez les urgences. Pour préparer votre venue, emportez votre lettre d’orientation si vous en avez une.</p>
+              <Link className="mt-2 inline-block underline" href={specialty ? "/bienvenue/services/" + slug + "#horaires" : "/bienvenue#poles"}>{specialty ? "Voir l’accès au service" : "Repérer l’accueil et les services"}</Link>
             </article>
             <article className="rounded-xl border p-5">
               <h2 className="text-2xl">J’ai un numéro de dossier et un code</h2>

@@ -1,0 +1,68 @@
+begin;
+
+insert into clinics(id,name,is_demo) values
+  ('0a113170-0000-4000-8000-000000000001','Hôpital de démonstration Gravity Santé',true);
+insert into departments(id,clinic_id,name,code) values
+  ('0a113170-0000-4000-8000-000000000002','0a113170-0000-4000-8000-000000000001','Neurologie','NEU'),
+  ('0a113170-0000-4000-8000-000000000003','0a113170-0000-4000-8000-000000000001','ORL','ORL');
+insert into auth.users(id,email) values
+  ('0a113170-0000-4000-8000-000000000004','recette-secretariat@example.invalid'),
+  ('0a113170-0000-4000-8000-000000000005','recette-medecin@example.invalid'),
+  ('0a113170-0000-4000-8000-000000000006','demo.admin@example.invalid');
+insert into profiles(id,clinic_id,department_id,full_name,role) values
+  ('0a113170-0000-4000-8000-000000000004','0a113170-0000-4000-8000-000000000001','0a113170-0000-4000-8000-000000000002','Secrétariat Neurologie','secretariat'),
+  ('0a113170-0000-4000-8000-000000000005','0a113170-0000-4000-8000-000000000001','0a113170-0000-4000-8000-000000000002','Praticien Neurologie','medecin'),
+  ('0a113170-0000-4000-8000-000000000006','0a113170-0000-4000-8000-000000000001',null,'Compte partagé','admin');
+insert into patients(clinic_id,first_name,last_name,file_number) values
+  ('0a113170-0000-4000-8000-000000000001','Patient','Recette','FIRST-RECETTE');
+
+set local role service_role;
+do $$
+declare
+  r uuid;
+begin
+  r := submit_first_visit('NEU','Neurologie','+221000000001','morning');
+  if r is distinct from submit_first_visit('NEU','Neurologie','+221000000001','morning') then
+    raise exception 'La demande renvoyée doit rester unique';
+  end if;
+  perform submit_first_visit('ORL','ORL','+221000000002','any');
+  perform submit_first_visit(null,'Accueil central','+221000000003','any');
+end $$;
+reset role;
+
+set local role anon;
+do $$
+begin
+  perform id from first_visit_requests;
+  raise exception 'Un anonyme peut lire les demandes';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','0a113170-0000-4000-8000-000000000006',true);
+do $$
+begin
+  if exists (select id from first_visit_requests) then raise exception 'Compte partagé autorisé'; end if;
+end $$;
+select set_config('request.jwt.claim.sub','0a113170-0000-4000-8000-000000000004',true);
+do $$
+declare
+  r uuid;
+begin
+  select id into strict r from first_visit_requests;
+  if not exists (select id from first_visit_requests where id = r and service_label = 'Neurologie') then
+    raise exception 'Mauvais routage ou périmètre';
+  end if;
+  perform process_first_visit(r,'pending','retry');
+  perform process_first_visit(r,'retry','reached');
+  perform process_first_visit(r,'reached','booked','FIRST-RECETTE',
+    '0a113170-0000-4000-8000-000000000005',now() + interval '2 days',20);
+  if not exists (select id from first_visit_requests where id = r and status = 'booked' and appointment_id is not null)
+     or (select count(*) from first_visit_events where request_id = r) <> 3 then
+    raise exception 'Confirmation ou journal incomplet';
+  end if;
+end $$;
+
+reset role;
+rollback;

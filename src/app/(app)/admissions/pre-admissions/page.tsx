@@ -31,7 +31,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <PageHeader title="Pré-admissions" subtitle="Hospitalisations et interventions programmées : dossier prêt avant la venue du patient"
-        actions={<><Link className="text-sm text-primary" href={sp.vue === "toutes" ? "/admissions/pre-admissions" : "/admissions/pre-admissions?vue=toutes"}>{sp.vue === "toutes" ? "À venir seulement" : "Tout l'historique"}</Link><Link className="text-sm text-primary" href="/admissions">Admissions</Link></>} />
+        actions={<>{can(staff, ["admin", "accueil"]) && <Link className="text-sm text-primary" href="/secretariat/premieres-visites">Demandes de rappel</Link>}<Link className="text-sm text-primary" href={sp.vue === "toutes" ? "/admissions/pre-admissions" : "/admissions/pre-admissions?vue=toutes"}>{sp.vue === "toutes" ? "À venir seulement" : "Tout l'historique"}</Link><Link className="text-sm text-primary" href="/admissions">Admissions</Link></>} />
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <Table head={["Date prévue", "Patient", "Type", "Unité", "Médecin", "Statut"]} empty="Aucune pré-admission à venir.">
         {rows.map((r) => (
