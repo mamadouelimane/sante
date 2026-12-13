@@ -32,7 +32,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
       <section className="section">
         <div className="site-wrap">
           {specialty && <div className="service-detail-grid mb-7">
-            <article className="service-card">
+            <article id="preparer-visite" className="service-card scroll-mt-20">
               <h2>Préparer votre visite</h2>
               <ul className="service-list">
                 <li>Une pièce d’identité et, si vous en avez un, votre numéro de dossier.</li>
@@ -92,7 +92,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ p
               <p className="mt-4 text-sm">Pour une urgence, contactez les urgences. Pour préparer votre venue, emportez votre lettre d’orientation si vous en avez une.</p>
               <Link className="mt-2 inline-block underline" href={specialty ? "/bienvenue/services/" + slug + "#horaires" : "/bienvenue#poles"}>{specialty ? "Voir l’accès au service" : "Repérer l’accueil et les services"}</Link>
             </article>
-            <article className="rounded-xl border p-5">
+            <article id={specialty ? undefined : "preparer-visite"} className="scroll-mt-20 rounded-xl border p-5">
               <h2 className="text-2xl">J’ai un numéro de dossier et un code</h2>
               <p className="my-3">Consultez vos rendez-vous et les créneaux disponibles. Pour une consultation déjà prévue, utilisez « Préparer ma consultation » dans votre espace patient.</p>
               <Link className="btn btn-ink" href={patientPortal}>Ouvrir mes rendez-vous</Link>

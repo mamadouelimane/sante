@@ -60,6 +60,7 @@ export default async function Page() {
             <div className="hero-actions">
               <Link href="/premier-rendez-vous" className="btn service-primary">Prendre rendez-vous</Link>
               <Link href="#poles" className="btn service-secondary">Trouver un service</Link>
+              <Link href="/premier-rendez-vous#preparer-visite" className="btn service-secondary">Préparer ma visite</Link>
             </div>
             <p className="hero-facts"><strong>{services.length} services</strong> répartis en <strong>8 pôles</strong>, <strong>29 unités</strong> d&apos;hospitalisation et des urgences ouvertes jour et nuit.</p>
           </div>
@@ -85,6 +86,7 @@ export default async function Page() {
         <div className="site-wrap">
           <div className="section-head"><h2 id="featured-services">Découvrir tous les services</h2></div>
           <HospitalServicesCarousel services={services} />
+          <Link href="#poles" className="mt-4 inline-block underline">Voir tous les services</Link>
         </div>
       </section>
 
