@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { can, getStaff } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
+import { WARD_ROLES } from "@/lib/types";
 import { age, dateFr, fcfa } from "@/lib/format";
 import { TrackPatientTab } from "@/components/shell/epic-tabs";
 import { PatientFrame } from "@/components/shell/patient-frame";
@@ -31,6 +32,8 @@ export default async function PatientLayout({ children, panneau, params }: { chi
   const v = vit.data as { taken_at: string; sys: number | null; dia: number | null; hr: number | null; spo2: number | null; temp: number | null; news2: number | null } | null;
   const balance = ((due.data ?? []) as { patient_amount: number; paid: number }[]).reduce((s, x) => s + x.patient_amount - x.paid, 0);
   const payer = p.payer as unknown as { name: string } | null;
+  const stayLabel = a ? `${a.ward?.name ?? ""} · lit ${a.bed?.number ?? "—"}` : "";
+  const canOpenAdmission = can(staff, [...WARD_ROLES, "direction"]);
   const name = `${p.last_name.toUpperCase()} ${p.first_name}`;
   const rightsOk = !p.rights_until || p.rights_until >= new Date().toISOString().slice(0, 10);
   const list = (x: unknown) => (Array.isArray(x) ? x.filter(Boolean).join(", ") : String(x ?? "").trim());
@@ -54,7 +57,7 @@ export default async function PatientLayout({ children, panneau, params }: { chi
               {conditions && <p className="rounded-lg bg-warn-soft px-2 py-1.5 text-xs text-warn">{conditions}</p>}
             </div>)}
           <dl className="mt-3 divide-y divide-line border-t border-line">
-            {a ? row("Hospitalisé", <Link className="text-primary" href={`/admissions/${a.id}`}>{a.ward?.name ?? ""} · lit {a.bed?.number ?? "—"}</Link>) : row("Séjour", "—")}
+            {a ? row("Hospitalisé", canOpenAdmission ? <Link className="text-primary" href={`/admissions/${a.id}`}>{stayLabel}</Link> : stayLabel) : row("Séjour", "—")}
             {a?.doctor && row("Médecin", a.doctor.full_name)}
             {clinical && p.blood_group && row("Groupe", p.blood_group)}
             {row("Couverture", payer ? <span className={rightsOk ? "" : "text-danger"}>{payer.name} {p.coverage_rate} %{!rightsOk && " (droits échus)"}</span> : "Aucune")}

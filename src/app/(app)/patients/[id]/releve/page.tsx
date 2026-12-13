@@ -2,9 +2,10 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge, Button, Notice, PageHeader, Stat, Table, Td } from "@/components/ui";
 import { PrintButton } from "@/components/print-button";
-import { requireRole } from "@/lib/session";
+import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateFr, fcfa, fullName } from "@/lib/format";
+import { BILLING } from "@/lib/types";
 import { INVOICE_STATUS } from "@/lib/labels";
 import { sendStatement } from "./actions";
 
@@ -12,7 +13,8 @@ export const metadata = { title: "Relevé de compte" };
 type I = { id: string; number: number; issued_at: string; total: number; payer_amount: number; patient_amount: number; paid: number; status: string; payer: { name: string } | null; plans: { status: string }[] };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
-  await requireRole(["admin", "caisse", "accueil", "direction", "comptable"]);
+  const staff = await requireRole([...BILLING, "direction", "comptable"]);
+  const canOpenInvoice = can(staff, BILLING);
   const { id } = await params;
   const sp = await searchParams;
   const supabase = await createClient();
@@ -43,7 +45,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <Table head={["Facture", "Date", "Total", "Organisme", "Part patient", "Payé", "Reste", "État"]} empty="Aucune facture.">
         {list.map((i) => (
           <tr key={i.id} data-releve={i.number}>
-            <Td><Link className="text-primary" href={`/factures/${i.id}`}>{String(i.number).padStart(5, "0")}</Link></Td>
+            <Td>{canOpenInvoice ? <Link className="text-primary" href={`/factures/${i.id}`}>{String(i.number).padStart(5, "0")}</Link> : String(i.number).padStart(5, "0")}</Td>
             <Td>{dateFr(i.issued_at)}</Td><Td className="tabular-nums">{fcfa(i.total)}</Td>
             <Td className="text-sm">{i.payer ? `${i.payer.name} · ${fcfa(i.payer_amount)}` : "—"}</Td>
             <Td className="tabular-nums">{fcfa(i.patient_amount)}</Td><Td className="tabular-nums">{fcfa(i.paid)}</Td>
