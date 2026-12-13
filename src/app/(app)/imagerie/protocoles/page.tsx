@@ -29,11 +29,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         actions={<><LinkButton variant="secondary" href="/imagerie/irm">Sécurité IRM</LinkButton><LinkButton variant="secondary" href="/imagerie">Examens</LinkButton></>} />
       {sp.ok && OK[sp.ok] && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
-      <div className="mb-4 flex gap-1 border-b border-line">
+      <nav aria-label="Vues des protocoles d’imagerie" className="mb-4 flex min-w-0 max-w-full gap-1 overflow-x-auto overscroll-x-contain border-b border-line">
         {[["protocoles", `Protocoles (${(protos ?? []).length})`], ["modeles", `Modèles de comptes rendus (${(tpls ?? []).length})`]].map(([k, l]) => (
-          <Link key={k} href={`?vue=${k}`} className={cx("whitespace-nowrap border-b-2 px-4 py-2 text-sm font-semibold", vue === k ? "border-primary text-primary" : "border-transparent text-muted hover:text-ink")}>{l}</Link>
+          <Link key={k} href={`?vue=${k}`} aria-current={vue === k ? "page" : undefined} className={cx("whitespace-nowrap border-b-2 px-4 py-2 text-sm font-semibold", vue === k ? "border-primary text-primary" : "border-transparent text-muted hover:text-ink")}>{l}</Link>
         ))}
-      </div>
+      </nav>
       {vue === "protocoles" ? (
         <div className="grid gap-6 lg:grid-cols-3">
           <div className="grid gap-4 lg:col-span-2 md:grid-cols-2">
