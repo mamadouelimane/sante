@@ -209,4 +209,36 @@ begin
     raise exception 'Confirmation du portail ou maintien de la référence incorrect';
   end if;
 end $$;
+
+do $$
+declare
+  appointment uuid;
+  grant_id uuid;
+  ref integer;
+begin
+  select replacement_id into strict appointment from appointment_reallocations
+    where original_id = '0a113170-0000-4000-8000-000000000012';
+  perform portal_create_appointment_delegation(repeat('e',64),appointment,'Accompagnant recette',repeat('4',64));
+  if (select count(*) from portal_read_delegated_appointment(repeat('4',64))) <> 1
+    or exists (select 1 from portal_read_delegated_appointment(repeat('5',64))) then
+    raise exception 'Accès partagé incorrect';
+  end if;
+  select id into strict grant_id from portal_appointment_delegations where appointment_id = appointment and use_count = 1;
+  perform portal_revoke_appointment_delegation(repeat('e',64),grant_id);
+  if exists (select 1 from portal_read_delegated_appointment(repeat('4',64))) then
+    raise exception 'Révocation inefficace';
+  end if;
+  ref := portal_submit_complaint(repeat('e',64),'0a113170-0000-4000-8000-000000000002','attente','Réclamation fictive de la recette');
+  if ref is null or not exists (
+    select 1 from complaints where number=ref and department_id='0a113170-0000-4000-8000-000000000002'
+      and channel='portail' and status='recue' and patient_id is not null and due_at > received_at
+  ) then raise exception 'Réclamation absente du registre Qualité'; end if;
+end $$;
+set local role anon;
+do $$ begin
+  perform portal_read_delegated_appointment(repeat('4',64));
+  raise exception 'RPC de partage accessible directement aux anonymes';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
 rollback;
