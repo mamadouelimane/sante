@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PublicMobileMenu } from "./public-mobile-menu";
 import { HOSPITAL, POLES } from "@/lib/ecosystem";
 
 /** Pictogramme de pôle : carré de couleur et lettre, comme sur les panneaux d'orientation. */
@@ -31,7 +32,8 @@ export function SiteHeader() {
           <Link href="/bienvenue#poles">Pôles et services</Link>
           <Link href="/bienvenue#parcours">Votre parcours</Link>
         </nav>
-        <Link href="/portail" className="btn btn-ink">Espace patient</Link>
+        <Link href="/portail" className="btn btn-ink site-patient-link">Espace patient</Link>
+        <PublicMobileMenu />
       </div>
     </header>
   );

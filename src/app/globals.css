@@ -232,3 +232,33 @@ main :is(p, td, li, dd) a.text-primary:not([class*="rounded"]):not([class*="font
   .staff-toolbar-search [data-palette-open] > span { display: none; }
   .staff-account-chevron { display: none; }
 }
+
+/* Le défilement horizontal reste local aux tableaux et aux listes d’onglets. */
+.responsive-table { max-width: 100%; min-width: 0; overscroll-behavior-inline: contain; }
+.responsive-table:focus-visible { outline-offset: -2px; }
+.staff-main, .patient-shell { min-width: 0; }
+:where(.staff-main, .patient-shell) :is(h1, h2, h3, p, dd) { overflow-wrap: anywhere; }
+:where(.staff-main, .patient-shell) :is(input, textarea, select, fieldset) { min-width: 0; max-width: 100%; }
+:where(.staff-main, .patient-shell) :is(img, video, iframe) { max-width: 100%; }
+:where(.staff-main, .patient-shell) main { min-width: 0; }
+[data-barre-app] a { min-height: 48px; }
+
+@media screen and (max-width: 767.98px) {
+  .staff-main { padding-inline: clamp(.625rem, 3vw, 1.25rem); }
+  :where(.staff-main, .patient-shell) form.flex:not(.flex-col) { flex-wrap: wrap; }
+  :where(.staff-main, .patient-shell) form.flex > :where(label, fieldset, input, select, textarea) { min-width: 0; max-width: 100%; }
+  :where(.staff-main, .patient-shell) form.flex > label { flex: 1 1 11rem; }
+  :where(.staff-main, .patient-shell) :is(dialog, [role="dialog"]) {
+    max-width: calc(100vw - 1rem);
+    max-height: calc(100dvh - 1rem);
+    overflow: auto;
+  }
+  .staff-drawer { max-height: 100dvh; }
+  :where(.staff-main, .patient-shell) main table:not([data-stack]),
+  .staff-main table:not([data-stack]) { max-width: 100%; }
+  :where(.staff-main, .patient-shell) :is(pre, [data-no-stack]:is(table)) {
+    display: block;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+  }
+}

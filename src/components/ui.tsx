@@ -13,7 +13,7 @@ const variants: Record<Variant, string> = {
   danger: "bg-danger text-white hover:opacity-90",
 };
 const btnBase =
-  "inline-flex items-center justify-center gap-2 rounded-[10px] px-4 py-2 text-sm font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed";
+  "inline-flex max-w-full items-center justify-center gap-2 whitespace-normal text-center rounded-[10px] px-4 py-2 text-sm font-semibold transition disabled:opacity-50 disabled:cursor-not-allowed";
 
 export function Button({ variant = "primary", className, ...p }: ComponentProps<"button"> & { variant?: Variant }) {
   return <button className={cx(btnBase, variants[variant], className)} {...p} />;
@@ -24,7 +24,7 @@ export function LinkButton({ variant = "primary", className, ...p }: ComponentPr
 }
 
 const inputBase =
-  "w-full rounded-[10px] border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted/70 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15";
+  "w-full min-w-0 max-w-full rounded-[10px] border border-line-strong bg-surface px-3 py-2 text-sm text-ink placeholder:text-muted/70 focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/15";
 
 export function Input({ className, ...p }: ComponentProps<"input">) {
   return <input className={cx(inputBase, className)} {...p} />;
@@ -38,7 +38,7 @@ export function Textarea({ className, ...p }: ComponentProps<"textarea">) {
 
 export function Field({ label, hint, children, className }: { label: string; hint?: string; children: ReactNode; className?: string }) {
   return (
-    <label className={cx("flex flex-col gap-1", className)}>
+    <label className={cx("flex min-w-0 max-w-full flex-col gap-1", className)}>
       <span className="text-sm font-medium text-ink">{label}</span>
       {children}
       {hint && <span className="text-xs text-muted">{hint}</span>}
@@ -48,9 +48,9 @@ export function Field({ label, hint, children, className }: { label: string; hin
 
 export function Card({ className, children, title, actions }: { className?: string; children: ReactNode; title?: string; actions?: ReactNode }) {
   return (
-    <section className={cx("rounded-[var(--radius-card)] border border-line bg-surface p-5", className)}>
+    <section className={cx("min-w-0 rounded-[var(--radius-card)] border border-line bg-surface p-4 sm:p-5", className)}>
       {(title || actions) && (
-        <div className="mb-4 flex items-center justify-between gap-3">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           {title && <h2 className="text-[17px] font-semibold">{title}</h2>}
           {actions}
         </div>
@@ -63,7 +63,7 @@ export function Card({ className, children, title, actions }: { className?: stri
 export function PageHeader({ title, subtitle, actions }: { title: string; subtitle?: string; actions?: ReactNode }) {
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div>
+      <div className="min-w-0 max-w-full wrap-anywhere">
         <h1 className="text-[28px] font-bold leading-tight">{title}</h1>
         {subtitle && <p className="mt-1 text-sm text-muted">{subtitle}</p>}
       </div>
@@ -88,10 +88,10 @@ export function Badge({ tone = "neutral", children }: { tone?: Tone; children: R
 export function Table({ head, children, empty }: { head: ReactNode[]; children: ReactNode; empty?: ReactNode }) {
   const isEmpty = Array.isArray(children) ? children.length === 0 : !children;
   return (
-    <div className="overflow-x-auto rounded-[var(--radius-card)] border border-line bg-surface">
+    <div className="responsive-table overflow-x-auto rounded-[var(--radius-card)] border border-line bg-surface" tabIndex={0} role="region" aria-label="Tableau de données">
       <table className="w-full text-left text-sm">
         <thead className="border-b border-line bg-bg/60 text-xs text-muted">
-          <tr>{head.map((h, i) => <th key={i} className="whitespace-nowrap px-4 py-3 font-semibold">{h}</th>)}</tr>
+          <tr>{head.map((h, i) => <th key={i} scope="col" className="whitespace-nowrap px-4 py-3 font-semibold">{h}</th>)}</tr>
         </thead>
         <tbody className="divide-y divide-line">
           {isEmpty ? (

@@ -14,9 +14,9 @@ export function PortalNav({ active, unread = 0 }: { active: string; unread?: num
     <nav aria-label="Navigation de l'espace patient" className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] sm:hidden" data-barre-app>
       {ITEMS.map((i) => (
         <Link key={i.key} href={i.href} aria-current={active === i.key ? "page" : undefined}
-          className={`relative flex flex-col items-center gap-0.5 py-2 text-[11px] font-semibold ${active === i.key ? "text-primary" : "text-muted"}`}>
+          className={`relative flex min-w-0 flex-col items-center justify-center gap-0.5 px-0.5 py-2 text-center text-[10px] leading-tight font-semibold ${active === i.key ? "text-primary" : "text-muted"}`}>
           <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" strokeLinecap="round" aria-hidden><path d={i.icon} /></svg>
-          {i.label}
+          <span>{i.label}</span>
           {i.key === "messages" && unread > 0 && <span className="absolute right-[22%] top-1 rounded-full bg-danger px-1.5 text-[10px] text-white">{unread}</span>}
         </Link>
       ))}
