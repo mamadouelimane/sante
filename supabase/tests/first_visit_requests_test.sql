@@ -83,6 +83,38 @@ begin
 end $$;
 
 reset role;
+insert into doctor_absences(clinic_id,doctor_id,start_date,end_date,reason)
+values ('0a113170-0000-4000-8000-000000000001','0a113170-0000-4000-8000-000000000005',
+  ((now()+interval '2 days') at time zone 'UTC')::date,((now()+interval '2 days') at time zone 'UTC')::date,'Recette');
+set local role authenticated;
+do $$
+declare
+  appointment uuid;
+begin
+  select id into strict appointment from staff_weekly_agenda(current_date) where department='Neurologie' and absent;
+  perform set_appointment_preparation(appointment,false);
+  if not exists(select 1 from staff_weekly_agenda(current_date) where id=appointment and preparation='pending') then
+    raise exception 'Préparation absente de l’agenda du secrétariat';
+  end if;
+  begin
+    perform set_appointment_preparation(appointment,true);
+    raise exception 'Le secrétariat a validé un soin';
+  exception when raise_exception then
+    if sqlerrm <> 'Rôle de soins requis' then raise; end if;
+  end;
+end $$;
+select set_config('request.jwt.claim.sub','0a113170-0000-4000-8000-000000000005',true);
+do $$
+declare appointment uuid;
+begin
+  select id into strict appointment from staff_weekly_agenda(current_date) where department='Neurologie';
+  perform set_appointment_preparation(appointment,true);
+  if not exists(select 1 from staff_weekly_agenda(current_date) where id=appointment and preparation='done') then
+    raise exception 'Préparation non répercutée';
+  end if;
+end $$;
+select set_config('request.jwt.claim.sub','0a113170-0000-4000-8000-000000000004',true);
+reset role;
 do $$ begin
   if first_visit_public_status(repeat('a',64)) is distinct from 'booked' then
     raise exception 'Confirmation non reportée dans le suivi public';

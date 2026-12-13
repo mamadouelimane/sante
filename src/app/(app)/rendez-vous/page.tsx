@@ -58,7 +58,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <PageHeader title="Rendez-vous" subtitle={dayLabel}
-        actions={<><LinkButton variant="secondary" href="/rendez-vous/liste-attente">Liste d’attente</LinkButton><LinkButton variant="secondary" href="/rendez-vous/planning">Planning</LinkButton><LinkButton variant="secondary" href="/rendez-vous/non-honores">Non honorés</LinkButton><LinkButton variant="secondary" href="/rendez-vous/rappels">Rappels SMS</LinkButton>{!showNew && <LinkButton href={`/rendez-vous?${newParams}`}>+ Nouveau rendez-vous</LinkButton>}</>} />
+        actions={<><LinkButton variant="secondary" href="/secretariat/agendas">Agenda hebdomadaire</LinkButton><LinkButton variant="secondary" href="/rendez-vous/liste-attente">Liste d’attente</LinkButton><LinkButton variant="secondary" href="/rendez-vous/planning">Planning</LinkButton><LinkButton variant="secondary" href="/rendez-vous/non-honores">Non honorés</LinkButton><LinkButton variant="secondary" href="/rendez-vous/rappels">Rappels SMS</LinkButton>{!showNew && <LinkButton href={`/rendez-vous?${newParams}`}>+ Nouveau rendez-vous</LinkButton>}</>} />
       {sp.ok && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger">{ERR[sp.erreur] ?? sp.erreur}</Notice>}
 
