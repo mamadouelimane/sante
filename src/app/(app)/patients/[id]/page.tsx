@@ -25,6 +25,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const { id } = await params;
   const sp = await searchParams;
   const staff = await getStaff();
+  const canOpenAdmission = can(staff, [...WARD_ROLES, "direction"]);
   const supabase = await createClient();
   const { data: p } = await supabase.from("patients").select("*").eq("id", id).maybeSingle();
   if (!p) {
@@ -132,7 +133,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               {(p.allergies ?? []).length > 0 && <div className="rounded-xl bg-danger-soft px-4 py-3 text-sm text-danger" data-allergies><b>Allergies :</b> {(p.allergies as string[]).join(", ")}</div>}
               {(p.conditions ?? []).length > 0 && <div className="rounded-xl bg-warn-soft px-4 py-3 text-sm text-warn"><b>À surveiller :</b> {(p.conditions as string[]).join(", ")}</div>}
               {rights === "expires" && <div className="rounded-xl bg-warn-soft px-4 py-3 text-sm text-warn">Droits expirés le {dateFr(p.rights_until)} · {payer.data?.name}</div>}
-              {current && <Link href={`/admissions/${current.id}`} className="rounded-xl bg-primary-soft px-4 py-3 text-sm text-primary"><b>Hospitalisé</b> · {current.ward?.name} · lit {current.bed?.number ?? "—"}</Link>}
+              {current && <div className="rounded-xl bg-primary-soft px-4 py-3 text-sm text-primary"><b>Hospitalisé</b> · {current.ward?.name} · lit {current.bed?.number ?? "—"}{canOpenAdmission && <> · <Link className="underline" href={`/admissions/${current.id}`}>Ouvrir le séjour</Link></>}</div>}
             </section>
           )}
           {vit && (
@@ -186,7 +187,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 {[
                   ...admList.map((x) => (
                     <tr key={x.id}>
-                      <Td><Link className="text-primary" href={`/admissions/${x.id}`}>{dateFr(x.admitted_at)}</Link></Td>
+                      <Td>{canOpenAdmission ? <Link className="text-primary" href={`/admissions/${x.id}`}>{dateFr(x.admitted_at)}</Link> : dateFr(x.admitted_at)}</Td>
                       <Td>Séjour n° {x.number}</Td>
                       <Td className="text-muted">{x.ward?.name}{x.bed ? ` · lit ${x.bed.number}` : ""}{x.diagnosis ? ` · ${x.diagnosis}` : ""}</Td>
                       <Td><Badge tone={ADM_STATUS[x.status]?.tone}>{ADM_STATUS[x.status]?.label}</Badge></Td>
