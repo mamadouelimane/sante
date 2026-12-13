@@ -23,10 +23,11 @@ export default async function Page() {
   return (
     <div>
       <div className="no-print mb-4 flex items-center justify-between"><Link className="text-sm text-primary underline" href="/pharmacie">Retour à la pharmacie</Link><PrintButton /></div>
-      <article className="print-area rounded-xl border border-line bg-white p-6 text-xs" data-inventaire>
+      <article className="print-area rounded-xl border border-line bg-white p-3 text-xs sm:p-6 print:p-6" data-inventaire>
         <h1 className="text-lg font-bold">Fiche d&apos;inventaire — {staff.clinic.name}</h1>
         <p className="mb-3">Édité le {dateFr(today)} · {rows.length} lot(s) · valeur théorique {fcfa(value)}</p>
-        <table className="w-full border-collapse">
+        <div className="responsive-table overflow-x-auto print:overflow-visible" role="region" aria-label="Articles de l’inventaire" tabIndex={0}>
+        <table className="w-full border-collapse" data-no-stack>
           <thead><tr className="border-b-2 border-black text-left"><th className="py-1">Médicament</th><th>Lot</th><th>Péremption</th><th className="text-right">Théorique</th><th className="w-20 text-right">Compté</th><th className="w-16 text-right">Écart</th></tr></thead>
           <tbody>{rows.map(({ d, l }, i) => (
             <tr key={i} className="border-b border-line/60" data-lot={l.lot_number}>
@@ -36,6 +37,7 @@ export default async function Page() {
             </tr>
           ))}</tbody>
         </table>
+        </div>
         <div className="mt-10 grid grid-cols-3 gap-8"><div className="border-t border-black pt-1">Compté par</div><div className="border-t border-black pt-1">Contrôlé par</div><div className="border-t border-black pt-1">Visa de la direction</div></div>
       </article>
     </div>
