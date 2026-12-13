@@ -38,10 +38,10 @@ export default async function Page() {
         <Stat label="Livraisons attendues" value={(open ?? []).length} hint={late.length ? `${late.length} en retard` : undefined} />
         <Stat label="Montant engagé (commandes en cours)" value={fcfa((recv ?? []).reduce((s, o) => s + Number(o.total), 0))} />
       </div>
-      <div className="grid gap-6 lg:grid-cols-2">
-        <div><h2 className="mb-3 text-lg font-bold">En attente du visa de la direction</h2>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="min-w-0"><h2 className="mb-3 text-lg font-bold">En attente du visa de la direction</h2>
           <Table head={["N°", "Fournisseur", "Montant", "Livraison", "État"]} empty="Aucune commande à viser.">{((visa ?? []) as unknown as O[]).map(row)}</Table></div>
-        <div><h2 className="mb-3 text-lg font-bold">Livraisons attendues</h2>
+        <div className="min-w-0"><h2 className="mb-3 text-lg font-bold">Livraisons attendues</h2>
           <Table head={["N°", "Fournisseur", "Montant", "Livraison prévue", "État"]} empty="Aucune livraison attendue.">{((open ?? []) as unknown as O[]).map(row)}</Table></div>
       </div>
     </>

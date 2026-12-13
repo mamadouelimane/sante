@@ -25,7 +25,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     supabase.from("expertise_requests").select("id", { count: "exact", head: true }).eq("direction", "entrante").in("status", ["envoyee", "en_cours"]),
   ]);
   const tcs = (tc ?? []) as unknown as T[];
-  const tab = (k: string, l: string) => <Link href={`/telesante?vue=${k}`} className={cx("-mb-px whitespace-nowrap border-b-2 px-4 py-2 text-sm font-semibold", vue === k ? "border-primary text-primary" : "border-transparent text-muted")}>{l}</Link>;
+  const tab = (k: string, l: string) => <Link href={`/telesante?vue=${k}`} aria-current={vue === k ? "page" : undefined} className={cx("-mb-px whitespace-nowrap border-b-2 px-4 py-2 text-sm font-semibold", vue === k ? "border-primary text-primary" : "border-transparent text-muted")}>{l}</Link>;
   return (
     <>
       <PageHeader title="Télésanté" subtitle="Téléconsultations vidéo avec les patients et demandes d'avis à distance (télé-expertise)" />
@@ -34,11 +34,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <Stat label="En cours" value={tcs.filter((t) => t.status === "en_cours").length} />
         <Stat label="Avis à rendre" value={toAnswer ?? 0} hint="demandes reçues d'autres établissements" />
       </div>
-      <div className="mb-4 flex gap-1 border-b border-line">
+      <nav aria-label="Navigation de la télésanté" className="mb-4 flex min-w-0 max-w-full gap-1 overflow-x-auto overscroll-x-contain border-b border-line">
         {staff.role !== "infirmier" && tab("teleconsultations", "Téléconsultations")}
         {staff.role !== "accueil" && tab("entrantes", `Avis demandés à notre équipe${toAnswer ? ` (${toAnswer})` : ""}`)}
         {staff.role !== "accueil" && tab("sortantes", "Nos demandes d'avis")}
-      </div>
+      </nav>
       {vue === "teleconsultations" ? (
         <>
           <p className="mb-3 text-sm text-muted">Pour planifier : ouvrez le dossier du patient › <b>Téléconsultation</b>. {sp.tout ? <Link className="underline" href="/telesante">À venir seulement</Link> : <Link className="underline" href="/telesante?tout=1">Voir l&apos;historique</Link>}</p>

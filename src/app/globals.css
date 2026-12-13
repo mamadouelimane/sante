@@ -278,3 +278,8 @@ main :is(p, td, li, dd) a.text-primary:not([class*="rounded"]):not([class*="font
   .staff-toolbar-search { margin-inline-start: 0; }
   .staff-toolbar-search [data-palette-open] { width: 2.75rem; min-height: 2.75rem; justify-content: center; }
 }
+
+@media screen and (max-width: 767.98px) {
+  /* Les tableaux et cartes ne doivent pas imposer leur largeur à une piste implicite. */
+  :where(.staff-main, .patient-shell) .grid > * { min-width: 0; }
+}

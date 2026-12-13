@@ -34,11 +34,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         actions={<Link className="text-sm font-semibold text-primary" href="/banque-de-sang/donneurs">Donneurs et collectes</Link>} />
       {sp.ok && OK[sp.ok] && <Notice tone={sp.ok === "qualifiee" ? "ok" : "warn"}>{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
-      <div className="mb-4 flex gap-1 border-b border-line">
+      <nav aria-label="Étapes de qualification du sang" className="mb-4 flex min-w-0 max-w-full gap-1 overflow-x-auto overscroll-x-contain border-b border-line">
         {[["attente", "En quarantaine"], ["non_conformes", "Non conformes"], ["qualifiees", "Qualifiées"]].map(([k, l]) => (
-          <Link key={k} href={`?vue=${k}`} className={cx("whitespace-nowrap border-b-2 px-4 py-2 text-sm font-semibold", vue === k ? "border-primary text-primary" : "border-transparent text-muted hover:text-ink")}>{l}</Link>
+          <Link key={k} href={`?vue=${k}`} aria-current={vue === k ? "page" : undefined} className={cx("whitespace-nowrap border-b-2 px-4 py-2 text-sm font-semibold", vue === k ? "border-primary text-primary" : "border-transparent text-muted hover:text-ink")}>{l}</Link>
         ))}
-      </div>
+      </nav>
       {rows.length === 0 && <Card><p className="text-sm text-muted">{vue === "attente" ? "Aucune poche en quarantaine." : "Aucune poche dans cette liste."}</p></Card>}
       {vue === "attente" ? (
         <div className="grid gap-4 lg:grid-cols-2">

@@ -218,8 +218,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     <>
       <PageHeader title={`Secrétariat · ${dept.name}`} subtitle={doctorIds.length ? `${doctorIds.length} médecin${doctorIds.length > 1 ? "s" : ""} : ${(docs ?? []).map((d) => d.full_name).join(", ")}` : "Aucun médecin rattaché au service"}
         actions={depts.length > 1 ? (
-          <form className="flex items-center gap-2"><input type="hidden" name="vue" value={vue} />
-            <select name="service" defaultValue={dept.id} className="h-10 rounded-[10px] border border-line-strong bg-surface px-3 text-sm" aria-label="Service">{depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+          <form className="flex w-full min-w-0 items-center gap-2 sm:w-auto"><input type="hidden" name="vue" value={vue} />
+            <select name="service" defaultValue={dept.id} className="h-10 min-w-0 flex-1 rounded-[10px] border border-line-strong bg-surface px-3 text-sm" aria-label="Service">{depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
             <button className="h-10 rounded-[10px] border border-line-strong bg-surface px-3 text-sm font-semibold">Changer</button></form>) : undefined} />
       {can(staff, ["admin", "medecin", "secretariat"]) && <div className="mb-4"><LinkButton variant="secondary" href="/secretariat/agendas">Agenda hebdomadaire</LinkButton></div>}
       {can(staff, ["admin", "secretariat"]) && <div className="mb-4"><LinkButton href="/secretariat/premieres-visites">Premières visites · Demandes de rappel</LinkButton></div>}
