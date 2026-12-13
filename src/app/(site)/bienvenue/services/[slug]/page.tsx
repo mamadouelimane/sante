@@ -27,7 +27,7 @@ export default async function Page({ params }: Props) {
         icon={<PoleMark letter={pole?.letter ?? name[0]} color={pole?.color ?? "#318f9c"} size={84} />}
         breadcrumb={<><Link href="/bienvenue#poles">Pôles et services</Link>{pole && <> <span aria-hidden>/</span> {pole.name}</>}</>}>
         <div className="hero-actions">
-          {appointment && <Link className="btn service-primary" href={`/premier-rendez-vous?service=${slug}`}>Préparer un rendez-vous</Link>}
+          {appointment && <Link className="btn service-primary" href={`/premier-rendez-vous?service=${slug}#premiere-visite`}>Prendre un premier rendez-vous</Link>}
           {!appointment && !urgent && <Link className="btn service-primary" href={`/premier-rendez-vous?service=${slug}#premiere-visite`}>Demander un rappel</Link>}
           <a href="#horaires" className="btn service-secondary">Voir les horaires</a>
         </div>
