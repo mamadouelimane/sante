@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Card, Notice, PageHeader } from "@/components/ui";
+import { Card, Notice, PageHeader, Stat } from "@/components/ui";
 import { Submit } from "@/components/submit";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
@@ -22,10 +22,16 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const queue = db.from("first_visit_requests").select("id, department_id, service_label, phone, availability, status, created_at")
     .in("status", history ? ["booked", "closed"] : ["pending", "retry", "reached"])
     .order("created_at", { ascending: !history }).order("id").range(offset, offset + 50);
-  const [{ data: rows, error }, { data: doctors }] = await Promise.all([
+  const cutoff = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+  const countRequests = () => db.from("first_visit_requests").select("id", { count: "exact", head: true });
+  const [{ data: rows, error }, { data: doctors }, pending, retry, contacted, older] = await Promise.all([
     queue,
     db.from("profiles").select("id, full_name, department_id").eq("clinic_id", staff.clinic_id).eq("active", true)
       .or("role.eq.medecin,extra_roles.cs.{medecin}").order("full_name"),
+    countRequests().eq("status", "pending"),
+    countRequests().eq("status", "retry"),
+    countRequests().eq("status", "reached"),
+    countRequests().in("status", ["pending", "retry"]).lt("created_at", cutoff),
   ]);
   return (
     <>
@@ -38,7 +44,15 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       {sp.ok && <Notice tone="ok">Suivi enregistré.</Notice>}
       {sp.erreur && <Notice tone="warn">{sp.erreur === "creneau" ? "Le praticien a déjà un rendez-vous sur ce créneau." : "Action impossible. Vérifiez le dossier, le créneau et l’état actuel de la demande."}</Notice>}
       {error && <Notice tone="warn">Impossible de charger les demandes pour le moment.</Notice>}
-      {!history && <CallbackAssistant />}
+      {!history && <>
+        <section aria-label="Demandes dans votre périmètre" className="mb-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <Stat label="À rappeler" value={pending.count ?? "—"} />
+          <Stat label="À relancer" value={retry.count ?? "—"} />
+          <Stat label="En attente de confirmation" value={contacted.count ?? "—"} />
+          <Stat label="À rappeler ou relancer après 24 h" value={older.count ?? "—"} />
+        </section>
+        <CallbackAssistant />
+      </>}
       <div className="grid gap-4">
         {!error && !rows?.length && <Notice tone="info">Aucune demande dans cette vue.</Notice>}
         {rows?.slice(0, 50).map((row) => {
