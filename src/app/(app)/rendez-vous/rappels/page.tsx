@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Badge, Notice, PageHeader, Stat, Table, Td } from "@/components/ui";
+import { Badge, Button, Notice, PageHeader, Select, Stat, Table, Td } from "@/components/ui";
 import { Submit } from "@/components/submit";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
@@ -8,15 +8,24 @@ import { MSG_STATUS } from "@/lib/messaging";
 import { sendNow } from "./actions";
 
 export const metadata = { title: "Rappels de rendez-vous" };
-const KIND_LABEL: Record<string, string> = { satisfaction: "Questionnaire de satisfaction", rappel_vaccin: "Rappel de vaccin", rappel_cpn: "Rappel de consultation prénatale", rappel_suivi: "Rappel d'examen de suivi", resultat: "Résultats disponibles", reclamation: "Réclamation", echeance: "Échéance de paiement", releve: "Relevé de compte" };
+const KIND_LABEL: Record<string, string> = { confirmation_rdv: "Confirmation de rendez-vous", rappel_rdv: "Rappel de rendez-vous", satisfaction: "Questionnaire de satisfaction", rappel_vaccin: "Rappel de vaccin", rappel_cpn: "Rappel de consultation prénatale", rappel_suivi: "Rappel d'examen de suivi", resultat: "Résultats disponibles", reclamation: "Réclamation", echeance: "Échéance de paiement", releve: "Relevé de compte" };
 const pct = (a: number, b: number) => (b ? `${Math.round((100 * a) / b)} %` : "—");
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
   const staff = await requireRole(["admin", "accueil", "direction"]);
   const sp = await searchParams;
   const supabase = await createClient();
-  const [{ data: msgs }, { data: st }, { data: settings }] = await Promise.all([
-    supabase.from("outbound_messages").select("id, kind, channel, to_phone, body, status, attempts, error, created_at, sent_at, patient_id, patient:patients(first_name, last_name, file_number), appt:appointments(start_at)").order("created_at", { ascending: false }).limit(100),
+  const status = Object.hasOwn(MSG_STATUS, sp.statut ?? "") ? sp.statut : "";
+  const kind = Object.hasOwn(KIND_LABEL, sp.objet ?? "") ? sp.objet : "";
+  const channel = sp.canal === "sms" || sp.canal === "whatsapp" ? sp.canal : "";
+  let messages = supabase.from("outbound_messages")
+    .select("id, kind, channel, to_phone, body, status, attempts, error, created_at, sent_at, patient_id, patient:patients(first_name, last_name, file_number), appt:appointments(start_at)")
+    .eq("clinic_id", staff.clinic_id).order("created_at", { ascending: false }).limit(100);
+  if (status) messages = messages.eq("status", status);
+  if (kind) messages = messages.eq("kind", kind);
+  if (channel) messages = messages.eq("channel", channel);
+  const [{ data: msgs, error: messagesError }, { data: st }, { data: settings }] = await Promise.all([
+    messages,
     supabase.rpc("reminder_stats", { p_days: 30 }),
     supabase.from("messaging_settings").select("mode, channel, hours_before").maybeSingle(),
   ]);
@@ -40,15 +49,31 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <Stat label="Absences sans rappel" value={pct(s.absences_sans_rappel ?? 0, s.rdv_sans_rappel ?? 0)} hint={`${s.absences_sans_rappel ?? 0} sur ${s.rdv_sans_rappel ?? 0} rendez-vous`} />
         <Stat label="Patients ayant refusé les rappels" value={s.patients_refus ?? 0} />
       </div>
-      <Table head={["Préparé le", "Patient", "Objet", "Numéro", "Message", "Statut"]} empty="Aucun rappel.">
+      <h2 className="mb-3 text-lg font-bold">Suivi des communications</h2>
+      <form className="mb-4 flex flex-wrap items-end gap-3" aria-label="Filtres des communications">
+        <label className="grid gap-1 text-sm">Statut<Select name="statut" defaultValue={status}>
+          <option value="">Tous</option>{Object.entries(MSG_STATUS).map(([value, item]) => <option key={value} value={value}>{item.label}</option>)}
+        </Select></label>
+        <label className="grid gap-1 text-sm">Canal<Select name="canal" defaultValue={channel}>
+          <option value="">Tous</option><option value="sms">SMS</option><option value="whatsapp">WhatsApp</option>
+        </Select></label>
+        <label className="grid gap-1 text-sm">Objet<Select name="objet" defaultValue={kind}>
+          <option value="">Tous</option>{Object.entries(KIND_LABEL).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+        </Select></label>
+        <Button type="submit" variant="secondary">Filtrer</Button>
+        <Link href="/rendez-vous/rappels?statut=echec" className="text-sm text-primary underline">Voir les échecs</Link>
+      </form>
+      {messagesError && <Notice tone="danger">Le journal des communications est indisponible.</Notice>}
+      <Table head={["Préparé le", "Patient", "Objet", "Canal", "Numéro", "Message", "Statut"]} empty="Aucune communication dans cette vue.">
         {((msgs ?? []) as unknown as M[]).map((m) => (
           <tr key={m.id} data-message={m.status}>
             <Td>{dateTimeFr(m.created_at)}</Td>
             <Td>{m.patient_id ? <Link className="text-primary" href={`/patients/${m.patient_id}`}>{m.patient ? fullName(m.patient) : "—"}</Link> : "—"}</Td>
             <Td data-kind={m.kind}>{KIND_LABEL[m.kind] ? <span className="text-muted">{KIND_LABEL[m.kind]}</span> : m.appt ? dateTimeFr(m.appt.start_at) : "—"}</Td>
+            <Td>{m.channel === "whatsapp" ? "WhatsApp" : m.channel === "sms" ? "SMS" : m.channel}</Td>
             <Td className="font-mono text-xs">{m.to_phone}</Td>
             <Td className="max-w-md text-xs text-muted">{m.body}</Td>
-            <Td><Badge tone={MSG_STATUS[m.status]?.tone}>{MSG_STATUS[m.status]?.label}</Badge>{m.error ? <span className="block text-xs text-danger">{m.error}{m.attempts ? ` (essai ${m.attempts})` : ""}</span> : null}</Td>
+            <Td><Badge tone={MSG_STATUS[m.status]?.tone}>{MSG_STATUS[m.status]?.label}</Badge>{m.sent_at && <span className="block text-xs text-muted">{dateTimeFr(m.sent_at)}</span>}{m.error ? <span className="block text-xs text-danger">{m.error}{m.attempts ? ` (essai ${m.attempts})` : ""}</span> : null}</Td>
           </tr>
         ))}
       </Table>
