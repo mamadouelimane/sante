@@ -69,8 +69,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             {edit && <form action={copyWeek.bind(null, week, dept)}><Submit variant="ghost" pendingText="…">Recopier la semaine précédente</Submit></form>}
           </div>
           <Card>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[760px] border-collapse text-sm" data-planning>
+            <div className="responsive-table overflow-x-auto" role="region" aria-label="Planning hebdomadaire du personnel" tabIndex={0}>
+              <table className="w-full min-w-[760px] border-collapse text-sm" data-planning data-no-stack>
                 <thead><tr><th className="border-b border-line p-2 text-left">Agent</th>{days.map((d, i) => <th key={d} className={`border-b border-line p-2 text-left ${i >= 5 ? "bg-bg" : ""}`}>{DAYS[i]} {dm(d)}</th>)}</tr></thead>
                 <tbody>
                   {shown.length === 0 && <tr><td colSpan={8} className="p-3 text-muted">Aucun agent rattaché à ce service : rattachez-les dans la fiche du personnel, ou attribuez un poste ci-dessous.</td></tr>}
