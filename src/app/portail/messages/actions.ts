@@ -29,3 +29,14 @@ export async function portalReply(threadId: string, f: FormData) {
   revalidatePath(`/portail/messages/${threadId}`);
   redirect(`/portail/messages/${threadId}?${error ? "erreur=" + enc(error.message) : "ok=envoye"}`);
 }
+
+export async function portalAnswerOffer(offer: string, form: FormData) {
+  const session = await portalSession();
+  if (!session) redirect("/portail?erreur=session");
+  const response = form.get("response");
+  if (response !== "accept" && response !== "decline") redirect("/portail/messages?proposition=erreur#propositions");
+  const { error } = await createServiceClient().rpc("portal_answer_appointment_offer", {
+    p_token: session.token_hash, p_offer: offer, p_accept: response === "accept",
+  });
+  redirect(`/portail/messages?proposition=${error ? "erreur" : response}#propositions`);
+}

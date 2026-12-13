@@ -173,4 +173,40 @@ do $$ begin
     raise exception 'La référence ne suit pas le rendez-vous déplacé';
   end if;
 end $$;
+
+insert into patient_portal_accounts(patient_id,clinic_id,code_hash)
+select id, clinic_id, repeat('d',64) from patients where file_number = 'FIRST-RECETTE';
+insert into patient_portal_sessions(patient_id,clinic_id,token_hash,expires_at)
+select id, clinic_id, repeat('e',64), now() + interval '30 minutes' from patients where file_number = 'FIRST-RECETTE';
+
+do $$
+declare
+  old_slot constant uuid := '0a113170-0000-4000-8000-000000000013';
+  free_slot constant uuid := '0a113170-0000-4000-8000-000000000012';
+  original uuid;
+  entry uuid;
+  offer uuid;
+begin
+  select replacement_id into strict original from appointment_reallocations where original_id = old_slot;
+  perform set_appointment_waitlist(original, true);
+  select id into strict entry from appointment_waitlist where appointment_id = original;
+  perform offer_appointment_slot(entry, free_slot, 'portail');
+  select id into strict offer from portal_appointment_offers(repeat('e',64)) where status = 'pending';
+  if exists(select 1 from portal_appointment_offers(repeat('f',64))) then
+    raise exception 'Session inconnue autorisée à lire les propositions';
+  end if;
+  perform portal_answer_appointment_offer(repeat('e',64), offer, false);
+  if not exists(select 1 from appointments where id = original and status = 'prevu')
+     or not exists(select 1 from portal_appointment_offers(repeat('e',64)) where id = offer and status = 'declined') then
+    raise exception 'Refus du portail incorrect';
+  end if;
+  perform offer_appointment_slot(entry, free_slot, 'portail');
+  select id into strict offer from portal_appointment_offers(repeat('e',64)) where status = 'pending';
+  perform portal_answer_appointment_offer(repeat('e',64), offer, true);
+  if not exists(select 1 from portal_appointment_offers(repeat('e',64)) where id = offer and status = 'accepted')
+      or not exists(select 1 from appointment_reallocations where original_id = free_slot and accepted_by_contact = 'portail')
+      or first_visit_public_status(repeat('c',64)) is distinct from 'booked' then
+    raise exception 'Confirmation du portail ou maintien de la référence incorrect';
+  end if;
+end $$;
 rollback;
