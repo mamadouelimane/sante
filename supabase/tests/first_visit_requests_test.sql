@@ -122,4 +122,55 @@ do $$ begin
     raise exception 'Retrait WhatsApp non appliqué';
   end if;
 end $$;
+-- Un rendez-vous plus tôt doit conserver le patient et le praticien et libérer l'ancien créneau.
+insert into appointments(id,clinic_id,patient_id,doctor_id,start_at,end_at,status)
+select slot.id, p.clinic_id, p.id, '0a113170-0000-4000-8000-000000000005',
+  now() + slot.delay, now() + slot.delay + interval '20 minutes', slot.status
+from patients p cross join (values
+  ('0a113170-0000-4000-8000-000000000011'::uuid, interval '6 days', 'prevu'),
+  ('0a113170-0000-4000-8000-000000000012'::uuid, interval '4 days', 'annule'),
+  ('0a113170-0000-4000-8000-000000000013'::uuid, interval '5 days', 'annule')
+) slot(id, delay, status)
+where p.file_number = 'FIRST-RECETTE';
+
+insert into first_visit_requests(clinic_id, service_label, phone, availability, status, appointment_id, tracking_hash)
+values ('0a113170-0000-4000-8000-000000000001','Neurologie','+221000000011','any','booked',
+  '0a113170-0000-4000-8000-000000000011',repeat('c',64));
+
+set local role authenticated;
+do $$
+declare
+  original constant uuid := '0a113170-0000-4000-8000-000000000011';
+  slot_one constant uuid := '0a113170-0000-4000-8000-000000000012';
+  slot_two constant uuid := '0a113170-0000-4000-8000-000000000013';
+  entry uuid;
+  offer uuid;
+begin
+  perform set_appointment_waitlist(original, true);
+  perform set_appointment_waitlist(original, true);
+  select id into strict entry from appointment_waitlist where appointment_id = original;
+  perform offer_appointment_slot(entry, slot_one, 'telephone');
+  select id into strict offer from appointment_slot_offers where entry_id = entry and status = 'pending';
+  perform answer_appointment_slot(offer, false);
+  if not exists (select 1 from appointments where id = original and status = 'prevu') then
+    raise exception 'Le refus a modifié le rendez-vous existant';
+  end if;
+  perform offer_appointment_slot(entry, slot_two, 'guichet');
+  select id into strict offer from appointment_slot_offers where entry_id = entry and status = 'pending';
+  perform answer_appointment_slot(offer, true);
+  if not exists (
+    select 1 from appointment_reallocations r join appointments a on a.id = r.replacement_id
+    join appointments o on o.id = original
+    where r.original_id = slot_two and r.accepted_by_contact = 'guichet'
+      and a.status = 'prevu' and a.patient_id = o.patient_id and a.doctor_id = o.doctor_id and o.status = 'annule'
+  ) or not exists (select 1 from appointment_waitlist where id = entry and closed_at is not null)
+    then raise exception 'La réattribution ou son historique est incomplet';
+  end if;
+end $$;
+reset role;
+do $$ begin
+  if first_visit_public_status(repeat('c',64)) is distinct from 'booked' then
+    raise exception 'La référence ne suit pas le rendez-vous déplacé';
+  end if;
+end $$;
 rollback;
