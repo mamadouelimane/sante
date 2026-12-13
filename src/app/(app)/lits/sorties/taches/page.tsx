@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { Badge, Card, Field, Input, Notice, PageHeader, Select, Table, Td } from "@/components/ui";
 import { Submit } from "@/components/submit";
-import { dateFr, todayISO } from "@/lib/format";
+import { dateFr, dateTimeFr, todayISO } from "@/lib/format";
 import { can, getStaff } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { CLINICAL, WARD_ROLES } from "@/lib/types";
-import { addTask, closeTask } from "./actions";
+import { addTask, closeTask, publishPlan } from "./actions";
 
 export const metadata = { title: "Coordination des sorties" };
 
@@ -29,15 +29,20 @@ export default async function Page({ searchParams }: {
   const coordinating = can(staff, WARD_ROLES);
   const taskQuery = db.from("discharge_tasks")
     .select("id, kind, summary, due_on, closed_at, outcome, assignee_id, assignee:profiles!discharge_tasks_assignee_id_fkey(full_name)");
-  const [tasks, stay, staffList] = await Promise.all([
+  const [tasks, stay, staffList, publications] = await Promise.all([
     (admission ? taskQuery.eq("admission_id", admission) : taskQuery.eq("assignee_id", staff.id).is("closed_at", null))
       .order("closed_at", { nullsFirst: true }).order("due_on").limit(100),
     admission && coordinating ? db.from("admissions").select("id").eq("id", admission).maybeSingle() : null,
     admission && coordinating ? db.from("profiles").select("id, full_name, role").eq("clinic_id", staff.clinic_id)
       .eq("active", true).in("role", ["admin", "medecin", "infirmier", "accueil", "pharmacie", "secretariat", "technique"])
       .order("full_name") : null,
+    admission && can(staff, ["medecin", "infirmier"]) ? db.from("discharge_portal_publications")
+      .select("id,version,instructions,followup,contact,published_at,retired_at,acknowledged_at")
+      .eq("admission_id", admission).order("version", { ascending: false }).limit(10) : null,
   ]);
   const today = todayISO();
+  const published = publications?.data?.find((item) => !item.retired_at);
+  const canPublish = can(staff, ["medecin"]);
 
   return <>
     <PageHeader title={admission ? "Plan de sortie" : "Mes actions de sortie"} actions={
@@ -62,6 +67,39 @@ export default async function Page({ searchParams }: {
           <Field label="Échéance"><Input name="due" type="date" min={today} required /></Field>
           <Submit>Attribuer</Submit>
         </form>}
+    </Card>}
+    {admission && stay?.data && publications && <Card title="Plan communiqué au patient" className="mb-4">
+      {publications.error ? <Notice tone="danger">Le plan partagé est indisponible.</Notice> : <>
+        {published ? <div className="mb-3 space-y-2">
+          <p>Version {published.version} publiée le {dateTimeFr(published.published_at)}. {published.acknowledged_at
+            ? `Lecture confirmée le ${dateTimeFr(published.acknowledged_at)}.` : "Lecture à confirmer par le patient."}</p>
+          <p className="whitespace-pre-wrap">{published.instructions}</p>
+          {published.followup && <p className="whitespace-pre-wrap">{published.followup}</p>}
+          {published.contact && <p>{published.contact}</p>}
+        </div> : <p className="mb-3">Aucune version publiée.</p>}
+        {canPublish && <>
+          <form className="grid gap-3" action={publishPlan.bind(null, admission, published?.id ?? null)}>
+            <Field label="Consignes validées pour le patient">
+              <textarea required name="instructions" minLength={3} maxLength={4000} rows={5} defaultValue={published?.instructions} className="w-full rounded border border-line p-2" />
+            </Field>
+            <Field label="Suivi, rendez-vous, transport ou aide à domicile">
+              <textarea name="followup" maxLength={2000} rows={3} defaultValue={published?.followup ?? ""} className="w-full rounded border border-line p-2" />
+            </Field>
+            <Field label="Contact public du service"><Input name="contact" maxLength={300} defaultValue={published?.contact ?? ""} /></Field>
+            <Submit>{published ? "Publier une nouvelle version" : "Publier dans le portail"}</Submit>
+          </form>
+          {published && <form className="mt-2" action={publishPlan.bind(null, admission, published.id)}>
+            <Submit name="intent" value="withdraw" variant="secondary">Retirer du portail</Submit>
+          </form>}
+        </>}
+        {!!publications.data?.length && <details className="mt-3">
+          <summary>Historique des publications</summary>
+          <ul className="mt-2 space-y-2">{publications.data.map((item) => <li key={item.id}>
+            Version {item.version} · {dateTimeFr(item.published_at)} · {item.retired_at ? "Retirée ou remplacée" : "Publiée"}
+            {item.acknowledged_at && ` · Lecture confirmée le ${dateTimeFr(item.acknowledged_at)}`}
+          </li>)}</ul>
+        </details>}
+      </>}
     </Card>}
     <Table head={["Action", "Responsable", "Échéance", "Suite donnée"]} empty="Aucune action dans cette vue.">
       {((tasks.data ?? []) as unknown as Task[]).map((task) => <tr key={task.id}>

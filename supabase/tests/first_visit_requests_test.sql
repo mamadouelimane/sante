@@ -241,4 +241,53 @@ do $$ begin
 exception when insufficient_privilege then null;
 end $$;
 reset role;
+
+insert into wards(id,clinic_id,name)
+values ('0a113170-0000-4000-8000-000000000020','0a113170-0000-4000-8000-000000000001','Neurologie recette');
+insert into admissions(id,clinic_id,patient_id,ward_id,doctor_id)
+select '0a113170-0000-4000-8000-000000000021',clinic_id,id,'0a113170-0000-4000-8000-000000000020','0a113170-0000-4000-8000-000000000005'
+from patients where file_number = 'FIRST-RECETTE';
+
+set local role authenticated;
+select set_config('request.jwt.claim.sub','0a113170-0000-4000-8000-000000000005',true);
+select publish_discharge_plan('0a113170-0000-4000-8000-000000000021',null,'Consignes fictives de sortie','Suivi fictif',null);
+reset role;
+do $$
+declare first_version uuid;
+begin
+  select id into strict first_version from portal_discharge_plans(repeat('e',64)) where version=1;
+  if exists(select 1 from portal_discharge_plans(repeat('f',64))) then raise exception 'Plan exposé sans session'; end if;
+  perform portal_ack_discharge_plan(repeat('e',64),first_version);
+  perform portal_ack_discharge_plan(repeat('e',64),first_version);
+  if not exists(select 1 from portal_discharge_plans(repeat('e',64)) where acknowledged_at is not null) then
+    raise exception 'Accusé de lecture absent';
+  end if;
+end $$;
+
+set local role authenticated;
+do $$
+declare first_version uuid;
+begin
+  select id into strict first_version from discharge_portal_publications where retired_at is null;
+  perform publish_discharge_plan('0a113170-0000-4000-8000-000000000021',first_version,'Consignes révisées',null,null);
+end $$;
+reset role;
+do $$ begin
+  if (select count(*) from portal_discharge_plans(repeat('e',64))) <> 1
+     or not exists(select 1 from portal_discharge_plans(repeat('e',64)) where version=2 and acknowledged_at is null) then
+    raise exception 'Le patient doit lire la version révisée';
+  end if;
+end $$;
+
+set local role authenticated;
+do $$
+declare current_version uuid;
+begin
+  select id into strict current_version from discharge_portal_publications where retired_at is null;
+  perform publish_discharge_plan('0a113170-0000-4000-8000-000000000021',current_version,null,null,null);
+end $$;
+reset role;
+do $$ begin
+  if exists(select 1 from portal_discharge_plans(repeat('e',64))) then raise exception 'Plan retiré encore disponible'; end if;
+end $$;
 rollback;

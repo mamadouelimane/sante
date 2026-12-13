@@ -24,3 +24,16 @@ export async function closeTask(task: string, admission: string | undefined, for
     ...(admission ? { sejour: admission } : {}), ...(error ? { erreur: error.message } : { ok: "1" }),
   })}`);
 }
+
+export async function publishPlan(admission: string, expected: string | null, form: FormData) {
+  await requireRole(["medecin"]);
+  const db = await createClient();
+  const withdraw = form.get("intent") === "withdraw";
+  const instructions = str(form.get("instructions"));
+  const { error } = !withdraw && !instructions ? { error: { message: "Saisissez les consignes validées." } } :
+    await db.rpc("publish_discharge_plan", {
+      p_admission: admission, p_expected: expected, p_instructions: withdraw ? null : instructions,
+      p_followup: str(form.get("followup")), p_contact: str(form.get("contact")),
+    });
+  redirect(`/lits/sorties/taches?${new URLSearchParams({ sejour: admission, ...(error ? { erreur: error.message } : { ok: "1" }) })}`);
+}
