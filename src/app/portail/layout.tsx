@@ -9,5 +9,5 @@ export const viewport: Viewport = { themeColor: "#12324a" };
 
 /** Espace patient : installable comme une application sur le téléphone. */
 export default function PortailLayout({ children }: { children: React.ReactNode }) {
-  return <div className="min-h-screen pb-20 sm:pb-0">{children}</div>;
+  return <div className="patient-shell min-h-dvh pb-[calc(5rem+env(safe-area-inset-bottom))] sm:pb-0">{children}</div>;
 }
