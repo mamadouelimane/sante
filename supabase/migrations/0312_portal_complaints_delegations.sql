@@ -122,4 +122,3 @@ revoke all on function public.portal_create_appointment_delegation(text,uuid,tex
 grant execute on function public.portal_create_appointment_delegation(text,uuid,text,text),
   public.portal_revoke_appointment_delegation(text,uuid),public.portal_read_delegated_appointment(text),
   public.portal_submit_complaint(text,uuid,text,text) to service_role;
-
