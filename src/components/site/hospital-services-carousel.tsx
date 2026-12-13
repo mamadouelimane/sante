@@ -12,14 +12,24 @@ export type HospitalServiceCard = {
   poleName: string;
 };
 
+function searchText(value: string) {
+  return value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase("fr");
+}
+
 export function HospitalServicesCarousel({ services }: { services: HospitalServiceCard[] }) {
   const list = useRef<HTMLUListElement>(null);
   const listId = useId();
   const filterId = useId();
+  const searchId = useId();
   const [pole, setPole] = useState("");
+  const [query, setQuery] = useState("");
   const [edges, setEdges] = useState({ start: true, end: false });
   const groups = Array.from(new Map(services.map(({ poleKey, poleName }) => [poleKey, poleName])));
-  const shown = pole ? services.filter(({ poleKey }) => poleKey === pole) : services;
+  const terms = searchText(query).trim().split(/\s+/).filter(Boolean);
+  const shown = services.filter(({ name, poleKey, poleName }) => {
+    const label = searchText(`${name} ${poleName}`);
+    return (!pole || poleKey === pole) && terms.every((term) => label.includes(term));
+  });
 
   useEffect(() => {
     const element = list.current;
@@ -38,7 +48,7 @@ export function HospitalServicesCarousel({ services }: { services: HospitalServi
       element.removeEventListener("scroll", sync);
       resize.disconnect();
     };
-  }, [pole]);
+  }, [pole, query]);
 
   function scroll(direction: number) {
     const element = list.current;
@@ -57,6 +67,10 @@ export function HospitalServicesCarousel({ services }: { services: HospitalServi
   return <>
     <div className="hospital-carousel-controls">
       <div className="hospital-carousel-filter">
+        <label htmlFor={searchId}>Rechercher un service</label>
+        <input id={searchId} type="search" value={query} aria-controls={listId}
+          className="rounded border px-3 py-2"
+          onChange={(event) => setQuery(event.currentTarget.value)} />
         <label htmlFor={filterId}>Pôle</label>
         <select id={filterId} value={pole} onChange={(event) => setPole(event.currentTarget.value)}>
           <option value="">Tous les pôles</option>
@@ -69,6 +83,7 @@ export function HospitalServicesCarousel({ services }: { services: HospitalServi
         <button type="button" aria-label="Services suivants" aria-controls={listId} disabled={edges.end} onClick={() => scroll(1)}>→</button>
       </div>
     </div>
+    {shown.length === 0 && <p className="my-3">Aucun service trouvé. Modifiez la recherche ou choisissez un autre pôle.</p>}
     <ul ref={list} id={listId} className="hospital-featured-grid" aria-label="Services de l’hôpital">
       {shown.map(({ slug, name, image, poleName }) => (
         <li key={slug}>

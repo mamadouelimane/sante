@@ -59,7 +59,7 @@ export default async function Page() {
             <p className="hero-lead">Nous soignons chaque patient du premier rendez-vous jusqu&apos;au retour chez soi, avec un dossier unique partagé par toute l&apos;équipe.</p>
             <div className="hero-actions">
               <Link href="/premier-rendez-vous" className="btn service-primary">Prendre rendez-vous</Link>
-              <Link href="#poles" className="btn service-secondary">Trouver un service</Link>
+              <Link href="#featured-services" className="btn service-secondary">Trouver un service</Link>
               <Link href="/premier-rendez-vous#preparer-visite" className="btn service-secondary">Préparer ma visite</Link>
             </div>
             <p className="hero-facts"><strong>{services.length} services</strong> répartis en <strong>8 pôles</strong>, <strong>29 unités</strong> d&apos;hospitalisation et des urgences ouvertes jour et nuit.</p>
