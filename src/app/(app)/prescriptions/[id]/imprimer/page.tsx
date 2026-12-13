@@ -27,11 +27,11 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   return (
     <div className="mx-auto max-w-3xl">
       <div className="no-print mb-4 flex justify-end"><PrintButton /></div>
-      <article className="print-area rounded-xl border border-line bg-white p-10">
+      <article className="print-area rounded-xl border border-line bg-white p-4 sm:p-10">
         <PrintHeader clinic={staff.clinic} title={`ORDONNANCE N° ${rx.number}`} />
-        <div className="mb-8 flex justify-between text-sm">
+        <div className="mb-8 flex flex-col justify-between gap-2 text-sm sm:flex-row print:flex-row">
           <div><b>{fullName(p)}</b><br />Dossier {p.file_number}{age(p.birth_date) !== null ? ` · ${age(p.birth_date)} ans` : ""}</div>
-          <div className="text-right">Dakar, le {dateFr(rx.created_at)}</div>
+          <div className="sm:text-right print:text-right">Dakar, le {dateFr(rx.created_at)}</div>
         </div>
         <ol className="mb-10 list-decimal space-y-4 pl-6 text-[15px] leading-relaxed">
           {items.map((i, k) => (
@@ -40,19 +40,19 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
           ))}
         </ol>
         {rx.notes && <p className="mb-10 text-sm">{rx.notes}</p>}
-        <div className="flex items-end justify-between gap-6 text-sm">
-          <div className="flex items-center gap-3" data-qr>
-            <div className="h-24 w-24" dangerouslySetInnerHTML={{ __html: qr }} />
-            <div className="text-xs leading-snug text-muted">
+        <div className="flex flex-col items-start justify-between gap-6 text-sm sm:flex-row sm:items-end print:flex-row print:items-end">
+          <div className="flex min-w-0 items-center gap-3" data-qr>
+            <div className="h-24 w-24 shrink-0" dangerouslySetInnerHTML={{ __html: qr }} />
+            <div className="min-w-0 wrap-anywhere text-xs leading-snug text-muted">
               Ordonnance vérifiable<br />Code <b className="font-mono text-ink" data-code>{rx.verification_code}</b><br />
               {url.replace(/^https?:\/\//, "").replace(/\/[^/]+$/, "/…")}<br />Valable jusqu&apos;au {dateFr(until.toISOString())}
             </div>
           </div>
-          <div className="text-right">
+          <div className="sm:text-right print:text-right">
           <div className="font-semibold">{(rx.prescriber as unknown as { full_name: string } | null)?.full_name ?? ""}</div>
           {(rx.prescriber as unknown as { specialty: string | null; order_number: string | null } | null)?.specialty && <div className="text-xs">{(rx.prescriber as unknown as { specialty: string }).specialty}</div>}
           {(rx.prescriber as unknown as { order_number: string | null } | null)?.order_number && <div className="text-xs" data-ordre>N° d&apos;Ordre {(rx.prescriber as unknown as { order_number: string }).order_number}</div>}
-          <div className="mt-16 text-muted">Signature et cachet</div>
+          <div className="mt-5 text-muted sm:mt-16 print:mt-16">Signature et cachet</div>
           </div>
         </div>
       </article>

@@ -110,7 +110,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       <form action={save} className="flex flex-col gap-6">
         {items.map((it) => (
           <Card key={it.id} title={it.test_name}>
-            <table className="w-full text-sm">
+            <div className="responsive-table overflow-x-auto" tabIndex={0} role="region" aria-label={`Résultats · ${it.test_name}`}>
+            <table className="w-full text-sm" data-no-stack>
               <thead className="text-left text-xs uppercase text-muted">
                 <tr><th className="py-2">Paramètre</th><th>Résultat</th><th>Unité</th><th>Valeurs de référence</th><th>Antérieur</th></tr>
               </thead>
@@ -142,6 +143,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 })}
               </tbody>
             </table>
+            </div>
           </Card>
         ))}
         <Card title="Commentaire du biologiste">
