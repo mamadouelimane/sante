@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Badge, Card, Field, Input, Notice, PageHeader, Select } from "@/components/ui";
 import { Submit } from "@/components/submit";
-import { requireRole } from "@/lib/session";
+import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateFr, fullName, timeFr, todayISO } from "@/lib/format";
 import { FRONT } from "@/lib/types";
@@ -55,7 +55,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             {conflicts.map((c) => (
               <li key={c.id} className="flex flex-wrap items-center justify-between gap-2 py-2" data-rdv={c.id}>
                 <span>{dateFr(c.start_at)} {timeFr(c.start_at)} · {c.patient ? fullName(c.patient) : "Patient"} · {name(c.doctor_id)}{!c.patient?.phone && <span className="ml-2"><Badge tone="warn">sans téléphone</Badge></span>}</span>
-                <form action={cancelAndNotify.bind(null, week, c.id)}><Submit variant="secondary" className="px-2 py-1" pendingText="…">Annuler et prévenir</Submit></form>
+                {can(staff, FRONT) && <div className="flex flex-wrap items-center gap-2"><Link className="text-primary underline" href={`/rendez-vous/liste-attente?rendezvous=${c.id}`}>Proposer un report</Link><form action={cancelAndNotify.bind(null, week, c.id)}><Submit variant="secondary" className="px-2 py-1" pendingText="…">Annuler et prévenir</Submit></form></div>}
               </li>))}
           </ul>
         </Card>)}

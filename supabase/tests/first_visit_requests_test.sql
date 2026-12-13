@@ -322,4 +322,70 @@ reset role;
 do $$ begin
   if exists(select 1 from portal_discharge_plans(repeat('e',64))) then raise exception 'Plan retiré encore disponible'; end if;
 end $$;
+
+-- Report pour absence, échec de confirmation et nouvelle proposition.
+insert into appointments(id,clinic_id,patient_id,doctor_id,start_at,end_at,status)
+select slot.id, p.clinic_id, p.id, '0a113170-0000-4000-8000-000000000005',
+  now() + slot.delay, now() + slot.delay + interval '20 minutes', slot.status
+from patients p cross join (values
+  ('0a113170-0000-4000-8000-000000000031'::uuid, interval '10 days', 'prevu'),
+  ('0a113170-0000-4000-8000-000000000032'::uuid, interval '11 days', 'annule'),
+  ('0a113170-0000-4000-8000-000000000033'::uuid, interval '12 days', 'annule')
+) slot(id, delay, status) where p.file_number = 'FIRST-RECETTE';
+
+insert into first_visit_requests(clinic_id,service_label,phone,availability,status,appointment_id,tracking_hash)
+values ('0a113170-0000-4000-8000-000000000001','Neurologie','+221000000031','any','booked',
+  '0a113170-0000-4000-8000-000000000031',repeat('6',64));
+
+insert into doctor_absences(clinic_id,doctor_id,start_date,end_date,reason)
+values ('0a113170-0000-4000-8000-000000000001','0a113170-0000-4000-8000-000000000005',
+  ((now()+interval '10 days') at time zone 'UTC')::date,((now()+interval '10 days') at time zone 'UTC')::date,'Absence fictive');
+
+select set_config('request.jwt.claim.sub','0a113170-0000-4000-8000-000000000004',true);
+
+do $$
+declare
+  original constant uuid := '0a113170-0000-4000-8000-000000000031';
+  blocked constant uuid := '0a113170-0000-4000-8000-000000000032';
+  available constant uuid := '0a113170-0000-4000-8000-000000000033';
+  entry uuid;
+  initial_offer uuid;
+  next_offer uuid;
+  booked uuid;
+  visit uuid;
+  collision boolean := false;
+begin
+  perform set_appointment_waitlist(original,true);
+  select id into strict entry from appointment_waitlist where appointment_id=original;
+  perform offer_appointment_slot(entry,blocked,'portail');
+  select id into strict initial_offer from portal_appointment_offers(repeat('e',64)) where status='pending';
+  insert into appointments(clinic_id,patient_id,doctor_id,start_at,end_at)
+    select clinic_id,patient_id,doctor_id,start_at,end_at from appointments where id=blocked;
+  if not exists(select 1 from portal_appointment_offers(repeat('e',64)) where id=initial_offer and status='expired') then
+    raise exception 'Créneau occupé encore proposé au patient';
+  end if;
+  begin
+    perform portal_answer_appointment_offer(repeat('e',64),initial_offer,true);
+  exception when raise_exception then
+    if sqlerrm <> 'Ce créneau est déjà occupé' then raise; end if;
+    collision := true;
+  end;
+  if not collision or first_visit_public_status(repeat('6',64)) is distinct from 'booked'
+    or not exists(select 1 from appointments where id=original and status='prevu') then
+    raise exception 'La confirmation échouée a modifié le rendez-vous initial';
+  end if;
+  perform offer_appointment_slot(entry,available,'portail');
+  if not exists(select 1 from appointment_slot_offers where id=initial_offer and status='expired') then
+    raise exception 'La proposition indisponible n’a pas été écartée';
+  end if;
+  select id into strict next_offer from portal_appointment_offers(repeat('e',64)) where status='pending';
+  perform portal_answer_appointment_offer(repeat('e',64),next_offer,true);
+  select replacement_id into strict booked from appointment_reallocations where original_id=available;
+  visit := check_in_appointment(booked);
+  if visit is null or visit is distinct from check_in_appointment(booked)
+     or first_visit_public_status(repeat('6',64)) is distinct from 'arrived'
+     or not exists(select 1 from appointments where id=original and status='annule') then
+    raise exception 'Le report confirmé ne se poursuit pas correctement au guichet';
+  end if;
+end $$;
 rollback;
