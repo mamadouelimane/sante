@@ -58,7 +58,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <PageHeader title="Rendez-vous" subtitle={dayLabel}
-        actions={<><LinkButton variant="secondary" href="/rendez-vous/planning">Planning</LinkButton><LinkButton variant="secondary" href="/rendez-vous/non-honores">Non honorés</LinkButton><LinkButton variant="secondary" href="/rendez-vous/rappels">Rappels SMS</LinkButton>{!showNew && <LinkButton href={`/rendez-vous?${newParams}`}>+ Nouveau rendez-vous</LinkButton>}</>} />
+        actions={<><LinkButton variant="secondary" href="/rendez-vous/liste-attente">Liste d’attente</LinkButton><LinkButton variant="secondary" href="/rendez-vous/planning">Planning</LinkButton><LinkButton variant="secondary" href="/rendez-vous/non-honores">Non honorés</LinkButton><LinkButton variant="secondary" href="/rendez-vous/rappels">Rappels SMS</LinkButton>{!showNew && <LinkButton href={`/rendez-vous?${newParams}`}>+ Nouveau rendez-vous</LinkButton>}</>} />
       {sp.ok && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger">{ERR[sp.erreur] ?? sp.erreur}</Notice>}
 
@@ -142,7 +142,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                 ? <span className="text-sm text-muted">Créneau réattribué</span>
                 : <Link className="text-primary underline" href={`/rendez-vous?date=${date}&creneau=${a.id}`}>Réattribuer</Link>)}
               {a.status === "prevu" && (
-                <div className="flex justify-end gap-1">
+                <div className="flex flex-wrap justify-end gap-1">
+                  {Date.parse(a.start_at) > Date.now() && <Link className="px-2 py-1 text-sm text-primary underline" href={`/rendez-vous/liste-attente?rendezvous=${a.id}`}>Créneau plus tôt</Link>}
                   <form action={setAppointmentStatus.bind(null, a.id, "arrive", date)}><Submit className="px-3 py-1" pendingText="…">Arrivé</Submit></form>
                   <form action={setAppointmentStatus.bind(null, a.id, "absent", date)}><Submit variant="ghost" className="px-2 py-1" pendingText="…">Absent</Submit></form>
                   <form action={setAppointmentStatus.bind(null, a.id, "annule", date)}><Submit variant="ghost" className="px-2 py-1" pendingText="…">Annuler</Submit></form>
