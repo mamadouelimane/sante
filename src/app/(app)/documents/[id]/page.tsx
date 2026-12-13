@@ -38,10 +38,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {sp.ok === "annule" && <Notice tone="warn">Document annulé.</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
 
-      <article className="mx-auto max-w-3xl rounded-xl border border-line bg-white p-8 print:border-0 print:p-0" data-document>
-        <header className="flex items-start justify-between border-b border-line pb-4">
+      <article className="mx-auto max-w-3xl rounded-xl border border-line bg-white p-4 sm:p-8 print:border-0 print:p-0" data-document>
+        <header className="flex flex-col items-start justify-between gap-3 border-b border-line pb-4 sm:flex-row print:flex-row">
           <div><div className="text-lg font-bold">{c.name}</div><div className="text-sm text-muted">{[c.address, c.phone].filter(Boolean).join(" · ")}</div></div>
-          <div className="text-right text-sm"><div>N° {d.number}</div><div>{dateFr(d.issued_at)}</div></div>
+          <div className="text-sm sm:text-right print:text-right"><div>N° {d.number}</div><div>{dateFr(d.issued_at)}</div></div>
         </header>
         {d.cancelled_at && <div className="my-4 rounded-lg border-2 border-danger p-3 text-center font-bold text-danger">DOCUMENT ANNULÉ le {dateTimeFr(d.cancelled_at)} — {d.cancel_reason}</div>}
         <h1 className="my-6 text-center text-xl font-bold uppercase tracking-wide">{d.title}</h1>
@@ -50,12 +50,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         {d.kind === "arret_travail" && <p className="mt-4 font-semibold">Arrêt de travail du {dateFr(d.start_date)} au {dateFr(d.end_date)} inclus, soit {days} jour(s).</p>}
         {d.kind === "certificat_lesions" && <p className="mt-4 font-semibold" data-itt>Incapacité totale de travail (ITT) : {days} jour(s), du {dateFr(d.start_date)} au {dateFr(d.end_date)} inclus, sauf complication.</p>}
         {d.kind === "attestation_hospitalisation" && <p className="mt-4 font-semibold">Hospitalisation du {dateFr(d.start_date)} au {dateFr(d.end_date)}, soit {days} jour(s).</p>}
-        <footer className="mt-10 flex items-end justify-between gap-6">
-          <div className="flex items-center gap-3">
-            <div className="h-24 w-24" dangerouslySetInnerHTML={{ __html: qr }} />
-            <div className="text-xs text-muted">Vérifier l&apos;authenticité :<br /><span className="font-mono">{url}</span><br />Code : <b className="font-mono" data-code>{d.verification_code}</b></div>
+        <footer className="mt-10 flex flex-col items-start justify-between gap-6 sm:flex-row sm:items-end print:flex-row print:items-end">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="h-24 w-24 shrink-0" dangerouslySetInnerHTML={{ __html: qr }} />
+            <div className="min-w-0 wrap-anywhere text-xs text-muted">Vérifier l&apos;authenticité :<br /><span className="font-mono">{url}</span><br />Code : <b className="font-mono" data-code>{d.verification_code}</b></div>
           </div>
-          <div className="text-right text-sm">Fait le {dateFr(d.issued_at)}<br /><b>{d.author_name}</b><div className="mt-10">Signature et cachet</div></div>
+          <div className="text-sm sm:text-right print:text-right">Fait le {dateFr(d.issued_at)}<br /><b>{d.author_name}</b><div className="mt-10">Signature et cachet</div></div>
         </footer>
       </article>
 
