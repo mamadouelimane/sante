@@ -73,6 +73,28 @@ begin
 end $$;
 
 reset role;
+update profiles set role = 'accueil'
+where id = '0a113170-0000-4000-8000-000000000004';
+
+set local role authenticated;
+do $$
+declare
+  appointment uuid;
+  visit uuid;
+begin
+  select a.id into strict appointment
+  from appointments a join patients p on p.id = a.patient_id
+  where p.file_number = 'FIRST-RECETTE' and a.status = 'prevu';
+  visit := check_in_appointment(appointment);
+  if visit is null or visit is distinct from check_in_appointment(appointment)
+     or (select count(*) from opd_visits where appointment_id = appointment) <> 1
+     or not exists (select 1 from opd_visits where id = visit and status = 'attente')
+     or not exists (select 1 from appointments where id = appointment and status = 'arrive') then
+    raise exception 'Accueil du patient ou file d’attente incorrecte';
+  end if;
+end $$;
+
+reset role;
 do $$ begin
   if not exists (select 1 from outbound_messages where to_phone = '+221000000001' and kind = 'confirmation_rdv' and channel = 'whatsapp') then
     raise exception 'Confirmation WhatsApp non préparée';

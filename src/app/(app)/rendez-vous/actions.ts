@@ -31,16 +31,12 @@ export async function createAppointment(f: FormData) {
 }
 
 export async function setAppointmentStatus(id: string, status: "arrive" | "annule" | "absent", date: string) {
-  const staff = await requireRole(FRONT);
+  await requireRole(FRONT);
   const supabase = await createClient();
-  const { data: a, error } = await supabase.from("appointments").update({ status }).eq("id", id)
-    .select("id, patient_id, doctor_id, reason").single();
+  const { error } = status === "arrive"
+    ? await supabase.rpc("check_in_appointment", { p_appointment: id })
+    : await supabase.from("appointments").update({ status }).eq("id", id).select("id").single();
   if (error) redirect(`/rendez-vous?date=${date}&erreur=${encodeURIComponent(error.message)}`);
-  if (status === "arrive") {
-    await supabase.from("opd_visits").insert({
-      clinic_id: staff.clinic_id, patient_id: a.patient_id, doctor_id: a.doctor_id, appointment_id: a.id, reason: a.reason,
-    });
-  }
   revalidatePath("/rendez-vous");
   redirect(`/rendez-vous?date=${date}&ok=${status}`);
 }
