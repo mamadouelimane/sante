@@ -21,7 +21,12 @@ do $$
 declare
   r uuid;
 begin
-  r := submit_first_visit('NEU','Neurologie','+221000000001','morning');
+  r := submit_first_visit('NEU','Neurologie','+221000000001','morning',null,repeat('a',64));
+  if r is null or first_visit_public_status(repeat('a',64)) is distinct from 'pending'
+     or submit_first_visit('NEU','Neurologie','+221000000001','morning',null,repeat('b',64)) is not null
+     or first_visit_public_status(repeat('b',64)) is not null then
+    raise exception 'Référence absente ou réémise pendant un doublon';
+  end if;
   if r is distinct from submit_first_visit('NEU','Neurologie','+221000000001','morning') then
     raise exception 'La demande renvoyée doit rester unique';
   end if;
@@ -41,6 +46,11 @@ reset role;
 set local role anon;
 do $$
 begin
+  begin
+    perform first_visit_public_status(repeat('a',64));
+    raise exception 'Un anonyme peut appeler la fonction de suivi directement';
+  exception when insufficient_privilege then null;
+  end;
   perform id from first_visit_requests;
   raise exception 'Un anonyme peut lire les demandes';
 exception when insufficient_privilege then null;
@@ -73,6 +83,11 @@ begin
 end $$;
 
 reset role;
+do $$ begin
+  if first_visit_public_status(repeat('a',64)) is distinct from 'booked' then
+    raise exception 'Confirmation non reportée dans le suivi public';
+  end if;
+end $$;
 update profiles set role = 'accueil'
 where id = '0a113170-0000-4000-8000-000000000004';
 
@@ -96,6 +111,9 @@ end $$;
 
 reset role;
 do $$ begin
+  if first_visit_public_status(repeat('a',64)) is distinct from 'arrived' then
+    raise exception 'Arrivée non reportée dans le suivi public';
+  end if;
   if not exists (select 1 from outbound_messages where to_phone = '+221000000001' and kind = 'confirmation_rdv' and channel = 'whatsapp') then
     raise exception 'Confirmation WhatsApp non préparée';
   end if;
