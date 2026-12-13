@@ -17,6 +17,8 @@ export function CommandPalette({ screens, actions }: { screens: PaletteScreen[];
   const [sel, setSel] = useState(0);
   const [pending, start] = useTransition();
   const input = useRef<HTMLInputElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const close = () => { setOpen(false); trigger.current?.focus(); };
   const router = useRouter();
 
   useEffect(() => {
@@ -57,29 +59,29 @@ export function CommandPalette({ screens, actions }: { screens: PaletteScreen[];
     if (e.key === "ArrowDown") { e.preventDefault(); setSel((s) => Math.min(s + 1, rows.length - 1)); }
     else if (e.key === "ArrowUp") { e.preventDefault(); setSel((s) => Math.max(s - 1, 0)); }
     else if (e.key === "Enter") { e.preventDefault(); go(rows[sel]); }
-    else if (e.key === "Escape") setOpen(false);
+    else if (e.key === "Escape") close();
   };
 
   let lastGroup = "";
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} aria-label="Rechercher dans Gravity Santé" data-palette-open
+      <button ref={trigger} type="button" onClick={() => setOpen(true)} aria-label="Rechercher dans Gravity Santé" data-palette-open
         className="flex h-10 w-full max-w-xl items-center gap-2.5 rounded-xl border border-line-strong bg-bg px-3 text-sm text-muted transition hover:border-primary/40 hover:bg-surface">
         <Icon name="recherche" size={17} />
         <span className="flex-1 truncate text-left">Rechercher un patient, une action, un écran…</span>
         <kbd className="hidden rounded-md border border-line-strong bg-surface px-1.5 py-0.5 text-[11px] font-semibold text-muted sm:inline">Ctrl K</kbd>
       </button>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/45 px-4 pt-[12vh]" onMouseDown={(e) => { if (e.target === e.currentTarget) setOpen(false); }}>
-          <div role="dialog" aria-modal="true" aria-label="Recherche universelle" className="w-full max-w-2xl overflow-hidden rounded-2xl bg-surface shadow-[0_24px_60px_rgba(10,25,20,.35)]" data-palette>
-            <div className="flex items-center gap-3 border-b border-line px-5 py-4">
+        <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-ink/45 px-2 pt-[max(1rem,env(safe-area-inset-top))] sm:px-4 sm:pt-[min(12dvh,6rem)]" onMouseDown={(e) => { if (e.target === e.currentTarget) close(); }}>
+          <div role="dialog" aria-modal="true" aria-label="Recherche universelle" onKeyDown={(event) => { if (event.key === "Escape") close(); }} className="w-full min-w-0 max-w-2xl overflow-hidden rounded-2xl bg-surface shadow-[0_24px_60px_rgba(10,25,20,.35)]" data-palette>
+            <div className="flex items-center gap-2 border-b border-line px-3 py-2 sm:gap-3 sm:px-5 sm:py-4">
               <Icon name="recherche" size={20} className="text-muted" />
               <input ref={input} value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={onKey} aria-label="Rechercher" role="combobox" aria-expanded="true" aria-controls="palette-list"
-                placeholder="Nom, n° de dossier, téléphone, ou un écran (lits, caisse…)" className="flex-1 bg-transparent text-lg outline-none placeholder:text-muted/70 focus-visible:outline-none" />
+                placeholder="Nom, n° de dossier, téléphone, ou un écran (lits, caisse…)" className="min-w-0 flex-1 bg-transparent text-base sm:text-lg outline-none placeholder:text-muted/70 focus-visible:outline-none" />
               {pending && <span className="text-xs text-muted">…</span>}
-              <kbd className="rounded-md border border-line-strong px-1.5 py-0.5 text-[11px] font-semibold text-muted">Échap</kbd>
+              <button type="button" aria-label="Fermer la recherche" onClick={close} className="grid size-11 shrink-0 place-items-center rounded-md border border-line-strong text-xl text-muted hover:bg-bg">×</button>
             </div>
-            <ul id="palette-list" role="listbox" className="max-h-[56vh] overflow-y-auto p-2">
+            <ul id="palette-list" role="listbox" className="max-h-[min(56dvh,32rem)] overflow-y-auto overscroll-contain p-2">
               {rows.length === 0 && <li className="px-3 py-8 text-center text-sm text-muted">{q.trim().length >= 2 ? "Aucun résultat." : "Tapez au moins deux lettres."}</li>}
               {rows.map((r, i) => {
                 const head = r.group !== lastGroup ? (lastGroup = r.group) : null;

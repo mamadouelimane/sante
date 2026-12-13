@@ -262,3 +262,19 @@ main :is(p, td, li, dd) a.text-primary:not([class*="rounded"]):not([class*="font
     overscroll-behavior-inline: contain;
   }
 }
+
+@media (max-width: 1023px) {
+  .staff-menu-toggle, .staff-drawer-header button { width: 2.75rem; height: 2.75rem; }
+  .staff-drawer {
+    overscroll-behavior: contain;
+    padding-block: env(safe-area-inset-top) env(safe-area-inset-bottom);
+  }
+  .staff-drawer .staff-nav :is(.staff-nav-link, summary) { min-height: 2.75rem; }
+  .staff-account summary { min-height: 2.75rem; }
+}
+
+@media (max-width: 520px) {
+  .staff-toolbar-context { flex: 1 1 0; max-width: none; }
+  .staff-toolbar-search { margin-inline-start: 0; }
+  .staff-toolbar-search [data-palette-open] { width: 2.75rem; min-height: 2.75rem; justify-content: center; }
+}
