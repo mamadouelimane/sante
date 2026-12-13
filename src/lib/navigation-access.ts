@@ -122,6 +122,7 @@ const pageRoles: Partial<Record<string, readonly Role[]>> = {
   "/salle-attente": ["admin", "accueil", "caisse", "medecin", "infirmier", "direction"],
   "/samu": ["admin", "medecin", "infirmier", "accueil", "direction"],
   "/sante-mentale": ["admin", "medecin", "infirmier"],
+  "/secretariat/agendas": ["admin", "accueil", "medecin", "infirmier", "secretariat"],
   "/secretariat/premieres-visites": ["admin", "secretariat", "accueil"],
   "/secretariat": ["admin", "direction", "medecin", "secretariat"],
   "/securite": ["admin", "direction"],

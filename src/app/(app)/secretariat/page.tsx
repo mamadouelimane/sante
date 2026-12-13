@@ -221,6 +221,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           <form className="flex items-center gap-2"><input type="hidden" name="vue" value={vue} />
             <select name="service" defaultValue={dept.id} className="h-10 rounded-[10px] border border-line-strong bg-surface px-3 text-sm" aria-label="Service">{depts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
             <button className="h-10 rounded-[10px] border border-line-strong bg-surface px-3 text-sm font-semibold">Changer</button></form>) : undefined} />
+      {can(staff, ["admin", "medecin", "secretariat"]) && <div className="mb-4"><LinkButton variant="secondary" href="/secretariat/agendas">Agenda hebdomadaire</LinkButton></div>}
       {can(staff, ["admin", "secretariat"]) && <div className="mb-4"><LinkButton href="/secretariat/premieres-visites">Premières visites · Demandes de rappel</LinkButton></div>}
       {sp.ok && OK[sp.ok] && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
