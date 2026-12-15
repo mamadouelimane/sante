@@ -52,7 +52,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <PageHeader title="Sécurité et conformité" subtitle="Traçabilité des accès, double authentification, accès d'urgence (loi 2008-12, recommandations de la CDP)"
-        actions={<><LinkButton href="/securite/preuves">Preuves de sécurité</LinkButton><LinkButton variant="secondary" href="/securite/conformite">Protection des données</LinkButton><LinkButton variant="secondary" href="/securite/registre">Registre d&apos;intégrité des dossiers</LinkButton>{admin && <LinkButton prefetch={false} variant="secondary" href="/parametres/export">Exporter toutes les données</LinkButton>}</>} />
+        actions={<><LinkButton variant="secondary" href="/protection-donnees">Tableau de bord</LinkButton><LinkButton variant="secondary" href="/securite/habilitations">Revue des habilitations</LinkButton><LinkButton variant="secondary" href="/securite/cles">Clés</LinkButton><LinkButton href="/securite/preuves">Preuves de sécurité</LinkButton><LinkButton variant="secondary" href="/securite/conformite">Protection des données</LinkButton><LinkButton variant="secondary" href="/securite/registre">Registre d&apos;intégrité des dossiers</LinkButton>{admin && <LinkButton prefetch={false} variant="secondary" href="/parametres/export">Exporter toutes les données</LinkButton>}</>} />
       {sp.ok && <Notice tone="ok">Enregistré.</Notice>}
       {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
       <div className="mb-6 grid gap-4 sm:grid-cols-4">

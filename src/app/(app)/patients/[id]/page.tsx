@@ -34,6 +34,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     notFound();
   }
   await logAccess(id, "dossier");
+  const { data: rec } = await supabase.from("patient_record_archives").select("status, archived_at, retention_until, legal_hold").eq("patient_id", id).maybeSingle();
   const { data: death } = p.deceased_at ? await supabase.from("death_certificates").select("id, number").eq("patient_id", id).maybeSingle() : { data: null };
   const accessLog = can(staff, ["admin", "direction"])
     ? (await supabase.from("access_log").select("id, at, resource, emergency, reason, user:profiles!access_log_user_fk(full_name)").eq("patient_id", id).order("at", { ascending: false }).limit(15)).data ?? []
@@ -109,6 +110,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const fact = (k: string, v: React.ReactNode) => <div className="flex justify-between gap-3 py-1.5"><dt className="text-muted">{k}</dt><dd className="text-right font-medium">{v}</dd></div>;
   return (
     <>
+      {rec?.status === "archive" && <p className="mb-3 rounded-[10px] border border-line bg-bg px-3 py-2 text-sm" data-dossier-archive>Dossier archivé le {new Date(rec.archived_at).toLocaleDateString("fr-FR")}{rec.retention_until ? ` · conservé jusqu'au ${new Date(rec.retention_until).toLocaleDateString("fr-FR")}` : ""}{rec.legal_hold ? " · sous gel" : ""}. Il reste consultable et sera réactivé automatiquement au prochain passage du patient.</p>}
       {p.deceased_at && <p className="mb-3 rounded-[10px] bg-ink px-3 py-2 text-sm text-white" data-decede>Patient décédé le {new Date(p.deceased_at).toLocaleDateString("fr-FR")}{death ? <> · <Link className="underline" href={`/deces/${death.id}`}>certificat n° {death.number}</Link></> : null}</p>}
       <div className="grid gap-6 xl:grid-cols-[300px_minmax(0,1fr)]">
         <aside className="flex h-fit flex-col gap-4 xl:sticky xl:top-24" aria-label="Identité et alertes du patient" data-patient-panel>

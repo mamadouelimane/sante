@@ -46,3 +46,12 @@ test("les espaces attribués respectent les rôles effectifs", () => {
   assert.deepEqual(workspacesFor("caisse", ["laboratoire"], ["labo"]).map(({ key }) => key), ["laboratoire"]);
   assert.equal(canNavigate({ role: "caisse", extra_roles: ["direction"] }, "/caisse/supervision"), true);
 });
+
+test("la protection des données reste réservée à l’administration, à la direction et aux archives", () => {
+  assert.equal(canNavigate({ role: "admin" }, "/protection-donnees"), true);
+  assert.equal(canNavigate({ role: "archives" }, "/protection-donnees"), true);
+  assert.equal(canNavigate({ role: "caisse" }, "/protection-donnees"), false);
+  assert.equal(canNavigate({ role: "archives" }, "/archives/dossiers-patients"), true);
+  assert.equal(canNavigate({ role: "medecin" }, "/archives/dossiers-patients"), false);
+  assert.equal(canNavigate({ role: "direction" }, "/parametres/sauvegardes/copies"), false);
+});
