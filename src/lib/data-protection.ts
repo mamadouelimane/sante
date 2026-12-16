@@ -1,6 +1,6 @@
 // Protection des données : libellés partagés (archivage des dossiers, copies de sauvegarde, revue des habilitations).
 export const RECORD_REASON: Record<string, string> = { inactivite: "Inactivité", deces: "Décès", manuel: "Archivage manuel" };
-export const RECORD_EVENT: Record<string, string> = { archive: "Archivé", reactive: "Réactivé", prolonge: "Conservation prolongée", gel: "Gel (conservation obligatoire)", degel: "Gel levé" };
+export const RECORD_EVENT: Record<string, string> = { archive: "Archivé", reactive: "Réactivé", prolonge: "Conservation prolongée", gel: "Gel (conservation obligatoire)", degel: "Gel levé", export: "Copie du dossier exportée" };
 export const MEDIUM: Record<string, string> = { serveur: "Serveur", disque_externe: "Disque externe", nas: "Stockage réseau (NAS)", nuage: "Nuage", bande: "Bande", cle_usb: "Clé USB", autre: "Autre" };
 export const REVIEW_FLAG: Record<string, { label: string; tone: "danger" | "warn" | "info" }> = {
   jamais_connecte: { label: "Jamais connecté", tone: "warn" }, inactif: { label: "Inactif depuis longtemps", tone: "warn" },

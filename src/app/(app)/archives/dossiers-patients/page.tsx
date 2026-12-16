@@ -79,6 +79,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                       <Field label="Motif *"><Input name="note" placeholder="Suivi d'une maladie chronique, recherche…" /></Field>
                       <Submit variant="secondary">Prolonger</Submit>
                     </form>
+                    <form action="/archives/dossiers-patients/export" method="get" className="flex flex-wrap items-end gap-2">
+                      <input type="hidden" name="patient" value={r.patient_id} />
+                      <Field label="Copie complète du dossier : motif *"><Input name="motif" required placeholder="Demande du patient, transfert…" /></Field>
+                      <button className="rounded-lg border border-line px-3 py-2 text-sm font-semibold">Télécharger (JSON)</button>
+                    </form>
                     {r.legal_hold ? <form action={recordAction.bind(null, r.patient_id, "degel", back)}><Submit variant="ghost">Lever le gel</Submit></form> : (
                       <form action={recordAction.bind(null, r.patient_id, "gel", back)} className="flex flex-wrap items-end gap-2">
                         <Field label="Geler : motif *"><Input name="note" placeholder="Contentieux, enquête, réquisition…" /></Field><Submit variant="secondary">Geler</Submit>
@@ -101,6 +106,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                 <Field label="Motif"><Input name="note" /></Field>
                 <Submit variant="secondary">Archiver ce dossier</Submit>
               </form>
+              <form action="/archives/dossiers-patients/export" method="get" className="mt-4 flex flex-col gap-2" data-export>
+                <Field label="Copie complète d'un dossier (n°)"><Input name="dossier" required /></Field>
+                <Field label="Motif *"><Input name="motif" required placeholder="Demande d'accès du patient, transfert…" /></Field>
+                <button className="rounded-lg border border-line px-3 py-2 text-sm font-semibold">Télécharger le dossier (JSON)</button>
+              </form>
+              <p className="mt-2 text-xs text-muted">Toutes les données du patient, dans un format ouvert ; chaque export est tracé. À remettre de façon sécurisée.</p>
               <p className="mt-2 text-xs text-muted">Un dossier archivé reste consultable ; il est réactivé automatiquement dès que le patient revient (consultation, rendez-vous, urgences, hospitalisation).</p>
             </Card>
           )}

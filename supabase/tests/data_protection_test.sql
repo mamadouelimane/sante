@@ -51,6 +51,17 @@ begin
   if (select status from patient_record_archives where patient_id = old) <> 'reactive'
      or (select count(*) from patient_record_events where patient_id = old and action = 'reactive') <> 1 then raise exception 'Réactivation automatique absente'; end if;
 
+  -- copie complète du dossier : motif obligatoire, toutes les tables du patient, tracée
+  begin
+    perform patient_record_export(rec, '');
+    raise exception 'Export sans motif accepté' using errcode = '23514';
+  exception when raise_exception then
+    if sqlerrm not like 'Motif de l''export obligatoire%' then raise; end if;
+  end;
+  s := patient_record_export(rec, 'Demande du patient');
+  if s->'data'->'patient'->>'id' <> rec::text or jsonb_array_length(s->'data'->'opd_visits') <> 1 then raise exception 'Copie du dossier incomplète : %', s; end if;
+  if not exists (select 1 from patient_record_events where patient_id = rec and action = 'export') then raise exception 'Export non tracé'; end if;
+
   -- copies : règle 3-2-1
   insert into backup_copies(backup_sha256, backup_date, medium, location, offsite, offline) values
     (repeat('a', 64), current_date, 'serveur', 'Serveur', false, false), (repeat('a', 64), current_date, 'disque_externe', 'Coffre', false, true);
@@ -96,6 +107,12 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub', '00316000-0000-4000-8000-000000000003', true);
 do $$ begin
   if (select count(*) from backup_copies) <> 0 or (select count(*) from security_keys) <> 0 then raise exception 'Données de sécurité visibles par la caisse'; end if;
+  begin
+    perform patient_record_export('00316000-0000-4000-8000-000000000011', 'Essai');
+    raise exception 'Export accepté pour la caisse' using errcode = '23514';
+  exception when raise_exception then
+    if sqlerrm <> 'Réservé aux archives et à l''administrateur' then raise; end if;
+  end;
   begin
     perform archive_inactive_records(null);
     raise exception 'Archivage accepté pour la caisse' using errcode = '23514';

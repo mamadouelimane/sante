@@ -37,7 +37,7 @@ create table if not exists patient_record_events (
   id bigserial primary key,
   clinic_id uuid not null references clinics(id) on delete cascade,
   patient_id uuid not null references patients(id) on delete cascade,
-  action text not null check (action in ('archive', 'reactive', 'prolonge', 'gel', 'degel')),
+  action text not null check (action in ('archive', 'reactive', 'prolonge', 'gel', 'degel', 'export')),
   note text,
   by uuid references profiles(id) on delete set null default auth.uid(),
   at timestamptz not null default now()
@@ -136,6 +136,29 @@ do $$ declare t text; begin
     execute format('create trigger patient_record_wakeup after insert on %I for each row execute function patient_record_wakeup()', t);
   end loop;
 end $$;
+
+-- copie complète du dossier d'un patient (droit d'accès, copie du dossier, transfert) : toutes les tables qui le
+-- concernent, en JSON ; réservée aux archives et à l'administrateur, tracée dans le journal des accès et le cycle de vie
+create or replace function patient_record_export(p_patient uuid, p_reason text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare t record; rows jsonb; out jsonb := '{}'; c uuid := (select current_clinic_id());
+begin
+  if not has_role('admin', 'archives') then raise exception 'Réservé aux archives et à l''administrateur'; end if;
+  if not exists (select 1 from patients where id = p_patient and clinic_id = c) then raise exception 'Patient introuvable'; end if;
+  if coalesce(trim(p_reason), '') = '' then raise exception 'Motif de l''export obligatoire (demande du patient, transfert…)'; end if;
+  out := jsonb_build_object('patient', (select to_jsonb(p) from patients p where p.id = p_patient));
+  for t in select c1.table_name from information_schema.columns c1
+           join information_schema.tables tb on tb.table_schema = c1.table_schema and tb.table_name = c1.table_name and tb.table_type = 'BASE TABLE'
+           join information_schema.columns c2 on c2.table_schema = c1.table_schema and c2.table_name = c1.table_name and c2.column_name = 'clinic_id'
+           where c1.table_schema = 'public' and c1.column_name = 'patient_id' and c1.table_name not in ('patient_record_events') order by 1 loop
+    execute format('select coalesce(jsonb_agg(to_jsonb(x)), ''[]'') from %I x where x.patient_id = $1 and x.clinic_id = $2', t.table_name) into rows using p_patient, c;
+    if jsonb_array_length(rows) > 0 then out := out || jsonb_build_object(t.table_name, rows); end if;
+  end loop;
+  insert into patient_record_events(clinic_id, patient_id, action, note) values (c, p_patient, 'export', trim(p_reason));
+  return jsonb_build_object('format', 'gravity-sante/dossier-patient', 'version', 1, 'exported_at', now(), 'reason', trim(p_reason), 'data', out);
+end $$;
+revoke execute on function patient_record_export(uuid, text) from public, anon;
+grant execute on function patient_record_export(uuid, text) to authenticated;
 
 -- ================================================================ sauvegardes : copies et règle 3-2-1
 create table if not exists backup_copies (
