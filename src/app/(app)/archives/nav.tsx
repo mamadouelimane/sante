@@ -2,7 +2,7 @@ import Link from "next/link";
 import { cx } from "@/components/ui";
 
 export function ArchivesNav({ current, archivist }: { current: string; archivist: boolean }) {
-  const tabs: [string, string][] = [["/archives", "Recherche"], ["/archives/versements", "Versements"], ["/archives/prets", "Prêts de dossiers"],
+  const tabs: [string, string][] = [["/archives", "Recherche"], ["/archives/dossiers-patients", "Dossiers patients"], ["/archives/versements", "Versements"], ["/archives/prets", "Prêts de dossiers"],
     ...(archivist ? [["/archives/electronique", "Archivage électronique"], ["/archives/eliminations", "Éliminations"], ["/archives/referentiel", "Plan de classement"]] as [string, string][] : [])];
   return (
     <div className="mb-6 flex gap-1 overflow-x-auto border-b border-line print:hidden">

@@ -575,7 +575,7 @@ export async function seedDemo(opts) {
   log(`modules des lots 158 à 182 : ${await q(db.rpc("seed_demo_recent", { p_clinic: clinic }), "modules récents (2)")}`);
   await q(db.rpc("seed_demo_services", { p_clinic: clinic }), "tarifs et unités des nouveaux services");
   for (const f of ["seed_demo_maintenance", "seed_demo_regulatory", "seed_demo_energy", "seed_demo_rounds", "seed_demo_vigilance", "seed_demo_laundry", "seed_demo_kitchen", "seed_demo_waste", "seed_demo_porter"]) await q(db.rpc(f, { p_clinic: clinic }), `services techniques (${f})`);
-  for (const f of ["seed_demo_companions", "seed_demo_credentials", "seed_demo_time", "seed_demo_hr_more", "seed_demo_quality_more", "seed_demo_crisis", "seed_demo_security", "seed_demo_tension", "seed_demo_fleet", "seed_demo_real_estate", "seed_demo_contracts", "seed_demo_imaging_more", "seed_demo_echo_blood_eye", "seed_demo_care_programs"]) await q(db.rpc(f, { p_clinic: clinic }), `gestion de l'établissement (${f})`);
+  for (const f of ["seed_demo_companions", "seed_demo_credentials", "seed_demo_time", "seed_demo_hr_more", "seed_demo_quality_more", "seed_demo_crisis", "seed_demo_security", "seed_demo_tension", "seed_demo_fleet", "seed_demo_real_estate", "seed_demo_contracts", "seed_demo_imaging_more", "seed_demo_echo_blood_eye", "seed_demo_care_programs", "seed_demo_data_protection"]) await q(db.rpc(f, { p_clinic: clinic }), `gestion de l'établissement (${f})`);
   await q(db.rpc("prepare_demo_day", { p_clinic: clinic, p_force: false }), "journée de démonstration");
   const teams = await seedDemoTeams(db, clinic, { limit: 500, domain: DOMAIN });
   log(`équipes des services : ${teams.created} agent(s) de démonstration`);

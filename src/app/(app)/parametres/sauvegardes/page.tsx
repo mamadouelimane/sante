@@ -1,4 +1,4 @@
-import { Badge, Card, Notice, PageHeader, Stat, Table, Td } from "@/components/ui";
+import { Badge, Card, LinkButton, Notice, PageHeader, Stat, Table, Td } from "@/components/ui";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr } from "@/lib/format";
@@ -26,7 +26,8 @@ export default async function Page() {
   const b = ageDays(lastBackup?.created_at), t = ageDays(lastTest?.created_at);
   return (
     <>
-      <PageHeader title="Sauvegardes et plan de reprise" subtitle="Archives chiffrées, vérification du contenu et préparation de la reprise" />
+      <PageHeader title="Sauvegardes et plan de reprise" subtitle="Archives chiffrées, vérification du contenu et préparation de la reprise"
+        actions={<><LinkButton variant="secondary" href="/parametres/sauvegardes/copies">Copies (règle 3-2-1)</LinkButton><LinkButton variant="secondary" href="/protection-donnees">Protection des données</LinkButton></>} />
       {(archiveError || separateError || journalError) && <Notice tone="danger">Une partie des preuves de sauvegarde est indisponible.</Notice>}
       {!journalError && (b === null || b > 7) && <Notice tone="danger">{b === null ? "Aucune sauvegarde n'a encore été faite." : `Dernière sauvegarde il y a ${b} jours.`} Faites-en une au moins une fois par semaine.</Notice>}
       {!journalError && (t === null || t > 31) && <Notice tone="warn">{t === null ? "Aucune sauvegarde n'a encore été testée." : `Dernier contrôle d’archive réussi il y a ${t} jours.`} Une sauvegarde non testée n&apos;est pas une sauvegarde : testez-en une chaque mois.</Notice>}
