@@ -130,23 +130,25 @@ export async function payPayRun(id: string, f: FormData) {
 }
 
 export async function addPayItem(slip: string, f: FormData) {
-  const staff = await requireRole(HR);
+  await requireRole(HR);
   const supabase = await createClient();
   const kind = pick(f.get("kind"), ["gain", "gain_exonere", "retenue"], "gain");
   const amount = toInt(f.get("amount")), label = str(f.get("label"));
   if (!label || amount <= 0) redirect(`/rh/paie/bulletin/${slip}?erreur=${msg("Libellé et montant obligatoires.")}`);
-  const { error } = await supabase.from("payslip_items").insert({ clinic_id: staff.clinic_id, payslip_id: slip, kind, label, amount });
+  const { error } = await supabase.rpc("save_payslip_item", {
+    p_slip: slip, p_item: null, p_kind: kind, p_label: label, p_amount: amount,
+  });
   if (error) redirect(`/rh/paie/bulletin/${slip}?erreur=${msg(error.message)}`);
-  await supabase.rpc("recompute_payslip", { p_slip: slip });
   redirect(`/rh/paie/bulletin/${slip}?ok=element`);
 }
 
 export async function removePayItem(slip: string, item: string) {
   await requireRole(HR);
   const supabase = await createClient();
-  const { error } = await supabase.from("payslip_items").delete().eq("id", item);
+  const { error } = await supabase.rpc("save_payslip_item", {
+    p_slip: slip, p_item: item, p_kind: null, p_label: null, p_amount: null,
+  });
   if (error) redirect(`/rh/paie/bulletin/${slip}?erreur=${msg(error.message)}`);
-  await supabase.rpc("recompute_payslip", { p_slip: slip });
   redirect(`/rh/paie/bulletin/${slip}?ok=element`);
 }
 
