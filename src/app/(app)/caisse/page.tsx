@@ -4,10 +4,10 @@ import { Submit } from "@/components/submit";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr, fcfa, fullName, timeFr } from "@/lib/format";
-import { PAY_METHOD, PAY_METHOD_ALL } from "@/lib/labels";
+import { PAY_METHOD_ALL } from "@/lib/labels";
 import { closeSession, openSession } from "./actions";
 
-const EXTRA: Record<string, string> = { avances_especes: "Avances (espèces)", remboursements_especes: "Remboursements d'avances", ventes_comptoir_especes: "Ventes pharmacie (espèces)" };
+const EXTRA: Record<string, string> = { avances_especes: "Avances (espèces)", remboursements_especes: "Remboursements d'avances", ventes_comptoir_especes: "Ventes pharmacie (espèces)", remises_coffre: "Remises au coffre" };
 
 export const metadata = { title: "Caisse" };
 
@@ -17,18 +17,17 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const supabase = await createClient();
   const cashier = can(staff, ["admin", "accueil", "caisse"]);
   const { data: open } = await supabase.from("cash_sessions").select("*").eq("cashier_id", staff.id).is("closed_at", null).maybeSingle();
-  const [{ data: pays }, { data: history }] = await Promise.all([
+  const [{ data: pays }, { data: history }, { data: expected }] = await Promise.all([
     open ? supabase.from("payments").select("id, amount, method, reference, paid_at, invoice:invoices(id, number, patient:patients(first_name, last_name))").eq("session_id", open.id).order("paid_at", { ascending: false })
       : Promise.resolve({ data: [] }),
     supabase.from("cash_sessions").select("id, opened_at, closed_at, opening_float, expected_cash, counted_cash, difference, totals, notes, auto_opened, cashier:profiles(full_name)")
       .not("closed_at", "is", null).order("closed_at", { ascending: false }).limit(30),
+    open ? supabase.rpc("my_cash_session_expected", { p_session: open.id }) : Promise.resolve({ data: null }),
   ]);
   type P = { id: string; amount: number; method: string; reference: string | null; paid_at: string; invoice: { id: string; number: number; patient: { first_name: string; last_name: string } | null } | null };
   const list = (pays ?? []) as unknown as P[];
   const by = (m: string) => list.filter((p) => p.method === m).reduce((s, p) => s + p.amount, 0);
-  const { data: drops } = open ? await supabase.from("cash_drops").select("amount").eq("session_id", open.id) : { data: [] };
-  const dropped = (drops ?? []).reduce((t, d) => t + (d.amount as number), 0);
-  const expected = (open?.opening_float ?? 0) + by("especes") - dropped;
+  const expectedLabel = expected == null ? "Indisponible" : fcfa(Number(expected));
 
   return (
     <>
@@ -52,7 +51,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             <Stat label="Wave" value={fcfa(by("wave"))} />
             <Stat label="Orange Money" value={fcfa(by("orange_money"))} />
             <Stat label="Carte et autres" value={fcfa(by("carte") + by("autre") + by("assurance"))} />
-            <Stat label="Espèces attendues en caisse" value={fcfa(expected)} hint={dropped ? `dont ${fcfa(dropped)} déjà remis au coffre déduits` : undefined} />
+            <Stat label="Espèces attendues en caisse" value={expectedLabel} />
           </div>
           <div className="grid gap-6 lg:grid-cols-3">
             <div className="lg:col-span-2">
@@ -69,7 +68,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             </div>
             <Card title="Clôturer ma caisse" className="h-fit">
               <form action={closeSession} className="flex flex-col gap-3">
-                <Field label="Espèces comptées (FCFA)" hint={`Attendu : ${fcfa(expected)}`}><Input name="counted" type="number" min={0} required /></Field>
+                <Field label="Espèces comptées (FCFA)" hint={`Attendu : ${expectedLabel}`}><Input name="counted" type="number" min={0} required /></Field>
                 <Field label="Explication en cas d'écart"><Textarea name="notes" className="min-h-16" /></Field>
                 <Submit variant="danger">Clôturer</Submit>
               </form>
@@ -82,7 +81,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       <Table head={["Caissier", "Ouverture", "Clôture", "Encaissé", "Espèces attendues", "Comptées", "Écart", ""]} empty="Aucune caisse clôturée.">
         {(history ?? []).map((h) => {
           const totals = (h.totals ?? {}) as Record<string, number>;
-          const sum = Object.values(totals).reduce((s, v) => s + Number(v), 0);
+          const sum = Object.entries(totals)
+            .filter(([kind]) => kind !== "remboursements_especes" && kind !== "remises_coffre")
+            .reduce((s, [, value]) => s + Number(value), 0);
           return (
             <tr key={h.id}>
               <Td>{(h.cashier as unknown as { full_name: string } | null)?.full_name}</Td>

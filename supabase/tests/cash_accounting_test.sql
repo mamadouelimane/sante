@@ -6,7 +6,7 @@ declare
   accountant uuid := gen_random_uuid();
   administrator uuid := gen_random_uuid();
   patient uuid; inv uuid; second_inv uuid; cancelled uuid;
-  session_id_test uuid; receipt uuid; token uuid := gen_random_uuid(); lines jsonb;
+  session_id_test uuid; receipt uuid; advance_id uuid; token uuid := gen_random_uuid(); lines jsonb;
 begin
   insert into clinics(id,name) values(c,'Recette caisse');
   insert into auth.users(id,email) values
@@ -39,14 +39,23 @@ begin
   end;
   perform collect_patient_invoices(patient,gen_random_uuid(),'carte',null,
     jsonb_build_array(jsonb_build_object('invoice_id',inv,'amount',2500)));
+  advance_id := receive_deposit(patient,'provision',700,'especes','Recette avance',null,null);
+  perform refund_deposit(advance_id,200,'especes','Recette remboursement');
 
   perform set_config('request.jwt.claim.sub',administrator::text,true);
   perform cash_drop(session_id_test,500,'Remise fictive au coffre');
+  if my_cash_session_expected(session_id_test) is not null then
+    raise exception 'Le montant de la caisse personnelle est visible depuis un autre compte';
+  end if;
   perform set_config('request.jwt.claim.sub',cashier::text,true);
-  if close_cash_session(5000,null) is distinct from session_id_test then
+  if my_cash_session_expected(session_id_test) is distinct from 5500 then
+    raise exception 'Le montant affiché doit intégrer la provision, le remboursement et la remise au coffre';
+  end if;
+  if close_cash_session(5500,null) is distinct from session_id_test then
     raise exception 'Session incorrecte à la clôture';
   end if;
-  if not exists(select from cash_sessions where id=session_id_test and expected_cash=5000 and difference=0)
+  if my_cash_session_expected(session_id_test) is not null
+     or not exists(select from cash_sessions where id=session_id_test and expected_cash=5500 and difference=0)
      or (select count(*) from payments where session_id=session_id_test) <> 3 then
     raise exception 'Clôture de caisse ou nombre de paiements incorrect';
   end if;
