@@ -25,14 +25,20 @@ export async function createInvoice(f: FormData) {
         ...(l.kind !== "autre" && Number.isFinite(Number(l.base_price)) && l.base_price != null ? { base_price: Math.max(0, Math.floor(Number(l.base_price))) } : {}),
       }));
   } catch { lines = []; }
-  if (!patient || lines.length === 0) redirect(`/factures/nouvelle?patient=${patient ?? ""}&erreur=lignes`);
+  const labOrder = str(f.get("lab_order_id"));
+  const imagingOrder = str(f.get("imaging_order_id"));
+  const retry = (message: string) => `/factures/nouvelle?${new URLSearchParams({
+    patient: patient ?? "", ...(labOrder ? { labo: labOrder } : {}),
+    ...(imagingOrder ? { imagerie: imagingOrder } : {}), erreur: message,
+  })}`;
+  if (!patient || lines.length === 0) redirect(retry("lignes"));
 
   const { data: inv, error } = await supabase.from("invoices").insert({
     clinic_id: staff.clinic_id, patient_id: patient, created_by: staff.id,
     discount: Math.max(0, toInt(f.get("discount"))),
-    visit_id: str(f.get("visit_id")), lab_order_id: str(f.get("lab_order_id")), imaging_order_id: str(f.get("imaging_order_id")),
+    visit_id: str(f.get("visit_id")), lab_order_id: labOrder, imaging_order_id: imagingOrder,
   }).select("id").single();
-  if (error) redirect(`/factures/nouvelle?patient=${patient}&erreur=${encodeURIComponent(error.message)}`);
+  if (error) redirect(retry(error.message));
 
   const { error: e2 } = await supabase.from("invoice_items").insert(lines.map((l) => ({ ...l, invoice_id: inv.id, clinic_id: staff.clinic_id })));
   if (e2) redirect(`/factures/${inv.id}?erreur=${encodeURIComponent(e2.message)}`);

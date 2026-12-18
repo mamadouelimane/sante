@@ -44,19 +44,16 @@ export async function saveResults(id: string, f: FormData) {
   }
   if (refusal) {
     // les valeurs saisies ne sont pas perdues : enregistrées sans validation
-    const { error } = await supabase.from("lab_results").upsert({ order_id: id, clinic_id: staff.clinic_id, results, comment });
-    if (!error) await supabase.from("lab_orders").update({ status: "resultats" }).eq("id", id);
+    const { error } = await supabase.rpc("save_lab_order_result", {
+      p_order: id, p_results: results, p_comment: comment, p_mode: "draft",
+    });
     redirect(`/labo/${id}?erreur=${encodeURIComponent(error?.message ?? refusal)}`);
   }
-  const { error } = await supabase.from("lab_results").upsert({
-    order_id: id, clinic_id: staff.clinic_id, results, comment: ((comment ?? "") + override).trim() || null,
-    ...(validate ? { validated_by: staff.id, validated_at: new Date().toISOString() } : {}),
+  const { data: st, error } = await supabase.rpc("save_lab_order_result", {
+    p_order: id, p_results: results, p_comment: ((comment ?? "") + override).trim() || null,
+    p_mode: validate ? "bio" : mode === "tech" ? "tech" : "save",
   });
   if (error) redirect(`/labo/${id}?erreur=${encodeURIComponent(error.message)}`);
-  await supabase.from("lab_orders").update({ status: validate ? "validee" : "resultats" }).eq("id", id);
-  // résultats structurés : valeurs de référence selon l'âge et le sexe, delta check, réflexes, validation automatique
-  const { data: st, error: stErr } = await supabase.rpc("lab_structure", { p_order: id, p_mode: validate ? "bio" : mode === "tech" ? "tech" : "save" });
-  if (stErr) redirect(`/labo/${id}?erreur=${encodeURIComponent(stErr.message)}`);
   const s = (st ?? {}) as { auto?: boolean; reflexes?: string[] };
   const extra = s.reflexes?.length ? `&reflexe=${encodeURIComponent(s.reflexes.join(", "))}` : "";
   if (s.auto) { revalidatePath(`/labo/${id}`); redirect(`/labo/${id}?ok=auto${extra}`); }
@@ -71,7 +68,7 @@ export async function saveResults(id: string, f: FormData) {
     if (crit.length) await supabase.rpc("notify_critical", { p_order: id, p_text: crit.join(" ; ") });
   }
   revalidatePath(`/labo/${id}`);
-  redirect(`/labo/${id}?ok=${validate ? "valide" : mode === "tech" ? "technique" : "enregistre"}${extra}`);
+  redirect(`/labo/${id}?ok=${validate && !s.reflexes?.length ? "valide" : mode === "tech" ? "technique" : "enregistre"}${extra}`);
 }
 
 export async function cancelOrder(id: string) {
