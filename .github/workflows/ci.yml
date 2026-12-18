@@ -87,6 +87,8 @@ jobs:
         run: PGPASSWORD=ci psql -h localhost -U postgres -d app -v ON_ERROR_STOP=1 -f supabase/tests/payroll_staff_test.sql
       - name: Recette des résultats de laboratoire et de la facturation des examens
         run: PGPASSWORD=ci psql -h localhost -U postgres -d app -v ON_ERROR_STOP=1 -f supabase/tests/diagnostic_billing_test.sql
+      - name: Recette de la délivrance, du stock et de la facturation en pharmacie
+        run: PGPASSWORD=ci psql -h localhost -U postgres -d app -v ON_ERROR_STOP=1 -f supabase/tests/pharmacy_dispensing_test.sql
       - name: Contrôles des moteurs de calcul
         run: |
           q() { PGPASSWORD=ci psql -h localhost -U postgres -d app -At -v ON_ERROR_STOP=1 -c "$1"; }

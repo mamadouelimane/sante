@@ -143,19 +143,11 @@ export async function billStay(admissionId: string) {
 
 /** Facture les médicaments délivrés d'une ordonnance (ambulatoire). */
 export async function billPrescription(rxId: string) {
-  const staff = await requireRole(BILLING);
+  await requireRole(BILLING);
   const supabase = await createClient();
-  const { data: rx } = await supabase.from("prescriptions").select("id, patient_id, number, items:prescription_items(id, dispensed, drug:drugs(dci, form, strength, price))").eq("id", rxId).single();
-  if (!rx) redirect(`/prescriptions/${rxId}?erreur=${enc("Ordonnance introuvable.")}`);
-  const items = rx.items as unknown as { id: string; dispensed: number; drug: { dci: string; form: string; strength: string | null; price: number } }[];
-  const billed = await billedQty(supabase, items.map((i) => i.id));
-  const lines: Line[] = items.filter((i) => i.dispensed - (billed.get(i.id) ?? 0) > 0).map((i) => ({
-    kind: "medicament", ref_id: i.id, label: `${i.drug.dci} ${i.drug.form} ${i.drug.strength ?? ""}`.trim(), quantity: i.dispensed - (billed.get(i.id) ?? 0), unit_price: i.drug.price,
-  }));
-  if (!lines.length) redirect(`/prescriptions/${rxId}?erreur=${enc("Rien à facturer : aucun médicament délivré non facturé.")}`);
-  const r = await insertInvoice(supabase, staff.id, staff.clinic_id, rx.patient_id, lines, { prescription_id: rxId });
-  if (r.error) redirect(`/prescriptions/${rxId}?erreur=${enc(r.error)}`);
-  redirect(`/factures/${r.id}?ok=creee`);
+  const { data, error } = await supabase.rpc("bill_dispensed_prescription", { p_rx: rxId });
+  if (error) redirect(`/prescriptions/${rxId}?erreur=${enc(error.message)}`);
+  redirect(`/factures/${data}?ok=creee`);
 }
 
 /** Retire ou rétablit la prise en charge d'une facture tant qu'elle n'est pas transmise. */

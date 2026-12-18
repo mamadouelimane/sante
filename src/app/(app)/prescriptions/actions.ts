@@ -86,9 +86,9 @@ export async function createPrescription(f: FormData) {
 export async function cancelPrescription(id: string) {
   await requireRole(["admin", "medecin"]);
   const supabase = await createClient();
-  const { data } = await supabase.from("prescriptions").select("status").eq("id", id).single();
-  if (data?.status !== "a_dispenser") redirect(`/prescriptions/${id}?erreur=${enc("Une ordonnance déjà (partiellement) délivrée ne peut plus être annulée.")}`);
-  await supabase.from("prescriptions").update({ status: "annulee" }).eq("id", id);
+  const { data, error } = await supabase.from("prescriptions").update({ status: "annulee" })
+    .eq("id", id).eq("status", "a_dispenser").select("id").maybeSingle();
+  if (error || !data) redirect(`/prescriptions/${id}?erreur=${enc(error?.message ?? "Cette ordonnance ne peut plus être annulée.")}`);
   revalidatePath("/pharmacie");
   redirect(`/prescriptions/${id}?ok=annulee`);
 }
@@ -96,17 +96,23 @@ export async function cancelPrescription(id: string) {
 export async function dispense(id: string, f: FormData) {
   await requireRole(["admin", "pharmacie"]);
   const supabase = await createClient();
-  let n = 0;
+  const lines: { item: string; quantity: number; expected: number }[] = [];
   for (const [k, v] of f.entries()) {
     if (!k.startsWith("qty_")) continue;
-    const q = parseInt(String(v), 10);
-    if (!(q > 0)) continue;
-    const { error } = await supabase.rpc("dispense_item", { p_item: k.slice(4), p_qty: q });
-    if (error) redirect(`/prescriptions/${id}?erreur=${enc(error.message)}`);
-    n += q;
+    const item = k.slice(4);
+    const raw = String(v).trim();
+    if (!raw || raw === "0") continue;
+    const expected = String(f.get(`expected_${item}`) ?? "");
+    if (!/^\d+$/.test(raw) || Number(raw) > 2147483647 || !/^\d+$/.test(expected) || Number(expected) > 2147483647) {
+      redirect(`/prescriptions/${id}?erreur=${enc("Vérifiez les quantités entières et rechargez l’ordonnance.")}`);
+    }
+    lines.push({ item, quantity: Number(raw), expected: Number(expected) });
   }
+  if (!lines.length) redirect(`/prescriptions/${id}?ok=rien`);
+  const { error } = await supabase.rpc("dispense_prescription", { p_rx: id, p_lines: lines });
+  if (error) redirect(`/prescriptions/${id}?erreur=${enc(error.message)}`);
   revalidatePath("/pharmacie");
-  redirect(`/prescriptions/${id}?ok=${n ? "delivre" : "rien"}`);
+  redirect(`/prescriptions/${id}?ok=delivre`);
 }
 
 export async function deleteTemplate(id: string) {
