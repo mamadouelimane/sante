@@ -33,7 +33,7 @@ export function InvoiceForm({ catalog, initial, coverage }: { catalog: CatalogIt
     <div className="flex flex-col gap-5">
       <input type="hidden" name="lines" value={JSON.stringify(lines)} />
       <div className="flex flex-wrap gap-2">
-        <Select value={pick} onChange={(e) => setPick(e.target.value)} className="min-w-64 flex-1">
+        <Select aria-label="Prestation à facturer" value={pick} onChange={(e) => setPick(e.target.value)} className="flex-1 basis-48">
           <option value="">Ligne libre…</option>
           {Object.entries(GROUP).map(([k, g]) => {
             const items = catalog.filter((c) => c.kind === k);
@@ -48,7 +48,7 @@ export function InvoiceForm({ catalog, initial, coverage }: { catalog: CatalogIt
       </div>
 
       <div className="overflow-x-auto rounded-lg border border-line">
-        <table className="w-full text-sm">
+        <table className="w-full text-sm" data-stack>
           <thead className="bg-bg/60 text-left text-xs uppercase text-muted">
             <tr><th className="px-3 py-2">Désignation</th><th className="px-3 py-2 w-20">Qté</th><th className="px-3 py-2 w-36">Prix unitaire</th><th className="px-3 py-2 w-32 text-right">Montant</th><th className="w-10"></th></tr>
           </thead>
@@ -56,11 +56,11 @@ export function InvoiceForm({ catalog, initial, coverage }: { catalog: CatalogIt
             {lines.length === 0 && <tr><td colSpan={5} className="px-3 py-6 text-center text-muted">Ajoutez au moins une ligne.</td></tr>}
             {lines.map((l, i) => (
               <tr key={i}>
-                <td className="px-3 py-2"><Input value={l.label} onChange={(e) => set(i, { label: e.target.value })} required /></td>
-                <td className="px-3 py-2"><Input type="number" min={1} value={l.quantity} onChange={(e) => set(i, { quantity: Math.max(1, parseInt(e.target.value) || 1) })} /></td>
-                <td className="px-3 py-2"><Input type="number" min={0} step={50} value={l.unit_price} onChange={(e) => set(i, { unit_price: Math.max(0, parseInt(e.target.value) || 0) })} /></td>
-                <td className="px-3 py-2 text-right tabular-nums">{fcfa(l.quantity * l.unit_price)}</td>
-                <td className="px-2"><button type="button" aria-label="Supprimer la ligne" className="text-danger" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>✕</button></td>
+                <td className="px-3 py-2"><Input aria-label="Désignation" value={l.label} onChange={(e) => set(i, { label: e.target.value })} required /></td>
+                <td className="px-3 py-2" data-label="Quantité"><Input aria-label="Quantité" className="max-sm:w-24" type="number" min={1} value={l.quantity} onChange={(e) => set(i, { quantity: Math.max(1, parseInt(e.target.value) || 1) })} /></td>
+                <td className="px-3 py-2" data-label="Prix unitaire"><Input aria-label="Prix unitaire en FCFA" className="max-sm:w-24" type="number" min={0} step={50} value={l.unit_price} onChange={(e) => set(i, { unit_price: Math.max(0, parseInt(e.target.value) || 0) })} /></td>
+                <td className="px-3 py-2 text-right tabular-nums" data-label="Montant">{fcfa(l.quantity * l.unit_price)}</td>
+                <td className="px-2"><button type="button" aria-label="Supprimer la ligne" className="min-h-10 min-w-10 text-danger" onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))}>✕</button></td>
               </tr>
             ))}
           </tbody>
