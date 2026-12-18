@@ -41,6 +41,26 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     );
   }
 
+  if (sp.labo || sp.imagerie) {
+    const { data: existing, error } = await supabase.rpc("existing_diagnostic_invoice", {
+      p_patient: sp.patient, p_lab: sp.labo || null, p_imaging: sp.imagerie || null,
+    });
+    if (error || existing) {
+      return (
+        <>
+          <PageHeader title="Facturation de l’examen" />
+          {error ? <Notice tone="danger">{error.message}</Notice> : (
+            <Notice tone="info">
+              Un examen de cette demande figure déjà sur une facture.{" "}
+              <Link className="font-semibold underline" href={`/factures/${existing}`}>Ouvrir la facture existante</Link>
+            </Notice>
+          )}
+          <Link className="mt-4 inline-block text-primary underline" href={`/factures/a-facturer?patient=${sp.patient}`}>Voir les actes restant à facturer</Link>
+        </>
+      );
+    }
+  }
+
   const [{ data: patient }, { data: services }, { data: packages }, { data: tests }, { data: doctors }, { data: visit }] = await Promise.all([
     supabase.from("patients").select("id, first_name, last_name, file_number, insurance, birth_date, payer_id, coverage_rate, rights_until, tariff_category_id, payer:payers(name, active, kind)").eq("id", sp.patient).single(),
     supabase.from("services").select("id, name, price").eq("active", true).order("name"),
