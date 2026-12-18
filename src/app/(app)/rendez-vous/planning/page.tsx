@@ -9,7 +9,7 @@ import { addAbsence, cancelAndNotify, removeAbsence } from "./actions";
 
 export const dynamic = "force-dynamic";
 const OK: Record<string, string> = { absence: "Absence enregistrée.", supprimee: "Absence supprimée.", reporte: "Rendez-vous annulé, patient prévenu par SMS.", annule_sans_sms: "Rendez-vous annulé (pas de numéro valide : prévenir le patient par téléphone)." };
-const DAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi"];
+const DAYS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"];
 const addDays = (d: string, n: number) => { const x = new Date(`${d}T00:00:00Z`); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
 const monday = (d: string) => { const x = new Date(`${d}T00:00:00Z`); return addDays(d, -((x.getUTCDay() + 6) % 7)); };
 const mins = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
@@ -24,7 +24,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const staff = await requireRole([...FRONT, "direction"]);
   const sp = await searchParams;
   const week = monday(/^\d{4}-\d{2}-\d{2}$/.test(sp.semaine ?? "") ? sp.semaine : todayISO());
-  const days = DAYS.map((_, i) => addDays(week, i)), end = addDays(week, 6);
+  const days = DAYS.map((_, i) => addDays(week, i)), end = addDays(week, DAYS.length);
   const supabase = await createClient();
   const [{ data: doctors }, { data: slots }, { data: abs }, { data: appts }] = await Promise.all([
     supabase.from("profiles").select("id, full_name").eq("role", "medecin").eq("active", true).order("full_name"),
@@ -36,7 +36,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   type Ap = { id: string; doctor_id: string; start_at: string; status: string; patient: { first_name: string; last_name: string; phone: string | null; file_number: string } | null };
   const AP = (appts ?? []) as unknown as Ap[];
   const absentOn = (doc: string, d: string) => A.find((a) => a.doctor_id === doc && d >= a.start_date && d <= a.end_date);
-  // jours JS : 1 = lundi … 6 = samedi ; booking_slots.weekday suit la même convention (0 = dimanche)
+  // booking_slots.weekday suit la convention de Date.getUTCDay(), dimanche = 0.
   const dayIdx = (d: string) => new Date(`${d}T00:00:00Z`).getUTCDay();
   const docs = (doctors ?? []).filter((d) => S.some((s) => s.doctor_id === d.id) || AP.some((a) => a.doctor_id === d.id) || A.some((a) => a.doctor_id === d.id));
   const name = (id: string) => (doctors ?? []).find((d) => d.id === id)?.full_name ?? "Médecin";
@@ -45,7 +45,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const th = "border-b border-line px-2 py-2 text-left text-xs font-semibold text-muted";
   return (
     <>
-      <PageHeader title="Planning des vacations" subtitle={`Semaine du ${dateFr(week)} au ${dateFr(addDays(week, 5))}`}
+      <PageHeader title="Planning des vacations" subtitle={`Semaine du ${dateFr(week)} au ${dateFr(days[days.length - 1])}`}
         actions={<div className="flex gap-3 text-sm"><Link className="text-primary" href={`?semaine=${addDays(week, -7)}`}>← Semaine précédente</Link><Link className="text-primary" href="?">Cette semaine</Link><Link className="text-primary" href={`?semaine=${addDays(week, 7)}`}>Semaine suivante →</Link></div>} />
       {sp.ok && OK[sp.ok] && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
