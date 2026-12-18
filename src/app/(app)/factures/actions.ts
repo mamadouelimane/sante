@@ -67,7 +67,9 @@ export async function cancelInvoice(invoiceId: string, f: FormData) {
   const supabase = await createClient();
   const reason = str(f.get("reason"));
   if (!reason) redirect(`/factures/${invoiceId}?erreur=motif`);
-  await supabase.from("invoices").update({ status: "annulee", cancel_reason: reason }).eq("id", invoiceId);
+  const { data, error } = await supabase.from("invoices")
+    .update({ status: "annulee", cancel_reason: reason }).eq("id", invoiceId).select("id").maybeSingle();
+  if (error || !data) redirect(`/factures/${invoiceId}?erreur=${encodeURIComponent(error?.message ?? "Facture introuvable.")}`);
   revalidatePath(`/factures/${invoiceId}`);
   redirect(`/factures/${invoiceId}?ok=annulee`);
 }
