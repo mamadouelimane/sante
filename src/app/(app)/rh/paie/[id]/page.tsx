@@ -4,7 +4,7 @@ import { Badge, Button, Card, Field, Input, LinkButton, Notice, PageHeader, Stat
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { fcfa, todayISO } from "@/lib/format";
-import { HR, HR_VIEW } from "@/lib/types";
+import { ACCOUNTING_VIEW, HR, HR_VIEW } from "@/lib/types";
 import { PAY_MODE, RUN_STATUS, monthFr } from "@/lib/hr";
 import { HrNav } from "../../nav";
 import { payPayRun, preparePayRun, validatePayRun } from "../../actions";
@@ -27,6 +27,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const byMode = Object.entries(rows.reduce<Record<string, number>>((a, s) => ({ ...a, [s.payment_method ?? "virement"]: (a[s.payment_method ?? "virement"] ?? 0) + Number(s.net) }), {}));
   const tax = rows.reduce((t, s) => t + Number(s.ir) + Number(s.trimf), 0);
   const hr = can(staff, HR);
+  const { data: salaryEntry } = r.status !== "brouillon" && can(staff, ACCOUNTING_VIEW)
+    ? await supabase.from("journal_entries").select("id, number").eq("source_type", "paie").eq("source_id", id).maybeSingle()
+    : { data: null };
   return (
     <>
       <PageHeader title={`Paie de ${monthFr(r.month).toLowerCase()}`} subtitle={`${rows.length} bulletin(s)`}
@@ -41,6 +44,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <Stat label="IR et TRIMF retenus" value={fcfa(tax)} />
         <Stat label="Coût employeur" value={fcfa(r.employer_cost)} />
       </div>
+      {salaryEntry && (
+        <Link className="mb-6 inline-block font-semibold text-primary underline" href={`/comptabilite/ecritures/${salaryEntry.id}`}>
+          Voir l’écriture de salaires {salaryEntry.number}
+        </Link>
+      )}
       {hr && r.status === "brouillon" && (
         <Card className="mb-6" title="Avant validation">
           <p className="mb-3 text-sm text-muted">Vérifiez chaque bulletin et ajoutez les éléments variables du mois. La validation verrouille les bulletins, les rend visibles aux agents et passe l&apos;écriture de salaires en comptabilité, ventilée par service.</p>
