@@ -59,11 +59,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     <>
       {nb.alive && write && <LinkButton variant="secondary" href={`/etat-civil?naissance=${id}`}>Préparer le dossier d’état civil</LinkButton>}
       <PageHeader title={`Nouveau-né de ${mother.first_name} ${mother.last_name}`} subtitle={`Né le ${dateTimeFr(birthTime)} à ${ga} SA · ${nb.sex === "F" ? "fille" : nb.sex === "M" ? "garçon" : "sexe non précisé"} · ${nb.weight_g ? `${nb.weight_g} g` : "poids non noté"}`}
-        actions={<><LinkButton variant="secondary" href={`/maternite/${d.pregnancy_id}/suites`}>Suites de couches</LinkButton>{nb.patient_id && <LinkButton variant="secondary" href={`/patients/${nb.patient_id}`}>Dossier</LinkButton>}</>} />
+        actions={<><LinkButton variant="secondary" href={`/maternite/${d.pregnancy_id}/suites`}>Suites de couches</LinkButton>{nb.patient_id && <>
+          <LinkButton variant="secondary" href={`/patients/${nb.patient_id}`}>Dossier</LinkButton>
+          {write && <LinkButton variant="secondary" href={`/patients/${nb.patient_id}/vaccination`}>Carnet de vaccination</LinkButton>}
+        </>}</>} />
       {sp.ok && OK[sp.ok] && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
       <div className="mb-6 flex flex-wrap gap-2 text-sm">
-        {nb.neonatal_unit ? <Badge tone="warn">En néonatologie depuis le {dateTimeFr(nb.unit_admitted_at)}{nb.unit_reason ? ` · ${nb.unit_reason}` : ""}</Badge> : <Badge tone="neutral">Avec sa mère</Badge>}
+        {nb.neonatal_unit ? <Badge tone="warn">En néonatologie depuis le {dateTimeFr(nb.unit_admitted_at)}{nb.unit_reason ? ` · ${nb.unit_reason}` : ""}</Badge>
+          : <Badge tone="neutral">{nb.unit_discharged_at ? `Sortie de néonatologie le ${dateTimeFr(nb.unit_discharged_at)}` : "Hors unité de néonatologie"}</Badge>}
         {ga < 37 && <Badge tone="warn">Prématuré ({ga} SA)</Badge>}
         {lowWeight && <Badge tone="warn">Faible poids de naissance : méthode kangourou</Badge>}
         {loss !== null && <Badge tone={loss > 10 ? "danger" : loss > 7 ? "warn" : "ok"}><span data-perte={loss}>Variation depuis la naissance : {loss > 0 ? "-" : "+"}{Math.abs(loss).toString().replace(".", ",")} %</span></Badge>}
