@@ -7,7 +7,7 @@ import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr, timeFr } from "@/lib/format";
 import { AMB_KIND, CALL_STATUS, DECISION, OUTCOME, PRIORITY, minutes, osm } from "@/lib/samu";
-import { arrive, dispatch, prealert, regulate, sendPosition, step } from "../../actions";
+import { arrive, dispatch, prealert, reassignVehicle, regulate, sendPosition, step } from "../../actions";
 import { PATHWAYS } from "@/lib/er-pathways";
 
 export const metadata = { title: "Appel d'urgence" };
@@ -15,7 +15,10 @@ export const dynamic = "force-dynamic";
 const OK: Record<string, string> = { prealerte: "Pré-alerte envoyée aux urgences.",
   pris: "Appel enregistré : régulez-le maintenant.", regule: "Appel régulé.", engage: "Ambulance engagée.", sur_place: "Équipe sur place.",
   transport: "Transport en cours.", clos: "Intervention terminée.", annule: "Appel annulé.", arrive: "Patient arrivé : la venue aux urgences est créée.", position: "Position de l'ambulance mise à jour.",
+  reaffecte: "Ambulance remplacée. Le véhicule initial est indisponible.",
 };
+type VehicleChange = { id: string; reason: string; phase: string; changed_at: string;
+  previous: { call_sign: string } | null; replacement: { call_sign: string } | null; author: { full_name: string } | null };
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
   const me = await requireRole(["admin", "medecin", "infirmier", "accueil", "direction"]);
@@ -30,6 +33,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const amb = c.amb as { id: string; call_sign: string; kind: string; crew: string | null; lat: number | null; lng: number | null; position_at: string | null } | null;
   const act = can(me, ["admin", "medecin", "infirmier", "accueil"]);
   const regulator = can(me, ["admin", "medecin", "infirmier"]);
+  const underway = ["engage", "sur_place", "transport"].includes(c.status);
+  const { data: changes, error: changesError } = await supabase.from("samu_vehicle_reassignments")
+    .select("id, reason, phase, changed_at, previous:ambulances!previous_vehicle(call_sign), replacement:ambulances!replacement_vehicle(call_sign), author:profiles!changed_by(full_name)")
+    .eq("call_id", id).order("changed_at", { ascending: false });
   const steps: [string, string | null][] = [["Appel reçu", c.received_at], ["Régulé", c.regulated_at], ["Ambulance engagée", c.dispatched_at], ["Sur place", c.on_scene_at], ["Transport", c.transport_at], ["Arrivée aux urgences", c.arrived_at]];
   const ambSelect = (
     <Select name="ambulance_id" aria-label="Ambulance" defaultValue="">
@@ -155,11 +162,31 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <Card title={`Ambulance ${amb.call_sign}`}>
               <p className="text-sm">{AMB_KIND[amb.kind]}{amb.crew ? ` · ${amb.crew}` : ""}</p>
               {amb.lat !== null && amb.lng !== null && <a href={osm(Number(amb.lat), Number(amb.lng))} target="_blank" rel="noopener noreferrer" className="text-sm text-primary underline">Dernière position il y a {minutes(amb.position_at!)} min</a>}
-              {act && ["engage", "sur_place", "transport"].includes(c.status) && (
+              {act && underway && (
                 <form action={sendPosition.bind(null, amb.id, `/samu/appel/${id}`)} className="mt-3"><GeoButton label="Envoyer la position de l'équipage" /></form>
               )}
+              {regulator && underway && <details className="mt-4 border-t border-line pt-3">
+                <summary className="cursor-pointer font-semibold text-primary">Remplacer l’ambulance indisponible</summary>
+                {free?.length ? <form action={reassignVehicle.bind(null, id, amb.id)} className="mt-3 grid min-w-0 gap-3">
+                  <Field label="Ambulance de remplacement"><Select name="replacement" required defaultValue="">
+                    <option value="">Choisir un véhicule disponible</option>
+                    {free.map(a => <option key={a.id} value={a.id}>{a.call_sign} ({AMB_KIND[a.kind]})</option>)}
+                  </Select></Field>
+                  <Field label="Motif de l’indisponibilité"><Textarea name="reason" required minLength={3} maxLength={500} rows={2} /></Field>
+                  <div><Submit>Réaffecter l’intervention</Submit></div>
+                </form> : <p className="mt-2 text-sm">Aucun véhicule de remplacement disponible.</p>}
+              </details>}
             </Card>
           )}
+          {(changesError || !!changes?.length) && <Card title="Réaffectations d’ambulance">
+            {changesError ? <Notice tone="danger">Historique indisponible.</Notice> : <ul className="space-y-2 break-words text-sm">
+              {((changes ?? []) as unknown as VehicleChange[]).map(change => <li key={change.id}>
+                <strong>{change.previous?.call_sign} → {change.replacement?.call_sign}</strong>
+                <p>{dateTimeFr(change.changed_at)} · {CALL_STATUS[change.phase]?.label} · {change.author?.full_name}</p>
+                <p className="whitespace-pre-wrap">{change.reason}</p>
+              </li>)}
+            </ul>}
+          </Card>}
         </div>
       </div>
     </>
