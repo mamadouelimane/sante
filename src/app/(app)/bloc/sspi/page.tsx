@@ -52,7 +52,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       {toAdmit.length > 0 && (
         <Card title="À accueillir (sortis de salle d'opération)">
           <ul className="divide-y divide-line">{toAdmit.map((s) => (
-            <li key={s.id} className="flex flex-wrap items-center gap-3 py-2" data-admit={s.patient?.file_number} data-admit-id={s.id}>
+            <li key={s.id} id={`s-${s.id}`} className="scroll-mt-24 flex flex-wrap items-center gap-3 py-2" data-admit={s.patient?.file_number} data-admit-id={s.id}>
               <span className="font-medium">{name(s)}</span><span className="text-sm text-ink-2">{s.procedure}{s.theatre ? ` · ${s.theatre.name}` : ""}</span>
               <span className="text-xs text-muted">sorti de salle à {hm(s.out_room_at!)}</span>
               <HandoverForm surgery={s.id} />

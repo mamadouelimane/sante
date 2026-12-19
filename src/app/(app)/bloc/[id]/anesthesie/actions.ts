@@ -49,15 +49,7 @@ export async function closeRecord(id: string, recordId: string, f: FormData) {
   await requireRole([...W]);
   const supabase = await createClient();
   const { error } = await supabase.from("anesthesia_records").update({ end_at: ts(f.get("end_at")) ?? new Date().toISOString(), blood_loss_ml: num(f.get("blood_loss")),
-    fluids_ml: num(f.get("fluids")), urine_ml: num(f.get("urine")), incidents: str(f.get("incidents")), pacu_in_at: ts(f.get("pacu_in_at")) ?? new Date().toISOString(), aldrete_in: num(f.get("aldrete_in")) }).eq("id", recordId);
+    fluids_ml: num(f.get("fluids")), urine_ml: num(f.get("urine")), incidents: str(f.get("incidents")), aldrete_in: num(f.get("aldrete_in")) }).eq("id", recordId);
   if (error) go(id, `erreur=${enc(error.message)}`);
   go(id, "ok=fin");
-}
-
-export async function releasePacu(id: string, recordId: string, f: FormData) {
-  await requireRole([...W]);
-  const supabase = await createClient();
-  const { error } = await supabase.from("anesthesia_records").update({ pacu_out_at: new Date().toISOString(), aldrete_out: num(f.get("aldrete_out")) }).eq("id", recordId);
-  if (error) go(id, `erreur=${enc(error.message.includes("check") ? "Sortie de salle de réveil refusée : le score d'Aldrete doit être d'au moins 9/10." : error.message)}`);
-  go(id, "ok=sortie");
 }

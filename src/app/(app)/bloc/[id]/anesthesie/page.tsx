@@ -6,7 +6,7 @@ import { LineChart } from "@/components/line-chart";
 import { can, getStaff } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr, fullName } from "@/lib/format";
-import { addEvent, closeRecord, releasePacu, saveConsult, startRecord } from "./actions";
+import { addEvent, closeRecord, saveConsult, startRecord } from "./actions";
 
 export const metadata = { title: "Anesthésie" };
 const TECH: Record<string, string> = { generale: "Anesthésie générale", rachianesthesie: "Rachianesthésie", peridurale: "Péridurale", locoregionale: "Anesthésie locorégionale", locale: "Anesthésie locale", sedation: "Sédation" };
@@ -113,19 +113,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 <Field label="Diurèse (ml)"><Input name="urine" inputMode="numeric" /></Field>
                 <Field label="Aldrete à l'arrivée en SSPI"><Input name="aldrete_in" inputMode="numeric" /></Field>
                 <Field label="Incidents" className="sm:col-span-2"><Input name="incidents" /></Field>
-                <div><Submit>Fin d&apos;anesthésie, transfert en salle de réveil</Submit></div>
+                <div><Submit>Enregistrer la fin d&apos;anesthésie</Submit></div>
               </form>
             )}
             {rec.end_at && (
-              <div className="mt-4 border-t border-line pt-4 text-sm" data-sspi={rec.pacu_out_at ? "sorti" : "present"}>
+              <div className="mt-4 border-t border-line pt-4 text-sm" data-sspi={rec.pacu_out_at ? "sorti" : rec.pacu_in_at ? "present" : "attente"}>
                 <p>Pertes sanguines {rec.blood_loss_ml ?? "—"} ml · remplissage {rec.fluids_ml ?? "—"} ml · diurèse {rec.urine_ml ?? "—"} ml{rec.incidents ? ` · ${rec.incidents}` : ""}</p>
                 <p>Salle de réveil : entrée {rec.pacu_in_at ? hm(rec.pacu_in_at) : "—"} (Aldrete {rec.aldrete_in ?? "—"}/10){rec.pacu_out_at ? ` · sortie ${hm(rec.pacu_out_at)} (Aldrete ${rec.aldrete_out}/10)` : ""}</p>
-                {write && !rec.pacu_out_at && (
-                  <form action={releasePacu.bind(null, id, rec.id)} className="mt-2 flex items-end gap-2">
-                    <Field label="Score d'Aldrete de sortie (≥ 9)"><Input name="aldrete_out" inputMode="numeric" required /></Field>
-                    <Submit variant="secondary">Autoriser la sortie de SSPI</Submit>
-                  </form>
-                )}
+                {write && !rec.pacu_out_at && <Link className="mt-2 inline-block font-semibold text-primary underline"
+                  href={`/bloc/sspi#s-${id}`}>Ouvrir le suivi en salle de réveil</Link>}
               </div>
             )}
           </>
