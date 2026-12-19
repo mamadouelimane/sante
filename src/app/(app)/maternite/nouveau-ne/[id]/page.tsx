@@ -71,8 +71,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         {kangaroo.length > 0 && <Badge tone="info">Kangourou : {(kangaroo.reduce((s, c) => s + Number(c.kangaroo_hours), 0) / kangaroo.length).toFixed(1).replace(".", ",")} h/jour en moyenne</Badge>}
       </div>
       {loss !== null && loss > 10 && <Notice tone="danger">Perte de poids de plus de 10 % : évaluer l&apos;allaitement et l&apos;hydratation.</Notice>}
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <div className="flex flex-col gap-6">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
+        <div className="flex min-w-0 flex-col gap-6">
           <Card title="Poids sur la courbe OMS">{nb.sex === "F" || nb.sex === "M" ? <Growth sex={nb.sex} born={born} birthW={nb.weight_g} checks={checks} correctionWeeks={Math.max(0, 40 - ga)} /> : <p className="text-sm text-muted">Sexe non renseigné : courbe indisponible.</p>}
             <p className="text-xs text-muted">Vert : médiane OMS ; orange : -2 écarts-types. Prématuré : âge corrigé (40 SA - âge gestationnel).</p></Card>
           <Card title={`Examens (${checks.length})`}>
@@ -84,7 +84,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             </Table>
           </Card>
         </div>
-        <div className="flex flex-col gap-4">
+        <div className="flex min-w-0 flex-col gap-4">
           {write && (
             <Card title="Nouvel examen">
               <form action={addNewbornCheck.bind(null, id)} className="grid gap-2 sm:grid-cols-2" data-nb-form>
