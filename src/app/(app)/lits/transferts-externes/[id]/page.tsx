@@ -44,6 +44,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         </dl>
         <p className="mt-2 text-xs">{adm ? <Link className="text-primary" href={`/admissions/${adm.id}`}>Dossier d&apos;hospitalisation</Link> : <Link className="text-primary" href={`/urgences/${t.er_visit_id}`}>Passage aux urgences</Link>} · <Link className="text-primary" href={`/references/nouvelle?patient=${t.patient_id}`}>Rédiger la fiche de référence</Link></p>
       </Card>
+      {t.receiving_clinic_id && can(staff, ["admin", "medecin", "infirmier"]) && <div className="mb-4">
+        <Link className="font-semibold text-primary" href={`/lits/transferts-externes/${id}/dossier`}>Dossier de transfert et compte rendu</Link>
+      </div>}
       {t.er_visit_id && ["refuse", "annule"].includes(t.status) && can(staff, ["admin", "medecin", "infirmier"]) &&
         <div className="mb-4"><Link className="font-semibold text-primary" href={`/urgences#passage-${t.er_visit_id}`}>Réorienter depuis le passage aux urgences</Link></div>}
       {edit && (

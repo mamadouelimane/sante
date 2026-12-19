@@ -28,6 +28,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           <p>Demande · {dateTimeFr(t.created_at)}</p>
           {t.departure_at && <p>Départ · {dateTimeFr(t.departure_at)}</p>}
           {t.received_at && <p>Arrivée confirmée · {dateTimeFr(t.received_at)}</p>}
+          {["accepte", "parti", "recu"].includes(t.status) && <LinkButton variant="secondary" href={`/lits/transferts-externes/${t.id}/dossier`}>Dossier de transfert et compte rendu</LinkButton>}
           {t.status === "recherche" && <form action={confirmIncomingTransfer.bind(null, t.id, "accepte")}><Submit>Accepter le transfert</Submit></form>}
           {t.status === "recherche" && <details>
             <summary className="cursor-pointer text-primary">Refuser la demande</summary>
