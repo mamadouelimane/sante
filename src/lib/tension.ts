@@ -8,5 +8,5 @@ export function tensionLevel(s: TensionSettings | null, occupancyPct: number, wa
   if (s.waiting_tension != null && waiting >= s.waiting_tension && (l === "normal" || l === "vigilance")) l = "tension";
   return l;
 }
-export const TRANSFER_STATUS: Record<string, [string, "neutral" | "info" | "ok" | "danger" | "warn"]> = { recherche: ["Recherche de place", "warn"], accepte: ["Accepté", "info"], refuse: ["Refusé", "danger"], parti: ["Parti", "ok"], annule: ["Annulé", "neutral"] };
+export const TRANSFER_STATUS: Record<string, [string, "neutral" | "info" | "ok" | "danger" | "warn"]> = { recherche: ["Recherche de place", "warn"], accepte: ["Accepté", "info"], refuse: ["Refusé", "danger"], parti: ["Parti", "info"], recu: ["Réception confirmée", "ok"], annule: ["Annulé", "neutral"] };
 export const TRANSPORT: Record<string, string> = { ambulance: "Ambulance de l'hôpital", samu: "SAMU", famille: "Véhicule de la famille", autre: "Autre" };

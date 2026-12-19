@@ -99,7 +99,7 @@ export async function updateEr(id: string, f: FormData) {
 }
 
 export async function orientPatient(id: string, f: FormData) {
-  await requireRole(CLINICAL);
+  const staff = await requireRole(CLINICAL);
   const supabase = await createClient();
   const orientation = str(f.get("orientation"));
   if (!orientation) err("Choisissez l'orientation.");
@@ -130,9 +130,15 @@ export async function orientPatient(id: string, f: FormData) {
   if (orientation === "transfert" && (!destination || destination.length < 3 || destination.length > 200)) {
     err("Indiquez la destination du transfert (3 à 200 caractères).");
   }
-  const { data, error } = await supabase.from("er_visits").update({
-    status: "sorti", orientation, transfer_destination: orientation === "transfert" ? destination : null,
-  })
+  if (orientation === "transfert") {
+    const { data, error } = await supabase.from("external_transfers").insert({
+      er_visit_id: id, clinic_id: staff.clinic_id, patient_id: v!.patient_id,
+      facility_name: destination, reason: v!.complaint,
+    }).select("id").single();
+    if (error || !data) err(error?.code === "23505" ? "Un transfert est déjà en cours pour ce passage." : error?.message ?? "Transfert non enregistré.");
+    redirect(`/lits/transferts-externes/${data!.id}`);
+  }
+  const { data, error } = await supabase.from("er_visits").update({ status: "sorti", orientation })
     .eq("id", id).neq("status", "sorti").select("id").maybeSingle();
   if (error || !data) err(error?.message ?? "Ce passage est déjà clôturé.");
   revalidatePath("/urgences");
