@@ -6,6 +6,11 @@ insert into profiles(id,clinic_id,full_name,role)
 insert into ambulances(id,clinic_id,call_sign,kind)
  values('33030000-0000-4000-8000-000000000021','33030000-0000-4000-8000-000000000001','SAMU-REC','secours'),
  ('33030000-0000-4000-8000-000000000022','33030000-0000-4000-8000-000000000001','SAMU-SECOURS','secours');
+insert into auth.users(id,email) values('33030000-0000-4000-8000-000000000012','chef-samu-test@example.invalid');
+insert into profiles(id,clinic_id,full_name,role)
+ values('33030000-0000-4000-8000-000000000012','33030000-0000-4000-8000-000000000001','Responsable urgences','medecin');
+insert into departments(clinic_id,name,code,head_id)
+ values('33030000-0000-4000-8000-000000000001','Urgences','URG','33030000-0000-4000-8000-000000000012');
 set local role authenticated;
 select set_config('request.jwt.claim.sub','33030000-0000-4000-8000-000000000011',true);
 do $$
@@ -67,6 +72,16 @@ begin
     or not exists(select from read_samu_tracking_receipts('urgences',c) where received_at is null) then
     raise exception 'Accusés non indépendants';
   end if;
+  reset role;
+  update samu_tracking_receipts set reminded_at=now()-interval '3 minutes' where incident_id=incident;
+  perform evaluate_samu_tracking('33030000-0000-4000-8000-000000000001');
+  perform evaluate_samu_tracking('33030000-0000-4000-8000-000000000001');
+  if (select count(*) from notifications where title='Escalade urgences · arrivée estimée dépassée'
+      and user_id='33030000-0000-4000-8000-000000000012') <> 1
+    or exists(select from notifications where title like 'Escalade SAMU%') then
+    raise exception 'Escalade absente, dupliquée ou envoyée à une équipe ayant confirmé';
+  end if;
+  set local role authenticated;
   v := call_arrive(c,4,null);
   if exists(select from samu_live_missions(c,false)) then raise exception 'Mission arrivée toujours active'; end if;
   if not exists(select from ambulances where id=b and status='engagee') then raise exception 'Ambulance libérée trop tôt'; end if;
