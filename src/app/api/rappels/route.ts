@@ -1,4 +1,5 @@
 import { queueVaccineReminders, runReminders } from "@/lib/messaging";
+import { createServiceClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -8,6 +9,10 @@ export const maxDuration = 60;
 export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (secret && req.headers.get("authorization") !== `Bearer ${secret}`) return Response.json({ erreur: "non autorisé" }, { status: 401 });
+  if (secret) {
+    const { error } = await createServiceClient().rpc("remind_er_transfer_report_reading");
+    if (error) console.error("Relances de lecture des transferts", error.message);
+  }
   const base = process.env.NEXT_PUBLIC_SITE_URL ?? new URL(req.url).origin;
   const r = await runReminders(null, async (db) => {
     const { data, error } = await db.rpc("queue_appointment_reminders", { p_clinic: null });

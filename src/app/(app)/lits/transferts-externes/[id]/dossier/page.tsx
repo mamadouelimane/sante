@@ -63,7 +63,10 @@ export default async function Page({ params, searchParams }: {
           <p className="text-sm text-muted">Retourné par {doc.reporter} · {dateTimeFr(doc.reported_at)}</p>
           <p className="whitespace-pre-wrap">{doc.report}</p>
           {index?.acknowledged_at ? <p className="text-sm text-muted">Lecture confirmée aux urgences par {index.acknowledged_by} · {dateTimeFr(index.acknowledged_at)}</p>
-            : doc.origin && <form action={acknowledgeTransferReport.bind(null, id)}><Submit>Confirmer la lecture du compte rendu</Submit></form>}
+            : doc.origin && <form action={acknowledgeTransferReport.bind(null, id)} className="space-y-2">
+              <p className="text-sm text-muted">Une relance interne est prévue si la lecture reste en attente après 24 heures.</p>
+              <Submit>Confirmer la lecture du compte rendu</Submit>
+            </form>}
         </div> : !doc.origin && doc.status === "recu" && doc.sent_at ?
           <form action={sendTransferDocument.bind(null, id, "compte_rendu")} className="grid gap-3">
             <Field label="Compte rendu après l’arrivée"><Textarea name="report" required minLength={3} maxLength={16000} rows={6} /></Field>
