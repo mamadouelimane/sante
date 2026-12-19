@@ -10,6 +10,17 @@ const ROLES = ["admin", "medecin", "infirmier"] as const;
 const enc = encodeURIComponent;
 const friendly = (m: string) => (m.includes("salle est déjà occupée") ? "La salle est déjà occupée sur ce créneau." : m);
 
+export async function createTheatre(f: FormData) {
+  const staff = await requireRole(["admin"]);
+  const name = str(f.get("name"));
+  if (!name || name.length > 120) redirect(`/bloc?erreur=${enc("Indiquez un nom de salle de 1 à 120 caractères.")}`);
+  const supabase = await createClient();
+  const { error } = await supabase.from("theatres").insert({ clinic_id: staff.clinic_id, name });
+  if (error) redirect(`/bloc?erreur=${enc(error.code === "23505" ? "Une salle porte déjà ce nom." : error.message)}`);
+  revalidatePath("/bloc");
+  redirect("/bloc?ok=salle");
+}
+
 export async function scheduleSurgery(f: FormData) {
   const staff = await requireRole([...ROLES]);
   const supabase = await createClient();
@@ -51,9 +62,11 @@ export async function setSurgeryStatus(id: string, status: "en_cours" | "termine
   const patch: Record<string, unknown> = { status };
   if (status === "terminee") { patch.report = str(f.get("report")); patch.complications = str(f.get("complications")); }
   if (status === "annulee") patch.cancel_reason = str(f.get("reason"));
-  const { error } = await supabase.from("surgeries").update(patch).eq("id", id);
+  const previous = status === "terminee" ? "en_cours" : "programmee";
+  const { data, error } = await supabase.from("surgeries").update(patch).eq("id", id)
+    .eq("status", previous).select("id").maybeSingle();
   revalidatePath("/bloc");
-  redirect(`/bloc/${id}${error ? `?erreur=${enc(friendly(error.message))}` : `?ok=${status}`}`);
+  redirect(`/bloc/${id}${error || !data ? `?erreur=${enc(error ? friendly(error.message) : "L’état de l’intervention a changé. Rechargez la page.")}` : `?ok=${status}`}`);
 }
 
 /** Tarif de l'intervention (acte du catalogue, prix ajustable) : repris à la facturation du séjour ou des soins externes. */

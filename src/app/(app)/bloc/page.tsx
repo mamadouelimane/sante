@@ -5,12 +5,12 @@ import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { fullName, timeFr } from "@/lib/format";
 import { ANESTHESIA, SURGERY_STATUS } from "@/lib/checklist";
-import { scheduleSurgery } from "./actions";
+import { createTheatre, scheduleSurgery } from "./actions";
 
 export const metadata = { title: "Bloc opératoire" };
 
 export default async function Page({ searchParams }: { searchParams: Promise<Record<string, string>> }) {
-  await requireRole(["admin", "medecin", "infirmier", "direction"]);
+  const staff = await requireRole(["admin", "medecin", "infirmier", "direction"]);
   const sp = await searchParams;
   const day = /^\d{4}-\d{2}-\d{2}$/.test(sp.jour ?? "") ? sp.jour : new Date().toISOString().slice(0, 10);
   const next = new Date(`${day}T00:00:00Z`); next.setUTCDate(next.getUTCDate() + 1);
@@ -44,6 +44,17 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         actions={<div className="flex gap-2 text-sm"><Link className="font-semibold text-primary" href="/bloc/temps-reel">Temps réel</Link><Link className="text-primary" href={`/bloc?jour=${prev.toISOString().slice(0, 10)}`}>← Veille</Link><Link className="text-primary" href="/bloc">Aujourd&apos;hui</Link><Link className="text-primary" href={`/bloc?jour=${next.toISOString().slice(0, 10)}`}>Lendemain →</Link><Link className="font-semibold text-primary" href="/bloc/attente">Liste d’attente</Link></div>} />
       <div className="mb-4 flex flex-wrap gap-2 text-sm" data-bloc-links>{([["/bloc/vacations", "Vacations"], ["/bloc/preferences", "Fiches de préférences"], ["/bloc/preparation", "Préparation de demain"], ["/bloc/implants", "Implants"], ["/bloc/infections", "Infections du site opératoire"], ["/bloc/rmm", "Morbidité-mortalité"], ["/bloc/indicateurs", "Indicateurs"]] as const).map(([h, l]) => <Link key={h} href={h} className="rounded-full border border-line px-3 py-1 hover:border-primary">{l}</Link>)}</div>
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
+      {sp.ok === "salle" && <Notice tone="ok">Salle opératoire ajoutée.</Notice>}
+      {staff.role === "admin" && (
+        <details className="mb-5 rounded-lg border border-line bg-surface p-3" open={!theatres?.length || undefined}>
+          <summary className="cursor-pointer font-semibold">Ajouter une salle opératoire</summary>
+          <form action={createTheatre} className="mt-3 flex flex-wrap items-end gap-3">
+            <Field label="Nom de la salle"><Input name="name" required maxLength={120} /></Field>
+            <Submit variant="secondary">Ajouter la salle</Submit>
+          </form>
+        </details>
+      )}
+      {!theatres?.length && <Notice tone="warn">Aucune salle opératoire active. Un administrateur doit ajouter une salle pour programmer.</Notice>}
       <div className="mb-6 grid gap-4 sm:grid-cols-4">
         <Stat label="Interventions" value={active.length} hint={`dont ${active.filter((r) => r.urgency === "urgente").length} urgente(s)`} />
         <Stat label="Occupation des salles" value={capacity ? `${Math.round((occupied * 100) / capacity)} %` : "—"} hint="sur 10 h par salle" />
