@@ -174,6 +174,18 @@ export async function confirmPrealert(id: string, revision: string, form: FormDa
   redirect("/urgences?ok=prealerte");
 }
 
+export async function receiveAmbulancePatient(visit: string) {
+  await requireRole(CLINICAL);
+  const db = await createClient();
+  const { data: call, error: lookupError } = await db.from("emergency_calls").select("id")
+    .eq("er_visit_id", visit).eq("status", "arrive").maybeSingle();
+  if (lookupError || !call) redirect(`/urgences/${visit}?erreur=${encodeURIComponent("Appel SAMU lié introuvable.")}`);
+  const { error } = await db.rpc("confirm_ambulance_handover", { p_call: call.id });
+  revalidatePath(`/samu/appel/${call.id}`);
+  revalidatePath("/samu/ambulances");
+  redirect(`/urgences/${visit}?${error ? `erreur=${encodeURIComponent(error.message)}` : "ok=remise"}#remise-ambulance`);
+}
+
 export async function confirmWardArrival(admissionId: string) {
   await requireRole(CLINICAL);
   const db = await createClient();
