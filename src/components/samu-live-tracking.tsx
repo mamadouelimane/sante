@@ -11,12 +11,18 @@ type Mission = {
   position_at: string | null; tracking_from: string | null; eta: string | null; eta_source: string | null; server_now: string;
 };
 const SIGNAL_TIMEOUT = 90_000;
+type Receipt = { incident_id: string; call_id: string; call_number: number; kind: "retard" | "gps";
+  received_at: string | null; reminded_at: string | null; may_ack: boolean };
 
 export function SamuLiveTracking({ callId, transportOnly = false }: { callId?: string; transportOnly?: boolean }) {
   const [missions, setMissions] = useState<Mission[]>([]);
   const [loaded, setLoaded] = useState(false);
   const [connectionError, setConnectionError] = useState(false);
   const [now, setNow] = useState(0);
+  const [receipts, setReceipts] = useState<Receipt[]>([]);
+  const [receiptError, setReceiptError] = useState("");
+  const [ackPending, setAckPending] = useState<string | null>(null);
+  const team = transportOnly ? "urgences" : "samu";
 
   useEffect(() => {
     let active = true, running = false;
@@ -29,9 +35,13 @@ export function SamuLiveTracking({ callId, transportOnly = false }: { callId?: s
       if (running) return;
       running = true;
       try {
-        const { data, error } = await db.rpc("samu_live_missions", { p_call: callId ?? null, p_transport_only: transportOnly });
+        const [{ data, error }, alerts] = await Promise.all([
+          db.rpc("samu_live_missions", { p_call: callId ?? null, p_transport_only: transportOnly }),
+          db.rpc("read_samu_tracking_receipts", { p_call: callId ?? null, p_team: team }),
+        ]);
         if (!active) return;
-        setConnectionError(!!error);
+        setConnectionError(!!(error || alerts.error));
+        if (!alerts.error) setReceipts((alerts.data ?? []) as Receipt[]);
         if (!error) {
           const rows = (data ?? []) as Mission[];
           if (rows[0]?.server_now) clockAnchor = { server: Date.parse(rows[0].server_now), local: performance.now() };
@@ -48,11 +58,34 @@ export function SamuLiveTracking({ callId, transportOnly = false }: { callId?: s
     const timer = window.setInterval(() => void refresh(), 10_000);
     const clock = window.setInterval(tick, 1000);
     return () => { active = false; window.clearInterval(timer); window.clearInterval(clock); };
-  }, [callId, transportOnly]);
+  }, [callId, transportOnly, team]);
+
+  async function acknowledge(id: string) {
+    setAckPending(id);
+    setReceiptError("");
+    try {
+      const { error } = await createBrowserSupabase().rpc("ack_samu_tracking", { p_incident: id, p_team: team });
+      if (error) setReceiptError(error.message);
+    } catch {
+      setReceiptError("Accusé de réception indisponible.");
+    } finally {
+      setAckPending(null);
+    }
+  }
 
   if (!loaded) return <p className="text-sm text-muted">Chargement du suivi…</p>;
   return <div className="space-y-3 text-sm" data-samu-live>
     {connectionError && <p role="status" className="font-semibold text-danger">Actualisation indisponible · dernières données affichées.</p>}
+    {receiptError && <p role="alert" className="font-semibold text-danger">{receiptError}</p>}
+    {receipts.map(r => <div key={r.incident_id} id={`suivi-${r.call_id}-${r.kind}`} data-incident={r.kind} data-incident-call={r.call_id}
+      className="space-y-1 rounded-lg border border-line p-3">
+      <p className="font-semibold">Appel n° {r.call_number} · {r.kind === "gps" ? "Signal GPS perdu" : "Arrivée estimée dépassée"}</p>
+      {r.received_at ? <p>Réception confirmée à {timeFr(r.received_at)}.</p> : <>
+        {r.reminded_at && <p className="font-semibold text-danger">Relance envoyée à {timeFr(r.reminded_at)}.</p>}
+        {r.may_ack && <button type="button" disabled={ackPending !== null} className="rounded-lg border border-line px-3 py-2 font-semibold"
+          onClick={() => void acknowledge(r.incident_id)}>Accuser réception</button>}
+      </>}
+    </div>)}
     {!missions.length && !connectionError && <p className="text-muted">Aucune intervention à suivre.</p>}
     {missions.map(m => {
       const since = m.tracking_from ? Date.parse(m.tracking_from) : now;

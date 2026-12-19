@@ -167,7 +167,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               {act && underway && (
                 <form action={sendPosition.bind(null, amb.id, `/samu/appel/${id}`)} className="mt-3"><GeoButton label="Envoyer la position de l'équipage" /></form>
               )}
-              {underway && <div className="mt-3"><SamuLiveTracking callId={id} /></div>}
+              {underway && <div id="suivi-samu" className="mt-3"><SamuLiveTracking callId={id} /></div>}
               {act && underway && <SamuGpsSharing key={amb.id} callId={id} vehicleId={amb.id} />}
               {regulator && c.status === "transport" && <form action={updateTransportEta.bind(null, id)} className="mt-4 grid gap-2 border-t border-line pt-3">
                 <Field label="Minutes restantes estimées"><Input type="number" name="remaining_minutes" min={1} max={360} required /></Field>
