@@ -15,6 +15,7 @@ declare
   c uuid;
   v uuid;
   r uuid;
+  incident uuid;
 begin
   c := take_call(null,null,'Lieu fictif',null,null,'Recette SAMU',1,'Patient Fictif',null,null);
   perform regulate_call(c,'P2','ambulance',null);
@@ -55,6 +56,17 @@ begin
   exception when raise_exception then
     if sqlerrm not like 'Cette ambulance%' then raise; end if;
   end;
+  reset role;
+  update emergency_calls set transport_eta=now()-interval '1 minute' where id=c;
+  set local role authenticated;
+  perform read_samu_tracking_receipts('samu',c);
+  select incident_id into incident from read_samu_tracking_receipts('samu',c) where kind='retard';
+  if incident is null then raise exception 'Alerte de retard absente'; end if;
+  perform ack_samu_tracking(incident,'samu');
+  if not exists(select from read_samu_tracking_receipts('samu',c) where received_at is not null)
+    or not exists(select from read_samu_tracking_receipts('urgences',c) where received_at is null) then
+    raise exception 'Accusés non indépendants';
+  end if;
   v := call_arrive(c,4,null);
   if exists(select from samu_live_missions(c,false)) then raise exception 'Mission arrivée toujours active'; end if;
   if not exists(select from ambulances where id=b and status='engagee') then raise exception 'Ambulance libérée trop tôt'; end if;
