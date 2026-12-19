@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Badge, LinkButton, Notice, PageHeader, Stat } from "@/components/ui";
+import { Badge, Card, LinkButton, Notice, PageHeader, Stat } from "@/components/ui";
+import { SamuLiveTracking } from "@/components/samu-live-tracking";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { AMB_KIND, AMB_STATUS, CALL_STATUS, OPEN, PRIORITY, minutes, osm } from "@/lib/samu";
@@ -34,6 +35,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <Stat label="Délai moyen de départ (30 j)" value={s.depart_min !== null && s.depart_min !== undefined ? `${s.depart_min} min` : "—"} hint={`régulation ${s.regulation_min ?? "—"} min`} />
         <Stat label="Délai moyen d'arrivée sur place" value={s.sur_place_min !== null && s.sur_place_min !== undefined ? `${s.sur_place_min} min` : "—"} hint={`${s.appels ?? 0} appels, ${s.p0p1 ?? 0} P0/P1, ${s.conseils ?? 0} conseils`} />
       </div>
+      <Card title="Suivi des interventions" className="mb-6"><SamuLiveTracking /></Card>
       <div className="grid gap-6 lg:grid-cols-3">
         <section className="lg:col-span-2" data-appels>
           <h2 className="mb-3 font-semibold">Appels en cours</h2>

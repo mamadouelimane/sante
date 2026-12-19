@@ -3,11 +3,12 @@ import { notFound } from "next/navigation";
 import { Badge, Card, Field, Input, Notice, PageHeader, Select, Textarea } from "@/components/ui";
 import { Submit } from "@/components/submit";
 import { GeoButton } from "@/components/geo-button";
+import { SamuGpsSharing, SamuLiveTracking } from "@/components/samu-live-tracking";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr, timeFr } from "@/lib/format";
 import { AMB_KIND, CALL_STATUS, DECISION, OUTCOME, PRIORITY, minutes, osm } from "@/lib/samu";
-import { arrive, dispatch, prealert, reassignVehicle, regulate, sendPosition, step } from "../../actions";
+import { arrive, dispatch, prealert, reassignVehicle, regulate, sendPosition, step, updateTransportEta } from "../../actions";
 import { PATHWAYS } from "@/lib/er-pathways";
 
 export const metadata = { title: "Appel d'urgence" };
@@ -16,6 +17,7 @@ const OK: Record<string, string> = { prealerte: "Pré-alerte envoyée aux urgenc
   pris: "Appel enregistré : régulez-le maintenant.", regule: "Appel régulé.", engage: "Ambulance engagée.", sur_place: "Équipe sur place.",
   transport: "Transport en cours.", clos: "Intervention terminée.", annule: "Appel annulé.", arrive: "Patient arrivé : la venue aux urgences est créée.", position: "Position de l'ambulance mise à jour.",
   reaffecte: "Ambulance remplacée. Le véhicule initial est indisponible.",
+  eta: "Heure d’arrivée estimée mise à jour.",
 };
 type VehicleChange = { id: string; reason: string; phase: string; changed_at: string;
   previous: { call_sign: string } | null; replacement: { call_sign: string } | null; author: { full_name: string } | null };
@@ -165,6 +167,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               {act && underway && (
                 <form action={sendPosition.bind(null, amb.id, `/samu/appel/${id}`)} className="mt-3"><GeoButton label="Envoyer la position de l'équipage" /></form>
               )}
+              {underway && <div className="mt-3"><SamuLiveTracking callId={id} /></div>}
+              {act && underway && <SamuGpsSharing key={amb.id} callId={id} vehicleId={amb.id} />}
+              {regulator && c.status === "transport" && <form action={updateTransportEta.bind(null, id)} className="mt-4 grid gap-2 border-t border-line pt-3">
+                <Field label="Minutes restantes estimées"><Input type="number" name="remaining_minutes" min={1} max={360} required /></Field>
+                <div><Submit>Actualiser l’arrivée estimée</Submit></div>
+              </form>}
               {regulator && underway && <details className="mt-4 border-t border-line pt-3">
                 <summary className="cursor-pointer font-semibold text-primary">Remplacer l’ambulance indisponible</summary>
                 {free?.length ? <form action={reassignVehicle.bind(null, id, amb.id)} className="mt-3 grid min-w-0 gap-3">

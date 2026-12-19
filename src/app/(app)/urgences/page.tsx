@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Badge, Button, Card, Field, Input, Notice, PageHeader, Select, Stat, Table, Td } from "@/components/ui";
 import { Submit } from "@/components/submit";
+import { SamuLiveTracking } from "@/components/samu-live-tracking";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr, fullName, minutesSince, timeFr } from "@/lib/format";
@@ -110,6 +111,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         </ul>
       </Card>}
       {prealerts?.error && <Notice tone="danger">Préalertes SAMU indisponibles.</Notice>}
+      {clinical && <Card title="Ambulances en route vers les urgences" className="mb-4"><SamuLiveTracking transportOnly /></Card>}
       {prealerts?.data?.length ? <Card title="Préalertes SAMU en cours" className="mb-4">
         <ul className="divide-y divide-line">
           {(prealerts.data as { id: string; prealert: string; onset_at: string | null; received_at: string | null; destination: string | null; eta: string | null; needs: string | null; revision: string }[]).map((alert) =>

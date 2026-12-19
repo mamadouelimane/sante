@@ -43,7 +43,20 @@ begin
   exception when raise_exception then
     if sqlerrm not like 'L’affectation a changé%' then raise; end if;
   end;
+  perform set_samu_transport_eta(c,12);
+  perform publish_samu_live_position(c,b,14.67,-17.46);
+  if not exists(select from samu_live_missions(c,true) where vehicle='SAMU-SECOURS' and latitude=14.67
+    and eta between now()+interval '11 minutes' and now()+interval '13 minutes' and eta_source='transport') then
+    raise exception 'Position ou heure estimée absente du suivi';
+  end if;
+  begin
+    perform publish_samu_live_position(c,a,14.68,-17.46);
+    raise exception 'Position du véhicule remplacé acceptée';
+  exception when raise_exception then
+    if sqlerrm not like 'Cette ambulance%' then raise; end if;
+  end;
   v := call_arrive(c,4,null);
+  if exists(select from samu_live_missions(c,false)) then raise exception 'Mission arrivée toujours active'; end if;
   if not exists(select from ambulances where id=b and status='engagee') then raise exception 'Ambulance libérée trop tôt'; end if;
   perform confirm_ambulance_handover(c);
   if not exists(select from ambulance_handover_receipts where call_id=c and emergency_visit_id=v)
