@@ -48,6 +48,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       <Card title="Nouveau département" className="h-fit">
         <form action={saveDepartment} className="flex flex-col gap-3">
           <Field label="Nom"><Input name="name" required placeholder="Pédiatrie" /></Field>
+          <Field label="Code du département" hint="Facultatif. Utilisez SAMU pour le service qui reçoit les escalades SAMU.">
+            <Input name="code" minLength={2} maxLength={20} placeholder="SAMU" />
+          </Field>
           <Field label="Description"><Input name="description" /></Field>
           <Field label="Service parent"><ParentSelect /></Field>
           <Submit>Ajouter</Submit>
