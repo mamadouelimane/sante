@@ -33,8 +33,12 @@ export async function saveDepartment(f: FormData) {
   const staff = await requireRole(["admin"]);
   const supabase = await createClient();
   const id = str(f.get("id"));
+  const code = str(f.get("code"))?.toUpperCase() ?? null;
+  if (!id && code && !/^[A-Z0-9][A-Z0-9_-]{1,19}$/.test(code)) {
+    back("/parametres/departements", "Utilisez un code de 2 à 20 caractères (lettres, chiffres, tirets ou traits de soulignement).");
+  }
   const row = { clinic_id: staff.clinic_id, name: str(f.get("name")) ?? "", description: str(f.get("description")), parent_id: str(f.get("parent_id")), active: f.get("active") !== "0" };
-  const { error } = id ? await supabase.from("departments").update(row).eq("id", id) : await supabase.from("departments").insert(row);
+  const { error } = id ? await supabase.from("departments").update(row).eq("id", id) : await supabase.from("departments").insert({ ...row, code });
   back("/parametres/departements", error?.code === "23505" ? "Ce département existe déjà." : error?.message);
 }
 
