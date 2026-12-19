@@ -20,6 +20,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const staff = await requireRole([...ER_ROLES, "direction"]);
   const sp = await searchParams;
   const supabase = await createClient();
+  const { data: transferPartners } = can(staff, CLINICAL) ? await supabase.from("partner_facilities")
+    .select("id,name").eq("active", true).not("linked_clinic_id", "is", null).order("name") : { data: null };
   const q = (sp.q ?? "").trim();
   const since = new Date(Date.now() - 24 * 3_600_000).toISOString();
 
@@ -257,6 +259,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                         {Object.entries(ER_ORIENT).filter(([k]) => k !== "parti_sans_soins").map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                       </Select>
                       <Input name="destination" aria-label="Destination du transfert" placeholder="Destination si transfert" maxLength={200} />
+                      {!!transferPartners?.length && <Select name="facility_id" aria-label="Établissement receveur connecté" defaultValue="">
+                        <option value="">Receveur connecté (facultatif)</option>
+                        {transferPartners.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+                      </Select>}
                       <Submit variant="secondary" className="px-2 py-1 text-xs" pendingText="…">Valider l’orientation</Submit>
                     </form>
                   )}

@@ -23,13 +23,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const adm = t.admission as { id: string; ward: { name: string } | null } | null;
   const steps = t.er_visit_id && t.status === "parti" ? [["recu", "Réception confirmée"]] :
     t.er_visit_id ? NEXT[t.status]?.filter(([key]) => key !== t.status) : NEXT[t.status];
-  const edit = can(staff, ["admin", "medecin", "infirmier"]) && steps;
+  const senderSteps = t.receiving_clinic_id ? steps?.filter(([key]) => key !== "accepte" && key !== "recu") : steps;
+  const edit = can(staff, ["admin", "medecin", "infirmier"]) && !!senderSteps?.length;
   const ck = (k: string, l: string) => <label className="block"><input type="checkbox" name={k} defaultChecked={t[k as keyof typeof t] as boolean} /> {l}</label>;
   return (
     <div className="mx-auto max-w-3xl">
       <PageHeader title={`Transfert ${t.number}`} subtitle={`${fullName(p)} (${p.file_number}) · ${adm?.ward?.name ?? "Urgences"} → ${fac?.name ?? t.facility_name}`} actions={<><PrintButton /><Link className="text-sm text-primary print:hidden" href="/lits/transferts-externes">← Transferts</Link></>} />
       {sp.ok && <Notice tone="ok">Enregistré.</Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
+      {t.receiving_clinic_id && ["recherche", "parti"].includes(t.status) && <Notice>En attente de confirmation depuis le compte de l’établissement receveur.</Notice>}
       <Card className="mb-4">
         <div className="mb-2 flex flex-wrap gap-2" data-etat-transfert><Badge tone={TRANSFER_STATUS[t.status][1]}>{TRANSFER_STATUS[t.status][0]}</Badge>{t.urgency === "urgente" && <Badge tone="danger">Urgente</Badge>}</div>
         <dl className="grid gap-1 text-sm sm:grid-cols-2">
@@ -45,7 +47,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {edit && (
         <Card title="Suivi du transfert">
           <form action={updateTransfer.bind(null, id)} className="flex flex-col gap-3" data-form-suivi-transfert>
-            <Field label="État"><Select name="status" defaultValue={t.er_visit_id ? "" : t.status} required>{t.er_visit_id && <option value="">Choisir une étape</option>}{steps!.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
+            <Field label="État"><Select name="status" defaultValue={t.er_visit_id ? "" : t.status} required>{t.er_visit_id && <option value="">Choisir une étape</option>}{senderSteps!.map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
             {t.status === "parti" ? <Field label="Personne ayant confirmé la réception"><Input name="received_by" required minLength={3} maxLength={200} /></Field> : <>
             <div className="grid gap-2 sm:grid-cols-2"><Field label="Médecin qui accepte le patient"><Input name="contacted_name" defaultValue={t.contacted_name ?? ""} /></Field><Field label="Motif de refus"><Input name="refusal_reason" defaultValue={t.refusal_reason ?? ""} /></Field></div>
             <Field label="Transport"><Select name="transport" defaultValue={t.transport ?? ""}><option value="">—</option>{Object.entries(TRANSPORT).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</Select></Field>
