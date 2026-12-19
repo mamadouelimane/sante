@@ -36,6 +36,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const history = clinical ? await supabase.from("er_triage_history")
     .select("id, event, previous_triage, triage, suggested_triage, vitals, recorded_at, author:profiles(full_name)")
     .eq("er_visit_id", id).order("recorded_at", { ascending: false }).limit(50) : null;
+  const { data: transfer } = clinical ? await supabase.from("external_transfers")
+    .select("id, number").eq("er_visit_id", id).order("created_at", { ascending: false }).limit(1).maybeSingle() : { data: null };
   const doctor = can(staff, ["admin", "medecin"]);
   const handoffPending = v.ward_handoff_started_at && !v.ward_handoff_received_at;
   const transport = clinical && v.ward_handoff_started_at ? await supabase.from("porter_requests")
@@ -90,6 +92,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </div>
 
       <div className="flex flex-col gap-6">
+        {transfer && <Card title="Transfert externe"><LinkButton href={`/lits/transferts-externes/${transfer.id}`}>Suivre le transfert {transfer.number}</LinkButton></Card>}
         {clinical && !open && v.orientation && <Card title="Orientation du passage">
           <p>{ER_ORIENT[v.orientation] ?? v.orientation}</p>
           {v.transfer_destination && <p className="break-words text-sm text-muted">Destination du transfert · {v.transfer_destination}</p>}

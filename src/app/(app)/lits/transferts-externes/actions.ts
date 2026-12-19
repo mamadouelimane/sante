@@ -23,6 +23,11 @@ export async function updateTransfer(id: string, f: FormData) {
   const supabase = await createClient();
   const b = (k: string) => f.get(k) === "on";
   const status = String(f.get("status"));
+  if (status === "recu") {
+    const { data, error } = await supabase.from("external_transfers").update({ status, received_by: str(f.get("received_by")) })
+      .eq("id", id).eq("status", "parti").not("er_visit_id", "is", null).select("id").maybeSingle();
+    redirect(`/lits/transferts-externes/${id}?${!error && data ? "ok=1" : `erreur=${msg(error?.message ?? "Réception indisponible.")}`}`);
+  }
   if (status === "parti") {
     // le départ clôt l'hospitalisation : la règle du diagnostic CIM-10 obligatoire s'applique avant tout changement
     const { data: x } = await supabase.from("external_transfers").select("admission:admissions(icd_code, clinic:clinics(require_icd))").eq("id", id).single();
@@ -31,7 +36,7 @@ export async function updateTransfer(id: string, f: FormData) {
   }
   const { data: t, error } = await supabase.from("external_transfers").update({ status, contacted_name: str(f.get("contacted_name")), refusal_reason: str(f.get("refusal_reason")), transport: str(f.get("transport")), doc_letter: b("doc_letter"), doc_summary: b("doc_summary"), doc_imaging: b("doc_imaging"), doc_consent: b("doc_consent"), belongings_returned: b("belongings_returned") }).eq("id", id).select("admission_id, number, facility_name, facility:partner_facilities(name)").single();
   if (error) redirect(`/lits/transferts-externes/${id}?erreur=${msg(error.message.split("\n")[0])}`);
-  if (status === "parti") {
+  if (status === "parti" && t?.admission_id) {
     const dest = (t!.facility as unknown as { name: string } | null)?.name ?? t!.facility_name;
     const { error: e2 } = await supabase.from("admissions").update({ status: "transfere", discharge_summary: str(f.get("discharge_summary")) ?? `Transfert ${t!.number} vers ${dest}.` }).eq("id", t!.admission_id).eq("status", "en_cours");
     if (e2) redirect(`/lits/transferts-externes/${id}?erreur=${msg(e2.message)}`);
