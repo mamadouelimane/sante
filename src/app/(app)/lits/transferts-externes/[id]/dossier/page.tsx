@@ -21,9 +21,10 @@ export default async function Page({ params, searchParams }: {
   }>();
   if (error && error.code !== "22P02") throw new Error("Dossier de transfert indisponible.");
   if (!doc) notFound();
-  const { data: index, error: indexError } = await supabase.rpc("er_transfer_attachment_index", { p_transfer: id }).returns<{
+  const { data: attachmentData, error: indexError } = await supabase.rpc("er_transfer_attachment_index", { p_transfer: id });
+  const index = attachmentData as {
     files: { id: string; filename: string; size: number }[]; acknowledged_at: string | null; acknowledged_by: string | null;
-  } | null>();
+  } | null;
   if (indexError) throw new Error("Pièces jointes indisponibles.");
 
   return <>
