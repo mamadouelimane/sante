@@ -123,10 +123,11 @@ export async function neonatalUnit(nb: string, admit: boolean, f: FormData) {
   await requireRole([...CARE]);
   const reason = str(f.get("reason"));
   if (admit && !reason) redirect(`/maternite/nouveau-ne/${nb}?erreur=${enc("Indiquez le motif d'admission en néonatologie.")}`);
-  const { error } = await (await createClient()).from("newborns").update(admit
+  const { data, error } = await (await createClient()).from("newborns").update(admit
     ? { neonatal_unit: true, unit_admitted_at: new Date().toISOString(), unit_discharged_at: null, unit_reason: reason }
-    : { neonatal_unit: false, unit_discharged_at: new Date().toISOString() }).eq("id", nb);
-  back(`/maternite/nouveau-ne/${nb}`, error, admit ? "admis" : "sorti");
+    : { neonatal_unit: false, unit_discharged_at: new Date().toISOString() })
+    .eq("id", nb).eq("alive", true).eq("neonatal_unit", !admit).select("id").maybeSingle();
+  back(`/maternite/nouveau-ne/${nb}`, error ?? (data ? null : { message: "Ce dossier n’est plus dans l’état attendu. Rechargez la page." }), admit ? "admis" : "sorti");
 }
 
 // ---------------------------------------------------------------- revue des décès

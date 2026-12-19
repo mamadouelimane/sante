@@ -38,7 +38,7 @@ begin
   end if;
 
   delivery := record_delivery_with_newborns(pregnancy,details,jsonb_build_array(
-    child || jsonb_build_object('born_at',before_midnight),
+    child || jsonb_build_object('born_at',before_midnight,'bcg',true,'hepb0',true,'polio0',true),
     child || jsonb_build_object('born_at',after_midnight,'sex','M')
   ));
   if not exists (select from deliveries where id=delivery and admission_id=stay)
@@ -49,6 +49,12 @@ begin
   end if;
   select id into strict first_baby from newborns where delivery_id=delivery and rank=1;
   select id into strict second_baby from newborns where delivery_id=delivery and rank=2;
+  if (select count(*) from vaccinations v join newborns n on n.patient_id=v.patient_id
+      where n.id=first_baby and v.given_on='2026-03-10'
+        and (v.vaccine,v.dose) in (('BCG',1),('HEPB',0),('VPO',0))) <> 3
+    or exists(select from vaccinations v join newborns n on n.patient_id=v.patient_id where n.id=second_baby) then
+    raise exception 'Vaccinations reportées au mauvais carnet ou à la mauvaise date';
+  end if;
 
   perform set_config('request.jwt.claim.sub',clerk::text,true);
   begin
