@@ -91,6 +91,28 @@ begin
     raise exception 'Compte rendu source absent ou sans traçabilité';
   end if;
 end $$;
+do $$
+begin
+  if not exists(select from notifications where title='Compte rendu de transfert reçu'
+    and link like '%38000000-0000-4000-8000-000000000051/dossier' and patient_id is null) then
+    raise exception 'Notification de retour absente';
+  end if;
+end $$;
+reset role;
+do $$
+begin
+  if (select count(*) from notifications where title='Dossier de transfert disponible'
+    and user_id='38000000-0000-4000-8000-000000000012'
+    and link like '%38000000-0000-4000-8000-000000000051/dossier') <> 1 then
+    raise exception 'Notification du receveur absente ou dupliquée';
+  end if;
+  if remind_er_transfer_report_reading('38000000-0000-4000-8000-000000000051') <> 0 then raise exception 'Relance prématurée'; end if;
+  update er_transfer_documents set reported_at=now()-interval '25 hours' where transfer_id='38000000-0000-4000-8000-000000000051';
+  if remind_er_transfer_report_reading('38000000-0000-4000-8000-000000000051') <> 1 then raise exception 'Relance non envoyée'; end if;
+  if remind_er_transfer_report_reading('38000000-0000-4000-8000-000000000051') <> 0 then raise exception 'Relance dupliquée'; end if;
+end $$;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','38000000-0000-4000-8000-000000000011',true);
 select acknowledge_er_transfer_report('38000000-0000-4000-8000-000000000051');
 select set_config('request.jwt.claim.sub','38000000-0000-4000-8000-000000000012',true);
 do $$
