@@ -5,7 +5,7 @@ import { Submit } from "@/components/submit";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { age, dateFr, dateTimeFr, fullName, minutesSince, timeFr, todayISO } from "@/lib/format";
-import { ER_BOARDING_BLOCK, ER_DEPARTURE, ER_STATUS, TRIAGE } from "@/lib/labels";
+import { ER_BOARDING_BLOCK, ER_DEPARTURE, ER_ORIENT, ER_STATUS, TRIAGE } from "@/lib/labels";
 import { vitalsLine } from "@/lib/er-scores";
 import { ER_ROLES } from "@/lib/types";
 import { requestWardTransport, updateBoardingPlan, verifyEmergencyIdentity } from "../actions";
@@ -90,6 +90,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </div>
 
       <div className="flex flex-col gap-6">
+        {clinical && !open && v.orientation && <Card title="Orientation du passage">
+          <p>{ER_ORIENT[v.orientation] ?? v.orientation}</p>
+          {v.transfer_destination && <p className="break-words text-sm text-muted">Destination du transfert · {v.transfer_destination}</p>}
+        </Card>}
         {(canOrientAmbulatory || orientation) && <section id="ambulatoire"><Card title="Orientation ambulatoire">
           {ambulatory?.error ? <Notice tone="danger">Orientation ambulatoire indisponible.</Notice> : <>
             {orientation && <p className="mb-3 text-sm">
