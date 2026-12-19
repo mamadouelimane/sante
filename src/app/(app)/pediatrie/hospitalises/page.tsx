@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Badge, Notice, PageHeader } from "@/components/ui";
 import { AutoRefresh } from "@/components/auto-refresh";
-import { requireRole } from "@/lib/session";
+import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { fullName } from "@/lib/format";
 
@@ -18,7 +18,7 @@ const ageLabel = (b: string) => { const m = Math.floor((Date.now() - +new Date(`
  * score ≥ 5 ou un item à 3), poids et variation depuis l'admission, entrées-sorties des 24 h (hydratation, alimentation, diurèse en ml/kg/h).
  */
 export default async function Page() {
-  await requireRole(["admin", "medecin", "infirmier", "direction"]);
+  const staff = await requireRole(["admin", "medecin", "infirmier", "direction"]);
   const supabase = await createClient();
   const born15 = new Date(Date.now() - 15 * 365.25 * 86_400_000).toISOString().slice(0, 10), since = new Date(Date.now() - 24 * 3600_000).toISOString();
   const { data: raw } = await supabase.from("admissions").select("id, admitted_at, ward:wards(name), bed:beds(room, number), patient:patients!inner(id, first_name, last_name, file_number, birth_date)")
@@ -60,6 +60,9 @@ export default async function Page() {
                 <dt className="text-muted">Dernières constantes</dt><dd>{last ? `il y a ${ago(last.taken_at)}${last.temp ? ` · ${String(last.temp).replace(".", ",")} °C` : ""}${last.spo2 ? ` · SpO₂ ${last.spo2} %` : ""}` : "aucune"}</dd>
               </dl>
               {alert && <p className="mt-2 text-sm font-semibold text-danger" data-alerte>PEWS en alerte : avis médical</p>}
+              {a.patient && can(staff, ["admin", "medecin", "infirmier"]) && (
+                <Link className="mt-3 inline-block text-sm font-semibold text-primary underline" href={`/patients/${a.patient.id}/vaccination`}>Carnet de vaccination</Link>
+              )}
             </article>))}
         </div>)}
     </>
