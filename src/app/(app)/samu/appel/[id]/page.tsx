@@ -7,12 +7,12 @@ import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr, timeFr } from "@/lib/format";
 import { AMB_KIND, CALL_STATUS, DECISION, OUTCOME, PRIORITY, minutes, osm } from "@/lib/samu";
-import { arrive, confirmAmbulanceHandover, dispatch, prealert, regulate, sendPosition, step } from "../../actions";
+import { arrive, dispatch, prealert, regulate, sendPosition, step } from "../../actions";
 import { PATHWAYS } from "@/lib/er-pathways";
 
 export const metadata = { title: "Appel d'urgence" };
 export const dynamic = "force-dynamic";
-const OK: Record<string, string> = { reception: "Remise du patient confirmée.", prealerte: "Pré-alerte envoyée aux urgences.",
+const OK: Record<string, string> = { prealerte: "Pré-alerte envoyée aux urgences.",
   pris: "Appel enregistré : régulez-le maintenant.", regule: "Appel régulé.", engage: "Ambulance engagée.", sur_place: "Équipe sur place.",
   transport: "Transport en cours.", clos: "Intervention terminée.", annule: "Appel annulé.", arrive: "Patient arrivé : la venue aux urgences est créée.", position: "Position de l'ambulance mise à jour.",
 };
@@ -41,7 +41,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     <>
       <PageHeader title={`Appel n° ${c.number}`} subtitle={`${c.complaint} · reçu à ${timeFr(c.received_at)}`}
         actions={<><Badge tone={CALL_STATUS[c.status].tone}>{CALL_STATUS[c.status].label}</Badge><Link href="/samu" className="text-sm text-primary">← Régulation</Link></>} />
-      {sp.ok && OK[sp.ok] && <Notice tone="ok">{OK[sp.ok]}{sp.er ? <> <Link href="/urgences" className="font-semibold underline">Voir aux urgences</Link></> : null}</Notice>}
+      {sp.ok && OK[sp.ok] && <Notice tone="ok">{OK[sp.ok]}{sp.ok === "arrive" && c.er_visit_id ? <> <Link href={`/urgences/${c.er_visit_id}#remise-ambulance`} className="font-semibold underline">Voir aux urgences</Link></> : null}</Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="flex flex-col gap-6 lg:col-span-2">
@@ -63,7 +63,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             <Link href={`/urgences/${c.er_visit_id}`} className="text-primary underline">Ouvrir le passage lié</Link>
             {handover.error ? <Notice tone="danger">Confirmation indisponible.</Notice> : handover.data ?
               <p className="mt-2 text-sm">Remise confirmée le {dateTimeFr(handover.data.received_at)}.</p> :
-              regulator && <form className="mt-2" action={confirmAmbulanceHandover.bind(null, id)}><Submit>Confirmer la remise du patient</Submit></form>}
+              <p className="mt-2 text-sm">En attente de confirmation dans le passage aux urgences.</p>}
           </Card>}
 
           {regulator && !["arrive", "clos", "annule"].includes(c.status) && (
@@ -99,7 +99,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                 </form>
               ) : <p className="text-sm text-muted">La régulation est faite par un médecin ou un infirmier.</p>}
               <form action={dispatch.bind(null, id, true)} className="mt-4 flex flex-wrap items-end gap-2 border-t border-line pt-4" data-depart-reflexe>
-                <div className="min-w-60 flex-1"><Field label="Détresse vitale évidente : départ réflexe (classe l'appel en P0)">{ambSelect}</Field></div>
+                <div className="w-full min-w-0 sm:flex-1"><Field label="Détresse vitale évidente : départ réflexe (classe l'appel en P0)">{ambSelect}</Field></div>
                 <Submit variant="danger">Départ réflexe</Submit>
               </form>
             </Card>
@@ -108,7 +108,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           {act && c.status === "regule" && (
             <Card title="Engager une ambulance">
               <form action={dispatch.bind(null, id, false)} className="flex flex-wrap items-end gap-2" data-engager>
-                <div className="min-w-60 flex-1">{ambSelect}</div>
+                <div className="w-full min-w-0 sm:flex-1">{ambSelect}</div>
                 <Submit>Engager</Submit>
               </form>
               {(free ?? []).length === 0 && <p className="mt-2 text-sm font-semibold text-danger">Aucune ambulance disponible.</p>}

@@ -8,7 +8,7 @@ import { age, dateFr, dateTimeFr, fullName, minutesSince, timeFr, todayISO } fro
 import { ER_BOARDING_BLOCK, ER_DEPARTURE, ER_ORIENT, ER_STATUS, TRIAGE } from "@/lib/labels";
 import { vitalsLine } from "@/lib/er-scores";
 import { ER_ROLES } from "@/lib/types";
-import { requestWardTransport, updateBoardingPlan, verifyEmergencyIdentity } from "../actions";
+import { receiveAmbulancePatient, requestWardTransport, updateBoardingPlan, verifyEmergencyIdentity } from "../actions";
 import { PATHWAYS, REEVAL } from "@/lib/er-pathways";
 import { activatePathway, closePathway, pathwayStep } from "../pathway-actions";
 import { addDischargeFollowup, logDischargeContact, orientAmbulatory, prepareDischarge } from "../suivi/actions";
@@ -33,6 +33,10 @@ export default async function Page({ params, searchParams }: { params: Promise<{
     ? await supabase.from("er_identity_checks").select("verified_at").eq("patient_id", p.id).maybeSingle()
     : { data: null, error: null };
   const clinical = can(staff, ["admin", "medecin", "infirmier"]);
+  const { data: samu } = clinical ? await supabase.from("emergency_calls").select("id,number,arrived_at,notes")
+    .eq("er_visit_id", id).eq("status", "arrive").maybeSingle() : { data: null };
+  const receipt = samu ? await supabase.from("ambulance_handover_receipts").select("received_at")
+    .eq("call_id", samu.id).maybeSingle() : null;
   const history = clinical ? await supabase.from("er_triage_history")
     .select("id, event, previous_triage, triage, suggested_triage, vitals, recorded_at, author:profiles(full_name)")
     .eq("er_visit_id", id).order("recorded_at", { ascending: false }).limit(50) : null;
@@ -92,6 +96,13 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </div>
 
       <div className="flex flex-col gap-6">
+        {samu && <section id="remise-ambulance"><Card title="Remise par l’ambulance">
+          <p className="mb-2 text-sm"><Link className="text-primary" href={`/samu/appel/${samu.id}`}>Appel SAMU n° {samu.number}</Link> · Arrivée le {dateTimeFr(samu.arrived_at)}</p>
+          {samu.notes && <p className="mb-2 whitespace-pre-wrap break-words text-sm">{samu.notes}</p>}
+          {receipt?.error ? <Notice tone="danger">Accusé de remise indisponible.</Notice> : receipt?.data ?
+            <p className="text-sm">Remise confirmée le {dateTimeFr(receipt.data.received_at)}.</p> :
+            <form action={receiveAmbulancePatient.bind(null, id)}><Submit>Confirmer la remise du patient</Submit></form>}
+        </Card></section>}
         {transfer && <Card title="Transfert externe"><LinkButton href={`/lits/transferts-externes/${transfer.id}`}>Suivre le transfert {transfer.number}</LinkButton></Card>}
         {clinical && !open && v.orientation && <Card title="Orientation du passage">
           <p>{ER_ORIENT[v.orientation] ?? v.orientation}</p>
