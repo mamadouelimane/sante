@@ -40,6 +40,16 @@ export async function dispatch(id: string, reflex: boolean, f: FormData) {
   back(id, error ? "erreur=" + enc(error.message) : "ok=engage");
 }
 
+export async function reassignVehicle(id: string, previous: string, form: FormData) {
+  await requireRole(["admin", "medecin", "infirmier"]);
+  const { error } = await (await createClient()).rpc("reassign_samu_vehicle", {
+    p_call: id, p_previous: previous, p_replacement: str(form.get("replacement")), p_reason: str(form.get("reason")),
+  });
+  revalidatePath("/samu/ambulances");
+  revalidatePath("/samu/disponibilite");
+  back(id, error ? "erreur=" + enc(error.message) : "ok=reaffecte");
+}
+
 export async function step(id: string, s: "sur_place" | "transport" | "clos" | "annule", f: FormData) {
   await requireRole([...SAMU]);
   const supabase = await createClient();
