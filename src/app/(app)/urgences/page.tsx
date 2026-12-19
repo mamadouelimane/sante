@@ -225,7 +225,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                 {r.notes && <div className="text-xs">{r.notes}</div>}
               </Td>
               <Td><Badge tone={ER_STATUS[r.status]?.tone}>{ER_STATUS[r.status]?.label}</Badge>{r.doctor && <div className="text-xs text-muted">{r.doctor.full_name}</div>}</Td>
-              <Td className="min-w-72">
+              <Td className="min-w-0 sm:min-w-72">
                 <div className="flex flex-col items-end gap-2">
                   {clinical && r.status === "attente" && <form action={takeCharge.bind(null, r.id)}><Submit className="px-3 py-1" pendingText="…">Prendre en charge</Submit></form>}
                   {clinical && r.status !== "attente" && (
@@ -250,13 +250,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                     </details>
                   )}
                   {writable && r.patient && <Link className="text-sm font-semibold text-primary" href={`/lits/demande?patient=${r.patient.id}&origine=urgences&motif=${encodeURIComponent(r.complaint)}`}>Demander un lit</Link>}
-                  {writable && (
-                    <form action={orientPatient.bind(null, r.id)} className="flex gap-1">
+                  {clinical && r.seen_at && (
+                    <form action={orientPatient.bind(null, r.id)} className="grid w-full min-w-0 gap-2" data-er-orientation>
                       <Select name="orientation" defaultValue="" required className="py-1 text-xs" aria-label="Orientation">
                         <option value="" disabled>Orientation…</option>
                         {Object.entries(ER_ORIENT).filter(([k]) => k !== "parti_sans_soins").map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                       </Select>
-                      <Submit variant="secondary" className="px-2 py-1 text-xs" pendingText="…">Sortir</Submit>
+                      <Input name="destination" aria-label="Destination du transfert" placeholder="Destination si transfert" maxLength={200} />
+                      <Submit variant="secondary" className="px-2 py-1 text-xs" pendingText="…">Valider l’orientation</Submit>
                     </form>
                   )}
                   {clinical && <details className="text-xs">

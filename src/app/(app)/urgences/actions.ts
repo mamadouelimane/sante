@@ -41,6 +41,10 @@ export async function registerArrival(f: FormData) {
   const staff = await requireRole(ER_ROLES);
   const supabase = await createClient();
   let patient_id = str(f.get("patient_id"));
+  const triage = toInt(f.get("triage"), 3);
+  const complaint = str(f.get("complaint"));
+  if (!complaint) err("Le motif de recours est obligatoire.");
+  if (triage < 1 || triage > 5) err("Niveau de tri invalide.");
   if (!patient_id) {
     const last = str(f.get("last_name")) ?? "INCONNU";
     const first = str(f.get("first_name")) ?? `X ${new Date().toISOString().slice(11, 16)}`;
@@ -54,10 +58,6 @@ export async function registerArrival(f: FormData) {
   }
   const { data: open } = await supabase.from("er_visits").select("id").eq("patient_id", patient_id!).neq("status", "sorti").maybeSingle();
   if (open) err("Ce patient est déjà aux urgences.");
-  const triage = toInt(f.get("triage"), 3);
-  const complaint = str(f.get("complaint"));
-  if (!complaint) err("Le motif de recours est obligatoire.");
-  if (triage < 1 || triage > 5) err("Niveau de tri invalide.");
   const v = readVitals(f);
   const { data: pt } = await supabase.from("patients").select("birth_date").eq("id", patient_id!).maybeSingle();
   const sc = erScores(v, { child: isChild(pt?.birth_date) });
@@ -77,7 +77,9 @@ export async function registerArrival(f: FormData) {
 export async function takeCharge(id: string) {
   const staff = await requireRole(CLINICAL);
   const supabase = await createClient();
-  await supabase.from("er_visits").update({ status: "en_soins", doctor_id: staff.role === "medecin" ? staff.id : undefined }).eq("id", id).eq("status", "attente");
+  const { data, error } = await supabase.from("er_visits").update({ status: "en_soins", doctor_id: staff.role === "medecin" ? staff.id : undefined })
+    .eq("id", id).eq("status", "attente").select("id").maybeSingle();
+  if (error || !data) err(error?.message ?? "Le passage n’est plus en attente.");
   revalidatePath("/urgences");
   redirect("/urgences");
 }
@@ -89,20 +91,20 @@ export async function updateEr(id: string, f: FormData) {
   const patch: Record<string, unknown> = { notes: str(f.get("notes")), box: str(f.get("box")) };
   if (triage >= 1 && triage <= 5) patch.triage = triage;
   if (f.get("observation") === "1") patch.status = "observation";
-  const { error } = await supabase.from("er_visits").update(patch).eq("id", id);
-  if (error) err(error.message);
+  const { data, error } = await supabase.from("er_visits").update(patch).eq("id", id)
+    .neq("status", "sorti").select("id").maybeSingle();
+  if (error || !data) err(error?.message ?? "Ce passage est déjà clôturé.");
   revalidatePath("/urgences");
   redirect("/urgences?ok=maj");
 }
 
 export async function orientPatient(id: string, f: FormData) {
-  await requireRole(ER_ROLES);
+  await requireRole(CLINICAL);
   const supabase = await createClient();
   const orientation = str(f.get("orientation"));
   if (!orientation) err("Choisissez l'orientation.");
   const departure = orientation && Object.hasOwn(ER_DEPARTURE, orientation) ? orientation : null;
   if (departure) {
-    await requireRole(CLINICAL);
     const reason = str(f.get("notes"));
     if (!reason || reason.length < 3 || reason.length > 500) err("Renseignez les circonstances du départ (3 à 500 caractères).");
     const { data, error } = await supabase.from("er_visits").update({
@@ -113,12 +115,26 @@ export async function orientPatient(id: string, f: FormData) {
     redirect("/urgences?ok=sorti");
   }
   if (!orientation || !Object.hasOwn(ER_ORIENT, orientation)) err("Orientation invalide.");
-  const { data: v } = await supabase.from("er_visits").select("patient_id, complaint").eq("id", id).single();
+  const { data: v } = await supabase.from("er_visits").select("patient_id, complaint, decision_at")
+    .eq("id", id).neq("status", "sorti").not("seen_at", "is", null).maybeSingle();
+  if (!v) err("Évaluez le patient avant de l’orienter et vérifiez que le passage est encore ouvert.");
   if (orientation === "hospitalisation") {
-    await supabase.from("er_visits").update({ decision_at: new Date().toISOString() }).eq("id", id).is("decision_at", null);
+    if (!v!.decision_at) {
+      const { data, error } = await supabase.from("er_visits").update({ decision_at: new Date().toISOString() })
+        .eq("id", id).neq("status", "sorti").is("decision_at", null).select("id").maybeSingle();
+      if (error || !data) err(error?.message ?? "L’état du passage a changé. Rechargez le tableau.");
+    }
     redirect(`/admissions/nouvelle?patient=${v!.patient_id}&er=${id}&motif=${encodeURIComponent(v!.complaint)}`);
   }
-  await supabase.from("er_visits").update({ status: "sorti", orientation, notes: str(f.get("notes")) ?? undefined }).eq("id", id);
+  const destination = str(f.get("destination"));
+  if (orientation === "transfert" && (!destination || destination.length < 3 || destination.length > 200)) {
+    err("Indiquez la destination du transfert (3 à 200 caractères).");
+  }
+  const { data, error } = await supabase.from("er_visits").update({
+    status: "sorti", orientation, transfer_destination: orientation === "transfert" ? destination : null,
+  })
+    .eq("id", id).neq("status", "sorti").select("id").maybeSingle();
+  if (error || !data) err(error?.message ?? "Ce passage est déjà clôturé.");
   revalidatePath("/urgences");
   redirect("/urgences?ok=sorti");
 }
