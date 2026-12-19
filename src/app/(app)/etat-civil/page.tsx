@@ -16,7 +16,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const supabase = await createClient();
   const since = new Date(Date.now() - 60 * 86_400_000).toISOString();
   const newborn = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(sp.naissance ?? "") ? sp.naissance : null;
-  const birthQuery = supabase.from("newborns").select("id, sex, rank, alive, delivery:deliveries!inner(delivered_at, pregnancy:pregnancies(patient:patients(first_name, last_name)))")
+  const birthQuery = supabase.from("newborns").select("id, sex, rank, alive, born_at, delivery:deliveries!inner(delivered_at, pregnancy:pregnancies(patient:patients(first_name, last_name)))")
     .eq("alive", true);
   const targetedDeclaration = newborn ? await supabase.from("civil_declarations").select("id").eq("newborn_id", newborn).maybeSingle() : null;
   const [{ data: decl }, { data: births }, { data: deaths }, c] = await Promise.all([
@@ -27,7 +27,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     getConnector(supabase, "etat_civil"),
   ]);
   const done = new Set((decl ?? []).flatMap((d) => [d.newborn_id, d.death_id]).filter(Boolean));
-  type B = { id: string; sex: string; rank: number; delivery: { delivered_at: string; pregnancy: { patient: { first_name: string; last_name: string } } } };
+  type B = { id: string; sex: string; rank: number; born_at: string | null; delivery: { delivered_at: string; pregnancy: { patient: { first_name: string; last_name: string } } } };
   type D = { id: string; died_at: string; patient: { first_name: string; last_name: string } };
   const todoB = ((births ?? []) as unknown as B[]).filter((b) => !done.has(b.id) && !targetedDeclaration?.data);
   const todoD = ((deaths ?? []) as unknown as D[]).filter((d) => !done.has(d.id));
@@ -41,7 +41,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <Card title={`Naissances à déclarer (${todoB.length})`}>
           {todoB.length === 0 ? <p className="text-sm text-muted">{newborn ? "Aucun dossier de naissance à préparer pour cette sélection." : "Aucune naissance en attente sur les 60 derniers jours."}</p> : todoB.map((b) => (
             <details key={b.id} open={newborn === b.id} className="border-b border-line py-2" data-birth={b.id}>
-              <summary className="cursor-pointer text-sm">{dateTimeFr(b.delivery.delivered_at)} · {b.sex === "F" ? "fille" : b.sex === "M" ? "garçon" : "enfant"} de {b.delivery.pregnancy.patient.first_name} {b.delivery.pregnancy.patient.last_name}{b.rank > 1 ? ` (rang ${b.rank})` : ""}</summary>
+              <summary className="cursor-pointer text-sm">{dateTimeFr(b.born_at ?? b.delivery.delivered_at)} · {b.sex === "F" ? "fille" : b.sex === "M" ? "garçon" : "enfant"} de {b.delivery.pregnancy.patient.first_name} {b.delivery.pregnancy.patient.last_name} (rang {b.rank})</summary>
               <form action={prepareBirth} className="mt-2 grid gap-2 sm:grid-cols-2">
                 <input type="hidden" name="newborn" value={b.id} />
                 <Field label="Prénom de l'enfant"><Input name="enfant_prenom" required /></Field>
