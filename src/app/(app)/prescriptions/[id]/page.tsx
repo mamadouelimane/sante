@@ -76,7 +76,12 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                   <Td className="tabular-nums">{i.quantity} {unitFr(i.drug.unit, i.quantity)}</Td>
                   <Td className="tabular-nums">{i.dispensed}</Td>
                   <Td className="tabular-nums">{stock.get(i.drug.id) ?? 0}</Td>
-                  <Td>{pharma && left > 0 ? <input name={`qty_${i.id}`} type="number" min={0} max={left} defaultValue={Math.min(left, stock.get(i.drug.id) ?? 0)} className="w-20 rounded-lg border border-line px-2 py-1 text-sm" /> : null}</Td>
+                  <Td>{pharma && left > 0 ? (
+                    <>
+                      <input type="hidden" name={`expected_${i.id}`} value={i.dispensed} />
+                      <input name={`qty_${i.id}`} aria-label={`Quantité à délivrer de ${i.drug.dci}`} type="number" min={0} max={left} defaultValue={Math.min(left, stock.get(i.drug.id) ?? 0)} className="w-20 rounded-lg border border-line px-2 py-1 text-sm" />
+                    </>
+                  ) : null}</Td>
                 </tr>
               );
             })}
