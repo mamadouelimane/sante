@@ -61,9 +61,15 @@ export async function recordDelivery(id: string, f: FormData) {
     const i = index + 1;
     const sex = str(f.get(`sex_${i}`));
     const alive = f.get(`alive_${i}`);
+    const rawBirthTime = str(f.get(`born_at_${i}`));
+    const birthTime = rawBirthTime ? new Date(rawBirthTime) : null;
+    if (birthTime && !Number.isFinite(birthTime.getTime())) {
+      redirect(`/maternite/${id}?erreur=${enc(`Date de naissance invalide pour l’enfant ${i}.`)}`);
+    }
     return {
       alive: alive === "1" ? true : alive === "0" ? false : null,
       sex: sex === "F" || sex === "M" ? sex : null,
+      born_at: birthTime?.toISOString() ?? null,
       weight_g: num(f.get(`weight_${i}`)), apgar1: num(f.get(`apgar1_${i}`)), apgar5: num(f.get(`apgar5_${i}`)),
       resuscitated: f.get(`resus_${i}`) === "1", breastfed_1h: f.get(`breast_${i}`) === "1", vitamin_k: f.get(`vitk_${i}`) === "1",
       bcg: f.get(`bcg_${i}`) === "1", polio0: f.get(`polio_${i}`) === "1", hepb0: f.get(`hepb_${i}`) === "1",

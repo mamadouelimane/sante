@@ -45,7 +45,8 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const d = nb.delivery as { delivered_at: string; ga_weeks: number | null; pregnancy_id: string; pregnancy: { patient: { first_name: string; last_name: string } } };
   const { data: rows } = await supabase.from("newborn_checks").select("*, who:profiles(full_name)").eq("newborn_id", id).order("checked_at");
   const checks = (rows ?? []) as unknown as C[];
-  const born = +new Date(d.delivered_at);
+  const birthTime = nb.born_at ?? d.delivered_at;
+  const born = +new Date(birthTime);
   const lastW = [...checks].reverse().find((c) => c.weight_g)?.weight_g ?? null;
   const loss = weightLoss(nb.weight_g, lastW);
   const lastB = [...checks].reverse().find((c) => c.bilirubin !== null);
@@ -57,7 +58,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   return (
     <>
       {nb.alive && write && <LinkButton variant="secondary" href={`/etat-civil?naissance=${id}`}>Préparer le dossier d’état civil</LinkButton>}
-      <PageHeader title={`Nouveau-né de ${mother.first_name} ${mother.last_name}`} subtitle={`Né le ${dateTimeFr(d.delivered_at)} à ${ga} SA · ${nb.sex === "F" ? "fille" : nb.sex === "M" ? "garçon" : "sexe non précisé"} · ${nb.weight_g ? `${nb.weight_g} g` : "poids non noté"}`}
+      <PageHeader title={`Nouveau-né de ${mother.first_name} ${mother.last_name}`} subtitle={`Né le ${dateTimeFr(birthTime)} à ${ga} SA · ${nb.sex === "F" ? "fille" : nb.sex === "M" ? "garçon" : "sexe non précisé"} · ${nb.weight_g ? `${nb.weight_g} g` : "poids non noté"}`}
         actions={<><LinkButton variant="secondary" href={`/maternite/${d.pregnancy_id}/suites`}>Suites de couches</LinkButton>{nb.patient_id && <LinkButton variant="secondary" href={`/patients/${nb.patient_id}`}>Dossier</LinkButton>}</>} />
       {sp.ok && OK[sp.ok] && <Notice tone="ok">{OK[sp.ok]}</Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}

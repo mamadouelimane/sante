@@ -2,6 +2,8 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Badge, Card, LinkButton, Notice, PageHeader } from "@/components/ui";
 import { Submit } from "@/components/submit";
+import { PrintButton } from "@/components/print-button";
+import { PrintHeader } from "@/components/print-header";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateFr, dateTimeFr } from "@/lib/format";
@@ -20,7 +22,7 @@ const OK: Record<string, string> = { prepare: "Déclaration préparée : vérifi
 const val = (k: string, v: unknown) => (typeof v === "boolean" ? (v ? "oui" : "non") : k === "sexe" ? (v === "F" ? "Féminin" : v === "M" ? "Masculin" : String(v)) : /_le$|naissance$/.test(k) && typeof v === "string" ? (v.length > 10 ? dateTimeFr(v) : dateFr(v)) : String(v));
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<Record<string, string>> }) {
-  await requireRole(["admin", "medecin", "infirmier", "accueil"]);
+  const staff = await requireRole(["admin", "medecin", "infirmier", "accueil"]);
   const { id } = await params; const sp = await searchParams;
   const { data: d } = await (await createClient()).from("civil_declarations").select("*").eq("id", id).maybeSingle();
   if (!d) notFound();
@@ -28,14 +30,20 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const qr = await qrSvg(`${h.get("x-forwarded-proto") ?? "https"}://${h.get("host")}/verifier/${d.verification_code}`);
   return (
     <>
-      <PageHeader title={`Déclaration de ${d.kind === "naissance" ? "naissance" : "décès"} n° ${d.number}`} subtitle={`Préparée le ${dateTimeFr(d.created_at)}`}
-        actions={<LinkButton variant="secondary" href="/etat-civil">Toutes les déclarations</LinkButton>} />
-      {sp.ok && OK[sp.ok] && <Notice tone="ok">{OK[sp.ok]}</Notice>}
-      {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
+      <div className="no-print">
+        <PageHeader title={`Déclaration de ${d.kind === "naissance" ? "naissance" : "décès"} n° ${d.number}`} subtitle={`Préparée le ${dateTimeFr(d.created_at)}`}
+          actions={<><LinkButton variant="secondary" href="/etat-civil">Toutes les déclarations</LinkButton><PrintButton label="Imprimer la déclaration" /></>} />
+        {sp.ok && OK[sp.ok] && <Notice tone="ok">{OK[sp.ok]}</Notice>}
+        {sp.erreur && <Notice tone="danger">{sp.erreur}</Notice>}
+      </div>
       <div className="mb-4 flex flex-wrap items-center gap-2" data-civil-status={d.status}><Badge tone={ST[d.status][1]}>{ST[d.status][0]}</Badge>{d.reference && <span className="font-mono text-xs">référence {d.reference}</span>}{d.error && <span className="text-sm text-danger">{d.error}</span>}</div>
-      <Card>
+      <Card className="print-area">
+        <div className="hidden print:block">
+          <PrintHeader clinic={staff.clinic} title={`Déclaration de ${d.kind === "naissance" ? "naissance" : "décès"}`}
+            right={<p>N° {d.number}<br />Préparée le {dateTimeFr(d.created_at)}</p>} />
+        </div>
         <div className="flex flex-wrap justify-between gap-6">
-          <dl className="grid flex-1 gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
+          <dl className="grid w-full min-w-0 flex-1 basis-64 gap-x-6 gap-y-1 text-sm wrap-anywhere sm:grid-cols-2">
             {Object.entries(d.data as Record<string, unknown>).filter(([k]) => LABEL[k]).map(([k, v]) => <div key={k}><dt className="text-xs text-muted">{LABEL[k]}</dt><dd>{val(k, v)}</dd></div>)}
           </dl>
           <div className="text-center"><div className="h-28 w-28" dangerouslySetInnerHTML={{ __html: qr }} /><div className="mt-1 font-mono text-xs">{d.verification_code}</div></div>

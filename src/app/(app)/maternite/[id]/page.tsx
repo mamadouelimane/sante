@@ -33,7 +33,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const lastAlerts = vs.length ? ancAlerts(vs.at(-1)!) : [];
   const has = (k: "td_dose" | "ipt_dose") => vs.filter((v) => v[k]).length;
   const tests = (k: "hiv_test" | "syphilis_test") => vs.find((v) => v[k])?.[k] ?? null;
-  const babies = (del?.babies ?? []) as { id: string; rank: number; sex: string | null; alive: boolean; weight_g: number | null; apgar1: number | null; apgar5: number | null; patient_id: string | null; breastfed_1h: boolean; bcg: boolean; polio0: boolean; vitamin_k: boolean }[];
+  const babies = (del?.babies ?? []) as { id: string; rank: number; sex: string | null; alive: boolean; born_at: string | null; weight_g: number | null; apgar1: number | null; apgar5: number | null; patient_id: string | null; breastfed_1h: boolean; bcg: boolean; polio0: boolean; vitamin_k: boolean }[];
 
   return (
     <>
@@ -110,7 +110,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
           <Table head={["Enfant", "Sexe", "Poids", "Apgar 1/5", "Soins essentiels", "Dossier"]}>
             {babies.sort((a, b) => a.rank - b.rank).map((b) => (
               <tr key={b.id}>
-                <Td>{b.rank}{!b.alive && <> <Badge tone="danger">mort-né</Badge></>}</Td><Td>{b.sex ?? "—"}</Td><Td>{b.weight_g ? `${b.weight_g} g` : "—"}</Td>
+                  <Td>{b.rank}{!b.alive && <> <Badge tone="danger">mort-né</Badge></>}{b.born_at && <div className="text-xs text-muted">{dateTimeFr(b.born_at)}</div>}</Td><Td>{b.sex ?? "—"}</Td><Td>{b.weight_g ? `${b.weight_g} g` : "—"}</Td>
                 <Td>{b.apgar1 ?? "—"} / {b.apgar5 ?? "—"}</Td>
                 <Td className="text-xs">{[b.breastfed_1h && "allaité < 1 h", b.vitamin_k && "vitamine K", b.bcg && "BCG", b.polio0 && "polio 0"].filter(Boolean).join(" · ") || "—"}</Td>
                 <Td>{b.alive ? <Link className="text-primary" href={`/maternite/nouveau-ne/${b.id}`}>Surveillance</Link> : "—"}{b.alive && <> · <Link className="text-primary" href={`/etat-civil?naissance=${b.id}`}>État civil</Link></>}{b.patient_id && <> · <Link className="text-primary" href={`/patients/${b.patient_id}`}>Dossier</Link></>}</Td>
@@ -136,6 +136,9 @@ export default async function Page({ params, searchParams }: { params: Promise<{
                   <legend className="px-1 text-sm font-semibold">Enfant {i}{i > 1 ? " (si naissance multiple)" : ""}</legend>
                   <Field label="Sexe"><Select name={`sex_${i}`} defaultValue=""><option value="">—</option><option value="F">Fille</option><option value="M">Garçon</option></Select></Field>
                   <Field label="État"><Select name={`alive_${i}`} defaultValue="1"><option value="1">Vivant</option><option value="0">Mort-né</option></Select></Field>
+                  <Field label="Date et heure propres à l’enfant" hint="Facultatif. À préciser si différentes de l’heure d’accouchement." className="sm:col-span-2">
+                    <Input name={`born_at_${i}`} type="datetime-local" />
+                  </Field>
                   <Field label="Poids (g)"><Input name={`weight_${i}`} type="number" /></Field>
                   <Field label="Apgar 1 min"><Input name={`apgar1_${i}`} type="number" min={0} max={10} /></Field>
                   <Field label="Apgar 5 min"><Input name={`apgar5_${i}`} type="number" min={0} max={10} /></Field>
