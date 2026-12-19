@@ -50,6 +50,14 @@ export async function reassignVehicle(id: string, previous: string, form: FormDa
   back(id, error ? "erreur=" + enc(error.message) : "ok=reaffecte");
 }
 
+export async function updateTransportEta(id: string, form: FormData) {
+  await requireRole(["admin", "medecin", "infirmier"]);
+  const { error } = await (await createClient()).rpc("set_samu_transport_eta", {
+    p_call: id, p_minutes: int(form.get("remaining_minutes")),
+  });
+  back(id, error ? "erreur=" + enc(error.message) : "ok=eta");
+}
+
 export async function step(id: string, s: "sur_place" | "transport" | "clos" | "annule", f: FormData) {
   await requireRole([...SAMU]);
   const supabase = await createClient();

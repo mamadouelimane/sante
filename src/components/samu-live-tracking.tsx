@@ -1,0 +1,115 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { createBrowserSupabase } from "@/lib/supabase/client";
+import { CALL_STATUS, osm } from "@/lib/samu";
+import { timeFr } from "@/lib/format";
+
+type Mission = {
+  id: string; number: number; status: string; vehicle: string; latitude: number | null; longitude: number | null;
+  position_at: string | null; tracking_from: string | null; eta: string | null; eta_source: string | null;
+};
+const SIGNAL_TIMEOUT = 90_000;
+
+export function SamuLiveTracking({ callId, transportOnly = false }: { callId?: string; transportOnly?: boolean }) {
+  const [missions, setMissions] = useState<Mission[]>([]);
+  const [loaded, setLoaded] = useState(false);
+  const [connectionError, setConnectionError] = useState(false);
+  const [now, setNow] = useState(0);
+
+  useEffect(() => {
+    let active = true, running = false;
+    const db = createBrowserSupabase();
+    async function refresh() {
+      if (running) return;
+      running = true;
+      try {
+        const { data, error } = await db.rpc("samu_live_missions", { p_call: callId ?? null, p_transport_only: transportOnly });
+        if (!active) return;
+        setConnectionError(!!error);
+        if (!error) setMissions((data ?? []) as Mission[]);
+      } catch {
+        if (active) setConnectionError(true);
+      } finally {
+        if (active) { setLoaded(true); setNow(Date.now()); }
+        running = false;
+      }
+    }
+    void refresh();
+    const timer = window.setInterval(() => void refresh(), 10_000);
+    const clock = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => { active = false; window.clearInterval(timer); window.clearInterval(clock); };
+  }, [callId, transportOnly]);
+
+  if (!loaded) return <p className="text-sm text-muted">Chargement du suivi…</p>;
+  return <div className="space-y-3 text-sm" data-samu-live>
+    {connectionError && <p role="status" className="font-semibold text-danger">Actualisation indisponible · dernières données affichées.</p>}
+    {!missions.length && !connectionError && <p className="text-muted">Aucune intervention à suivre.</p>}
+    {missions.map(m => {
+      const since = m.tracking_from ? Date.parse(m.tracking_from) : now;
+      const fix = m.position_at ? Date.parse(m.position_at) : null;
+      const last = fix !== null && fix >= since ? fix : null;
+      const stale = now - (last ?? since) >= SIGNAL_TIMEOUT;
+      const delay = m.eta ? now - Date.parse(m.eta) : 0;
+      return <article key={m.id} className="min-w-0 space-y-1 break-words rounded-lg border border-line p-3" data-live-call={m.id}>
+        <p className="font-semibold">{callId ? m.vehicle : <Link href={`/samu/appel/${m.id}`} className="text-primary">Appel n° {m.number} · {m.vehicle}</Link>}</p>
+        <p>{CALL_STATUS[m.status]?.label}</p>
+        {last !== null && m.latitude !== null && m.longitude !== null
+          ? <a className="text-primary underline" href={osm(m.latitude, m.longitude)} target="_blank" rel="noopener noreferrer">Position à {timeFr(m.position_at!)} · Carte</a>
+          : <p className="text-muted">En attente de la première position de ce véhicule.</p>}
+        {stale && <p role="status" className="font-semibold text-danger">Alerte GPS · aucune position récente depuis 90 secondes.</p>}
+        {m.status === "transport" && <p>{m.eta ? `Arrivée estimée à ${timeFr(m.eta)} · ${m.eta_source === "prealerte" ? "préalerte" : "estimation de l’équipe"}` : "Arrivée estimée à renseigner."}</p>}
+        {delay >= 1000 && <p role="status" className="font-semibold text-danger">Alerte retard · heure d’arrivée estimée dépassée.</p>}
+      </article>;
+    })}
+  </div>;
+}
+
+export function SamuGpsSharing({ callId, vehicleId }: { callId: string; vehicleId: string }) {
+  const [sharing, setSharing] = useState(false);
+  const [status, setStatus] = useState("");
+  useEffect(() => {
+    if (!sharing) return;
+    let active = true, running = false;
+    const db = createBrowserSupabase();
+    function send() {
+      if (running || document.visibilityState !== "visible") return;
+      if (!navigator.geolocation) {
+        setStatus("Géolocalisation indisponible.");
+        setSharing(false);
+        return;
+      }
+      running = true;
+      navigator.geolocation.getCurrentPosition(async ({ coords }) => {
+        if (!active) return;
+        try {
+          const { error } = await db.rpc("publish_samu_live_position", {
+            p_call: callId, p_vehicle: vehicleId,
+            p_lat: Number(coords.latitude.toFixed(6)), p_lng: Number(coords.longitude.toFixed(6)),
+          });
+          if (active) setStatus(error ? "Position non transmise. Vérifiez la connexion et l’affectation." : "Position transmise.");
+        } catch {
+          if (active) setStatus("Position non transmise. Vérifiez la connexion.");
+        } finally {
+          running = false;
+        }
+      }, () => {
+        running = false;
+        if (active) setStatus("Position indisponible. Vérifiez l’autorisation et le signal.");
+      }, { enableHighAccuracy: true, maximumAge: 0, timeout: 12_000 });
+    }
+    send();
+    const timer = window.setInterval(send, 20_000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [sharing, callId, vehicleId]);
+
+  return <div className="mt-3 space-y-2 text-sm">
+    <button type="button" className="rounded-lg border border-line px-3 py-2 font-semibold" aria-pressed={sharing}
+      onClick={() => { setSharing(!sharing); setStatus(sharing ? "Partage GPS arrêté." : "Recherche de la position…"); }}>
+      {sharing ? "Arrêter le partage GPS" : "Démarrer le partage GPS"}
+    </button>
+    <p className="text-muted">Une position toutes les 20 secondes pendant que cet écran reste visible.</p>
+    {status && <p role="status">{status}</p>}
+  </div>;
+}
