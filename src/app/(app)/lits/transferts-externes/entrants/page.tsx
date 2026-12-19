@@ -1,4 +1,4 @@
-import { Badge, Card, LinkButton, Notice, PageHeader } from "@/components/ui";
+import { Badge, Card, Field, LinkButton, Notice, PageHeader, Textarea } from "@/components/ui";
 import { Submit } from "@/components/submit";
 import { requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
@@ -29,6 +29,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           {t.departure_at && <p>Départ · {dateTimeFr(t.departure_at)}</p>}
           {t.received_at && <p>Arrivée confirmée · {dateTimeFr(t.received_at)}</p>}
           {t.status === "recherche" && <form action={confirmIncomingTransfer.bind(null, t.id, "accepte")}><Submit>Accepter le transfert</Submit></form>}
+          {t.status === "recherche" && <details>
+            <summary className="cursor-pointer text-primary">Refuser la demande</summary>
+            <form className="mt-2 grid gap-2" action={confirmIncomingTransfer.bind(null, t.id, "refuse")}>
+              <Field label="Motif du refus"><Textarea name="reason" required minLength={3} maxLength={500} /></Field>
+              <div><Submit variant="secondary">Confirmer le refus</Submit></div>
+            </form>
+          </details>}
           {t.status === "parti" && <form action={confirmIncomingTransfer.bind(null, t.id, "recu")}><Submit>Confirmer l’arrivée</Submit></form>}
         </div>
       </Card>)}

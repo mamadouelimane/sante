@@ -23,7 +23,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
   const adm = t.admission as { id: string; ward: { name: string } | null } | null;
   const steps = t.er_visit_id && t.status === "parti" ? [["recu", "Réception confirmée"]] :
     t.er_visit_id ? NEXT[t.status]?.filter(([key]) => key !== t.status) : NEXT[t.status];
-  const senderSteps = t.receiving_clinic_id ? steps?.filter(([key]) => key !== "accepte" && key !== "recu") : steps;
+  const senderSteps = t.receiving_clinic_id ? steps?.filter(([key]) => !["accepte", "refuse", "recu"].includes(key)) : steps;
   const edit = can(staff, ["admin", "medecin", "infirmier"]) && !!senderSteps?.length;
   const ck = (k: string, l: string) => <label className="block"><input type="checkbox" name={k} defaultChecked={t[k as keyof typeof t] as boolean} /> {l}</label>;
   return (
@@ -37,13 +37,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <dl className="grid gap-1 text-sm sm:grid-cols-2">
           <div><dt className="text-muted">Motif</dt><dd>{t.reason}{t.specialty ? ` (${t.specialty})` : ""}</dd></div>
           <div><dt className="text-muted">Établissement d&apos;accueil</dt><dd>{fac?.name ?? t.facility_name}{fac?.phone ? ` · ${fac.phone}` : ""}</dd></div>
-          {t.contacted_name && <div><dt className="text-muted">Accepté par</dt><dd>{t.contacted_name}{t.contacted_at ? ` le ${dateTimeFr(t.contacted_at)}` : ""}</dd></div>}
+          {t.contacted_name && <div><dt className="text-muted">{t.status === "refuse" ? "Refus enregistré par" : "Accepté par"}</dt><dd>{t.contacted_name}{t.contacted_at ? ` le ${dateTimeFr(t.contacted_at)}` : ""}</dd></div>}
           {t.refusal_reason && <div><dt className="text-muted">Motif du refus</dt><dd>{t.refusal_reason}</dd></div>}
           {t.received_at && <div><dt className="text-muted">Réception confirmée auprès du receveur</dt><dd>{t.received_by} · {dateTimeFr(t.received_at)}</dd></div>}
           {t.departure_at && <div><dt className="text-muted">Départ</dt><dd>{dateTimeFr(t.departure_at)} · {TRANSPORT[t.transport] ?? ""}</dd></div>}
         </dl>
         <p className="mt-2 text-xs">{adm ? <Link className="text-primary" href={`/admissions/${adm.id}`}>Dossier d&apos;hospitalisation</Link> : <Link className="text-primary" href={`/urgences/${t.er_visit_id}`}>Passage aux urgences</Link>} · <Link className="text-primary" href={`/references/nouvelle?patient=${t.patient_id}`}>Rédiger la fiche de référence</Link></p>
       </Card>
+      {t.er_visit_id && ["refuse", "annule"].includes(t.status) && can(staff, ["admin", "medecin", "infirmier"]) &&
+        <div className="mb-4"><Link className="font-semibold text-primary" href={`/urgences#passage-${t.er_visit_id}`}>Réorienter depuis le passage aux urgences</Link></div>}
       {edit && (
         <Card title="Suivi du transfert">
           <form action={updateTransfer.bind(null, id)} className="flex flex-col gap-3" data-form-suivi-transfert>
