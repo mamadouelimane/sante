@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Badge, Button, Card, Field, Input, Notice, PageHeader, Select, Table, Td } from "@/components/ui";
+import { Badge, Button, Card, Field, Input, LinkButton, Notice, PageHeader, Select, Table, Td } from "@/components/ui";
 import { can, requireRole } from "@/lib/session";
 import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr, fullName } from "@/lib/format";
@@ -21,7 +21,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const ts = (data ?? []) as unknown as T[];
   return (
     <>
-      <PageHeader title="Transferts vers un autre hôpital" subtitle="Recherche de place, accord du médecin d'accueil, transport, documents, départ qui libère le lit" actions={<Link className="text-sm text-primary" href="/lits">← Tableau des lits</Link>} />
+      <PageHeader title="Transferts vers un autre hôpital" subtitle="Recherche de place, accord, transport et réception" actions={<>
+        {can(staff, ["admin", "medecin", "infirmier"]) && <LinkButton href="/lits/transferts-externes/entrants">Transferts entrants</LinkButton>}
+        <Link className="text-sm text-primary" href="/lits">← Tableau des lits</Link>
+      </>} />
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
       <Table head={["N°", "Patient", "Vers", "Motif", "Urgence", "Demandé le", "État"]} empty="Aucun transfert.">
         {ts.map((t) => <tr key={t.id} data-transfert-ext={t.number}><Td><Link className="font-semibold text-primary" href={`/lits/transferts-externes/${t.id}`}>{t.number}</Link></Td><Td>{fullName(t.patient)} <span className="text-xs text-muted">{t.patient.file_number}</span></Td>

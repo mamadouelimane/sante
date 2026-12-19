@@ -127,13 +127,14 @@ export async function orientPatient(id: string, f: FormData) {
     redirect(`/admissions/nouvelle?patient=${v!.patient_id}&er=${id}&motif=${encodeURIComponent(v!.complaint)}`);
   }
   const destination = str(f.get("destination"));
-  if (orientation === "transfert" && (!destination || destination.length < 3 || destination.length > 200)) {
+  const facility = str(f.get("facility_id"));
+  if (orientation === "transfert" && !facility && (!destination || destination.length < 3 || destination.length > 200)) {
     err("Indiquez la destination du transfert (3 à 200 caractères).");
   }
   if (orientation === "transfert") {
     const { data, error } = await supabase.from("external_transfers").insert({
       er_visit_id: id, clinic_id: staff.clinic_id, patient_id: v!.patient_id,
-      facility_name: destination, reason: v!.complaint,
+      facility_id: facility, facility_name: facility ? null : destination, reason: v!.complaint,
     }).select("id").single();
     if (error || !data) err(error?.code === "23505" ? "Un transfert est déjà en cours pour ce passage." : error?.message ?? "Transfert non enregistré.");
     redirect(`/lits/transferts-externes/${data!.id}`);
