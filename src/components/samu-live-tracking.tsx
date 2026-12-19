@@ -8,7 +8,7 @@ import { timeFr } from "@/lib/format";
 
 type Mission = {
   id: string; number: number; status: string; vehicle: string; latitude: number | null; longitude: number | null;
-  position_at: string | null; tracking_from: string | null; eta: string | null; eta_source: string | null;
+  position_at: string | null; tracking_from: string | null; eta: string | null; eta_source: string | null; server_now: string;
 };
 const SIGNAL_TIMEOUT = 90_000;
 
@@ -20,7 +20,11 @@ export function SamuLiveTracking({ callId, transportOnly = false }: { callId?: s
 
   useEffect(() => {
     let active = true, running = false;
+    let clockAnchor: { server: number; local: number } | null = null;
     const db = createBrowserSupabase();
+    function tick() {
+      if (clockAnchor) setNow(clockAnchor.server + performance.now() - clockAnchor.local);
+    }
     async function refresh() {
       if (running) return;
       running = true;
@@ -28,17 +32,21 @@ export function SamuLiveTracking({ callId, transportOnly = false }: { callId?: s
         const { data, error } = await db.rpc("samu_live_missions", { p_call: callId ?? null, p_transport_only: transportOnly });
         if (!active) return;
         setConnectionError(!!error);
-        if (!error) setMissions((data ?? []) as Mission[]);
+        if (!error) {
+          const rows = (data ?? []) as Mission[];
+          if (rows[0]?.server_now) clockAnchor = { server: Date.parse(rows[0].server_now), local: performance.now() };
+          setMissions(rows);
+        }
       } catch {
         if (active) setConnectionError(true);
       } finally {
-        if (active) { setLoaded(true); setNow(Date.now()); }
+        if (active) { setLoaded(true); tick(); }
         running = false;
       }
     }
     void refresh();
     const timer = window.setInterval(() => void refresh(), 10_000);
-    const clock = window.setInterval(() => setNow(Date.now()), 1000);
+    const clock = window.setInterval(tick, 1000);
     return () => { active = false; window.clearInterval(timer); window.clearInterval(clock); };
   }, [callId, transportOnly]);
 
