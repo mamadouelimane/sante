@@ -21,8 +21,11 @@ export async function addVitals(admissionId: string, patientId: string, f: FormD
     o2: f.get("o2") === "1", temp: n(f.get("temp")), consciousness: str(f.get("consciousness")) ?? "A",
     pain: n(f.get("pain")), glucose: n(f.get("glucose")), weight: n(f.get("weight")),
   };
-  if ([v.sys, v.hr, v.rr, v.spo2, v.temp].every((x) => x === null)) back(admissionId, "constantes", "Saisissez au moins une constante.");
-  const { score } = news2(v);
+  const hasScoreMeasurements = [v.sys, v.hr, v.rr, v.spo2, v.temp].some((x) => x !== null);
+  if (!hasScoreMeasurements && [v.dia, v.pain, v.glucose, v.weight].every((x) => x === null)) {
+    back(admissionId, "constantes", "Saisissez au moins une mesure.");
+  }
+  const score = hasScoreMeasurements ? news2(v).score : null;
   const { error } = await supabase.from("vitals").insert({ ...v, news2: score, notes: str(f.get("notes")), clinic_id: staff.clinic_id, patient_id: patientId, admission_id: admissionId, taken_by: staff.id });
   back(admissionId, "constantes", error?.message);
 }
