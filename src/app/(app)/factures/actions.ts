@@ -6,7 +6,6 @@ import { requireRole } from "@/lib/session";
 import { str, toInt } from "@/lib/format";
 import { BILLING } from "@/lib/types";
 
-type Unbilled = { kind: string; ref_id: string; label: string; quantity: number; unit_price: number; done_at: string; source: string };
 type Line = { kind: string; ref_id: string | null; label: string; quantity: number; unit_price: number; base_price?: number };
 const KINDS = new Set(["consultation", "service", "forfait", "examen", "autre", "medicament", "sejour", "acte", "supplement"]);
 const METHODS = new Set(["especes", "wave", "orange_money", "carte", "assurance", "autre"]);
@@ -82,63 +81,16 @@ export async function cancelInvoice(invoiceId: string, f: FormData) {
 
 const enc = encodeURIComponent;
 
-/** Quantités déjà facturées (hors factures annulées) pour des références données. */
-async function billedQty(supabase: Awaited<ReturnType<typeof createClient>>, refIds: string[]) {
-  const m = new Map<string, number>();
-  if (!refIds.length) return m;
-  const { data } = await supabase.from("invoice_items").select("ref_id, quantity, invoice:invoices!inner(status)").in("ref_id", refIds).neq("invoice.status", "annulee");
-  for (const r of data ?? []) m.set(r.ref_id!, (m.get(r.ref_id!) ?? 0) + r.quantity);
-  return m;
-}
-
-async function insertInvoice(supabase: Awaited<ReturnType<typeof createClient>>, staffId: string, clinicId: string, patientId: string,
-  lines: Line[], extra: Record<string, string | null>) {
-  const { data: inv, error } = await supabase.from("invoices").insert({ clinic_id: clinicId, patient_id: patientId, created_by: staffId, ...extra }).select("id").single();
-  if (error) return { error: error.message };
-  const { error: e2 } = await supabase.from("invoice_items").insert(lines.map((l) => ({ ...l, invoice_id: inv.id, clinic_id: clinicId })));
-  if (e2) { await supabase.from("invoices").delete().eq("id", inv.id); return { error: e2.message }; }
-  return { id: inv.id as string };
-}
-
-/** Facture le séjour : journées non encore facturées + médicaments délivrés pendant le séjour. */
-export async function billStay(admissionId: string) {
-  const staff = await requireRole(BILLING);
+/** Facture les lignes du séjour encore non facturées. */
+export async function billStay(admissionId: string, billingQuery: string | null) {
+  await requireRole(BILLING);
   const supabase = await createClient();
-  const { data: a } = await supabase.from("admissions").select("id, patient_id, admitted_at, discharged_at, ward:wards(name, daily_rate)").eq("id", admissionId).single();
-  if (!a) redirect(`/admissions/${admissionId}?erreur=${enc("Séjour introuvable.")}`);
-  const ward = a.ward as unknown as { name: string; daily_rate: number };
-  const days = Math.max(1, Math.ceil((new Date(a.discharged_at ?? Date.now()).getTime() - new Date(a.admitted_at).getTime()) / 86_400_000));
-  const { data: rxItems } = await supabase.from("prescription_items")
-    .select("id, dispensed, drug:drugs(dci, form, strength, price), prescription:prescriptions!inner(admission_id, status)")
-    .eq("prescription.admission_id", admissionId).gt("dispensed", 0);
-  const items = (rxItems ?? []) as unknown as { id: string; dispensed: number; drug: { dci: string; form: string; strength: string | null; price: number } }[];
-  // journées par unité et catégorie de chambre (transferts compris), suppléments, lit accompagnant, forfait d'admission
-  const { data: sc } = await supabase.rpc("stay_charges", { p_admission: admissionId });
-  const stay = (sc ?? []) as { ref: string; kind: string; label: string; days: number; unit_price: number }[];
-  const billed = await billedQty(supabase, [admissionId, ...items.map((i) => i.id), ...stay.map((x) => x.ref)]);
-  const lines: Line[] = [];
-  if (stay.length) {
-    let legacy = billed.get(admissionId) ?? 0; // journées facturées avant la tarification par catégorie
-    for (const x of stay) {
-      let left = x.days - (billed.get(x.ref) ?? 0);
-      if (x.kind === "sejour" && legacy > 0) { const used = Math.min(legacy, left); left -= used; legacy -= used; }
-      if (left > 0 && x.unit_price > 0) lines.push({ kind: x.kind, ref_id: x.ref, label: x.label, quantity: x.kind === "forfait" ? 1 : left, unit_price: x.unit_price });
-    }
-  } else {
-    const dayLeft = days - (billed.get(admissionId) ?? 0);
-    if (dayLeft > 0) lines.push({ kind: "sejour", ref_id: admissionId, label: `Journées d'hospitalisation — ${ward.name}`, quantity: dayLeft, unit_price: ward.daily_rate });
+  const { data, error } = await supabase.rpc("bill_admission_stay", { p_admission: admissionId });
+  if (error) {
+    const back = billingQuery === null ? `/admissions/${admissionId}` : "/factures/sejours";
+    redirect(`${back}?${new URLSearchParams({ ...(billingQuery ? { q: billingQuery } : {}), erreur: error.message })}`);
   }
-  for (const i of items) {
-    const left = i.dispensed - (billed.get(i.id) ?? 0);
-    if (left > 0) lines.push({ kind: "medicament", ref_id: i.id, label: `${i.drug.dci} ${i.drug.form} ${i.drug.strength ?? ""}`.trim(), quantity: left, unit_price: i.drug.price });
-  }
-  // analyses, imagerie, interventions et actes du séjour non encore facturés
-  const { data: extra } = await supabase.rpc("unbilled_items", { p_patient: a.patient_id, p_admission: admissionId });
-  for (const u of (extra ?? []) as Unbilled[]) lines.push({ kind: u.kind, ref_id: u.ref_id, label: u.label, quantity: u.quantity, unit_price: u.unit_price, base_price: u.unit_price });
-  if (!lines.length) redirect(`/admissions/${admissionId}?erreur=${enc("Tout est déjà facturé pour ce séjour.")}`);
-  const r = await insertInvoice(supabase, staff.id, staff.clinic_id, a.patient_id, lines, { admission_id: admissionId });
-  if (r.error) redirect(`/admissions/${admissionId}?erreur=${enc(r.error)}`);
-  redirect(`/factures/${r.id}?ok=creee`);
+  redirect(`/factures/${data}?ok=creee`);
 }
 
 /** Facture les médicaments délivrés d'une ordonnance (ambulatoire). */

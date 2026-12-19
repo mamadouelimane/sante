@@ -43,8 +43,9 @@ export async function transferBed(id: string, f: FormData) {
   const supabase = await createClient();
   const bed_id = str(f.get("bed_id"));
   if (!bed_id) redirect(`/admissions/${id}?erreur=${msg("Choisissez le lit de destination.")}`);
-  const { error } = await supabase.from("admissions").update({ bed_id }).eq("id", id).eq("status", "en_cours");
-  if (error) redirect(`/admissions/${id}?erreur=${msg(friendly(error))}`);
+  const { data, error } = await supabase.from("admissions").update({ bed_id })
+    .eq("id", id).eq("status", "en_cours").select("id").maybeSingle();
+  if (error || !data) redirect(`/admissions/${id}?erreur=${msg(error ? friendly(error) : "Ce séjour n’est plus en cours.")}`);
   revalidatePath("/lits");
   redirect(`/admissions/${id}?ok=transfere`);
 }
@@ -67,10 +68,10 @@ export async function dischargePatient(id: string, f: FormData) {
   if (!["sortie", "transfere", "decede"].includes(status)) redirect(`/admissions/${id}?erreur=${msg("Mode de sortie invalide.")}`);
   const summary = str(f.get("discharge_summary"));
   if (!summary) redirect(`/admissions/${id}?erreur=${msg("Le compte rendu de sortie est obligatoire.")}`);
-  const { error } = await supabase.from("admissions").update({
+  const { data, error } = await supabase.from("admissions").update({
     status, discharge_summary: summary, diagnosis: str(f.get("diagnosis")) ?? undefined,
-  }).eq("id", id).eq("status", "en_cours");
-  if (error) redirect(`/admissions/${id}?erreur=${msg(error.message)}`);
+  }).eq("id", id).eq("status", "en_cours").select("id").maybeSingle();
+  if (error || !data) redirect(`/admissions/${id}?erreur=${msg(error?.message ?? "Ce séjour n’est plus en cours.")}`);
   revalidatePath("/lits");
   redirect(`/admissions/${id}?ok=sorti`);
 }
