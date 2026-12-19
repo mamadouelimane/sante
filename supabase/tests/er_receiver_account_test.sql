@@ -49,11 +49,16 @@ select set_config('request.jwt.claim.sub','38000000-0000-4000-8000-000000000012'
 select respond_to_er_transfer('38000000-0000-4000-8000-000000000051','accepte');
 select set_config('request.jwt.claim.sub','38000000-0000-4000-8000-000000000011',true);
 select send_er_transfer_documents('38000000-0000-4000-8000-000000000051','Lettre fictive','Résumé fictif');
+select add_er_transfer_attachment('38000000-0000-4000-8000-000000000051','recette.pdf',encode(convert_to('%PDF-1.4 recette','UTF8'),'base64'));
 update external_transfers set status='parti',transport='ambulance',doc_letter=true,doc_summary=true
  where id='38000000-0000-4000-8000-000000000051';
 select set_config('request.jwt.claim.sub','38000000-0000-4000-8000-000000000012',true);
 do $$
 begin
+  if not exists(select from read_er_transfer_attachment('38000000-0000-4000-8000-000000000051',
+    (er_transfer_attachment_index('38000000-0000-4000-8000-000000000051')->'files'->0->>'id')::uuid) where filename='recette.pdf') then
+    raise exception 'Pièce absente chez le receveur';
+  end if;
   if not exists(select from read_er_transfer_documents('38000000-0000-4000-8000-000000000051') where letter='Lettre fictive' and not origin) then
     raise exception 'Dossier absent chez le receveur';
   end if;
@@ -84,6 +89,14 @@ begin
   if not exists(select from read_er_transfer_documents('38000000-0000-4000-8000-000000000051') where origin and report='Compte rendu fictif'
     and sender='Médecin émetteur' and reporter='Médecin receveur' and reported_at >= sent_at) then
     raise exception 'Compte rendu source absent ou sans traçabilité';
+  end if;
+end $$;
+select acknowledge_er_transfer_report('38000000-0000-4000-8000-000000000051');
+select set_config('request.jwt.claim.sub','38000000-0000-4000-8000-000000000012',true);
+do $$
+begin
+  if er_transfer_attachment_index('38000000-0000-4000-8000-000000000051')->>'acknowledged_by' is distinct from 'Médecin émetteur' then
+    raise exception 'Accusé de lecture absent chez le receveur';
   end if;
 end $$;
 rollback;
