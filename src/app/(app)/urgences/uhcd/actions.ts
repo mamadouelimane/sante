@@ -31,6 +31,15 @@ export async function manageExpectedExam(observation: string, exam: string | nul
   redirect(`/urgences/uhcd?${error ? `erreur=${encodeURIComponent(error.message)}` : exam ? "ok=examen" : "ok=ajout-examen"}#observation-${observation}`);
 }
 
+export async function linkDiagnosticExam(observation: string, exam: string, form: FormData) {
+  await requireRole(CLINICAL);
+  const [channel, order] = String(form.get("diagnostic_order") ?? "").split(":");
+  const { error } = await (await createClient()).rpc("link_uhcd_diagnostic_exam", {
+    p_observation: observation, p_exam: exam, p_channel: channel, p_order: order || null,
+  });
+  redirect(`/urgences/uhcd?${error ? `erreur=${encodeURIComponent(error.message)}` : "ok=liaison"}#observation-${observation}`);
+}
+
 export async function saveUhcd(f: FormData) {
   const staff = await requireRole(["admin", "medecin", "direction"]);
   const n = (k: string) => { const v = str(f.get(k)); return v ? Number(v) : null; };
