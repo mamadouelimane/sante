@@ -5,7 +5,7 @@ import { CLINICAL } from "@/lib/types";
 
 type ExportAlert = { id: string; kind: string; state: string | null; created_at: string;
   escalated_at: string | null; handled_at: string | null; closed_at: string | null;
-  delay_seconds: number | null; overdue: boolean };
+  delay_seconds: number | null; overdue: boolean; threshold_minutes: number };
 
 function utcDate(value: string) {
   if (!/^[1-9]\d{3}-\d{2}-\d{2}$/.test(value)) return NaN;
@@ -30,12 +30,12 @@ export async function GET(request: Request) {
   if (error || !data) return new Response("Export indisponible.", { status: 503 });
   const rows: (string | number | null)[][] = [
     ["Alerte", "Type", "État", "Déclenchement (UTC)", "Escalade (UTC)", "Prise en charge (UTC)",
-      "Clôture (UTC)", "Délai de prise en charge (secondes)", "Hors délai"],
+      "Clôture (UTC)", "Délai de prise en charge (secondes)", "Hors délai", "Seuil de prise en charge (minutes)"],
   ];
   for (const alert of data.alerts as ExportAlert[]) {
     const utc = (stamp: string | null) => stamp ? new Date(stamp).toISOString() : null;
     rows.push([alert.id, alert.kind, alert.state ?? "traitee", utc(alert.created_at), utc(alert.escalated_at),
-      utc(alert.handled_at), utc(alert.closed_at), alert.delay_seconds, alert.overdue ? "Oui" : "Non"]);
+      utc(alert.handled_at), utc(alert.closed_at), alert.delay_seconds, alert.overdue ? "Oui" : "Non", alert.escalated_at ? alert.threshold_minutes : null]);
   }
   return new Response(toCsv(rows), {
     headers: {
