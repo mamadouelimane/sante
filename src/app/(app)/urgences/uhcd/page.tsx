@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr, fullName } from "@/lib/format";
 import { CLINICAL, ER_ROLES } from "@/lib/types";
 import { orientPatient } from "../actions";
-import { recordObservationReview, saveObservationPlan, saveUhcd } from "./actions";
+import { manageExpectedExam, recordObservationReview, saveObservationPlan, saveUhcd } from "./actions";
 
 export const dynamic = "force-dynamic";
 type Ob = { id: string; er_visit_id: string; started_at: string; ended_at: string | null; outcome: string | null;
@@ -42,6 +42,37 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const visibleIds = [...open.map(({ o }) => o.id), ...recentClosed.map(o => o.id)];
   const reviews = clinical && visibleIds.length ? await supabase.from("er_observation_reviews")
     .select("id,observation_id,reviewed_at,planned_at,summary").in("observation_id", visibleIds).order("reviewed_at", { ascending: false }) : null;
+  const [exams, overdueReviews] = await Promise.all([
+    clinical && visibleIds.length ? supabase.from("uhcd_expected_exams").select("id,observation_id,label,status,note,completed_at")
+      .in("observation_id", visibleIds).order("created_at") : null,
+    clinical && open.length ? supabase.rpc("uhcd_overdue_reviews") : null,
+  ]);
+  const overdueIds = new Set<string>((overdueReviews?.data ?? []) as string[]);
+  function examList(id: string, editable: boolean) {
+    const items = exams?.data?.filter(exam => exam.observation_id === id) ?? [];
+    if (!editable && !items.length) return null;
+    return <details className="mt-2">
+      <summary className="cursor-pointer text-primary">Suivi des examens · {items.filter(item => item.status === "attendu").length} attendu(s)</summary>
+      <ul className="mt-2 space-y-2">{items.map(exam => <li key={exam.id} className="break-words rounded-lg border border-line p-2" data-uhcd-exam={exam.id}>
+        <div className="flex flex-wrap items-center gap-2"><strong>{exam.label}</strong>
+          <Badge tone={exam.status === "attendu" ? "warn" : exam.status === "annule" ? "neutral" : "ok"}>
+            {exam.status === "attendu" ? "Attendu" : exam.status === "annule" ? "Annulé" : "Résultat reçu"}
+          </Badge></div>
+        {exam.completed_at && <p className="text-xs text-muted">{dateTimeFr(exam.completed_at)}{exam.note ? ` · ${exam.note}` : ""}</p>}
+        {editable && exam.status === "attendu" && <form action={manageExpectedExam.bind(null,id,exam.id)} className="mt-2 grid gap-2">
+          <Field label="État de l’examen"><Select name="exam_status" required defaultValue="">
+            <option value="">Choisir</option><option value="resultat_recu">Résultat reçu</option><option value="annule">Annuler l’examen</option>
+          </Select></Field>
+          <Field label="Note ou motif d’annulation"><Input name="exam_note" maxLength={500} /></Field>
+          <div><Submit variant="secondary">Enregistrer l’état de l’examen</Submit></div>
+        </form>}
+      </li>)}</ul>
+      {editable && !exams?.error && <form action={manageExpectedExam.bind(null,id,null)} className="mt-2 grid gap-2">
+        <Field label="Examen attendu"><Input name="exam_label" required minLength={3} maxLength={200} /></Field>
+        <div><Submit variant="secondary">Ajouter un examen attendu</Submit></div>
+      </form>}
+    </details>;
+  }
   function reviewHistory(id: string) {
     const history = reviews?.data?.filter(review => review.observation_id === id) ?? [];
     return history.length > 0 && <details className="mt-2">
@@ -58,8 +89,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       {sp.ok === "reglage" && <Notice tone="ok">Durées enregistrées.</Notice>}
       {sp.ok === "plan" && <Notice tone="ok">Plan d’observation enregistré.</Notice>}
       {sp.ok === "reexamen" && <Notice tone="ok">Réexamen enregistré.</Notice>}
+      {(sp.ok === "examen" || sp.ok === "ajout-examen") && <Notice tone="ok">Suivi des examens enregistré.</Notice>}
       {plans?.error && <Notice tone="danger">Les plans d’observation sont indisponibles.</Notice>}
       {reviews?.error && <Notice tone="danger">Les réexamens sont indisponibles.</Notice>}
+      {exams?.error && <Notice tone="danger">Le suivi des examens est indisponible.</Notice>}
+      {overdueReviews?.error && <Notice tone="danger">Les alertes de réexamen sont indisponibles.</Notice>}
+      {overdueIds.size > 0 && <Notice tone="danger">{overdueIds.size} réexamen(s) en retard.</Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
       {max === null && <Notice tone="info">Aucune durée maximale d&apos;observation n&apos;est fixée : renseignez celle de l&apos;établissement pour être alerté avant l&apos;échéance.</Notice>}
       <div className="mb-4 grid gap-3 sm:grid-cols-4" data-kpi>
@@ -72,7 +107,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3" data-uhcd>{open.map(({ o, el, left, level }) => {
           const plan = planByObservation.get(o.id);
           const completedReview = reviews?.data?.some(r => r.observation_id === o.id && r.planned_at === plan?.review_due_at);
-          const overdue = plan && !completedReview && Date.parse(plan.review_due_at) <= now;
+          const overdue = overdueIds.has(o.id);
           return (
           <article key={o.id} id={`observation-${o.id}`} className={`rounded-[var(--radius-card)] border-2 bg-surface p-4 text-sm ${level === "over" ? "border-danger" : level === "soon" ? "border-warn" : "border-line"}`} data-observation={o.er_visit_id}>
             <header className="flex items-start justify-between gap-2">
@@ -97,6 +132,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               </form>
             </details>}
             {reviewHistory(o.id)}
+            {examList(o.id, !!plan)}
             {clinical && !plans?.error && <details className="mt-2">
               <summary className="cursor-pointer text-primary">{plan ? "Mettre à jour le plan" : "Préparer le plan d’observation"}</summary>
               <form action={saveObservationPlan.bind(null, o.id, plan?.updated_at ?? null)} className="mt-2 grid gap-2">
@@ -115,7 +151,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           </article>); })}</div>)}
       {closed.length > 0 && (
         <Card title="Observations terminées (30 jours)" className="mt-4">
-          <ul className="space-y-2 text-sm" data-terminees>{recentClosed.map((o) => <li key={o.id}>{o.visit?.patient ? fullName(o.visit.patient) : ""} · {dateTimeFr(o.started_at)} · {dur(+new Date(o.ended_at!) - +new Date(o.started_at))} · {OUT[o.outcome ?? ""] ?? o.outcome}{reviewHistory(o.id)}</li>)}</ul>
+          <ul className="space-y-2 text-sm" data-terminees>{recentClosed.map((o) => <li key={o.id}>{o.visit?.patient ? fullName(o.visit.patient) : ""} · {dateTimeFr(o.started_at)} · {dur(+new Date(o.ended_at!) - +new Date(o.started_at))} · {OUT[o.outcome ?? ""] ?? o.outcome}{reviewHistory(o.id)}{examList(o.id, false)}</li>)}</ul>
         </Card>)}
       {can(staff, ["admin", "medecin", "direction"]) && (
         <Card title="Durées fixées par l'établissement" className="mt-4 max-w-xl">
