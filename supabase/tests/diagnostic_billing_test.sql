@@ -109,6 +109,27 @@ begin
     raise exception 'Escalade absente, répétée ou envoyée au mauvais responsable';
   end if;
   set local role authenticated;
+  select id into strict alert_uuid from uhcd_exam_alerts where exam_id=image_expected and kind='critique';
+  begin
+    perform manage_uhcd_exam_escalation(alert_uuid,'prise_en_charge');
+    raise exception 'Un non-responsable a pris en charge';
+  exception when raise_exception then
+    if sqlerrm not like 'Action réservée%' then raise; end if;
+  end;
+  perform set_config('request.jwt.claim.sub',manager::text,true);
+  perform manage_uhcd_exam_escalation(alert_uuid,'prise_en_charge');
+  begin
+    perform manage_uhcd_exam_escalation(alert_uuid,'cloture','');
+    raise exception 'Clôture sans motif acceptée';
+  exception when raise_exception then
+    if sqlerrm not like 'Indiquez le motif%' then raise; end if;
+  end;
+  perform manage_uhcd_exam_escalation(alert_uuid,'cloture','Bilan fictif contrôlé');
+  if not exists(select from uhcd_exam_alerts where id=alert_uuid and closed_by=manager
+    and handled_by=manager and closed_at>=handled_at and closure_reason='Bilan fictif contrôlé') then
+    raise exception 'Historique de clôture absent';
+  end if;
+
   perform set_config('request.jwt.claim.sub',cashier::text,true);
   if exists (select from lab_results where order_id=lab_order) or exists (select from imaging_orders where id=img) then
     raise exception 'La caisse peut lire des données de résultats';

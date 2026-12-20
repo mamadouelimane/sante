@@ -39,6 +39,15 @@ export async function acknowledgeExamAlert(observation: string, exam: string, al
   redirect(`/urgences/uhcd?${query}#observation-${observation}`);
 }
 
+export async function manageExamEscalation(observation: string, exam: string, alert: string, step: "prise_en_charge" | "cloture", form: FormData) {
+  await requireRole(CLINICAL);
+  const { error } = await (await createClient()).rpc("manage_uhcd_exam_escalation", {
+    p_alert: alert, p_step: step, p_reason: str(form.get("closure_reason")),
+  });
+  const query = new URLSearchParams({ examen: exam, ...(error ? { erreur: error.message } : { ok: step }) });
+  redirect(`/urgences/uhcd?${query}#observation-${observation}`);
+}
+
 export async function linkDiagnosticExam(observation: string, exam: string, form: FormData) {
   await requireRole(CLINICAL);
   const [channel, order] = String(form.get("diagnostic_order") ?? "").split(":");

@@ -7,12 +7,15 @@ import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr, fullName } from "@/lib/format";
 import { CLINICAL, ER_ROLES } from "@/lib/types";
 import { orientPatient } from "../actions";
-import { acknowledgeExamAlert, linkDiagnosticExam, manageExpectedExam, recordObservationReview, saveObservationPlan, saveUhcd } from "./actions";
+import { acknowledgeExamAlert, linkDiagnosticExam, manageExamEscalation, manageExpectedExam, recordObservationReview, saveObservationPlan, saveUhcd } from "./actions";
 
 export const dynamic = "force-dynamic";
 type Ob = { id: string; er_visit_id: string; started_at: string; ended_at: string | null; outcome: string | null;
   visit: { id: string; triage: number | null; complaint: string; box: string | null; patient: { id: string; first_name: string; last_name: string; file_number: string } | null } | null };
 type DiagnosticOrder = { observation_id: string; channel: "labo" | "imagerie"; order_id: string; label: string; status: string };
+type ExamAlert = { id: string; kind: string; acknowledged_at: string | null; reminded_at: string | null;
+  escalated_at: string | null; resolved_at: string | null; handled_at: string | null; closed_at: string | null;
+  closure_reason: string | null; handler: { full_name: string } | null; closer: { full_name: string } | null };
 const dur = (ms: number) => { const m = Math.max(0, Math.round(ms / 60_000)); return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`; };
 const OUT: Record<string, string> = { domicile: "retour à domicile", hospitalisation: "hospitalisation", transfert: "transfert", decede: "décès", parti_sans_soins: "parti sans avis" };
 
@@ -50,18 +53,19 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const alertRefresh = clinical ? await supabase.rpc("refresh_uhcd_exam_alerts") : null;
   const reviews = clinical && visibleIds.length ? await supabase.from("er_observation_reviews")
     .select("id,observation_id,reviewed_at,planned_at,summary").in("observation_id", visibleIds).order("reviewed_at", { ascending: false }) : null;
-  const [exams, overdueReviews, diagnosticOrders] = await Promise.all([
-    clinical && visibleIds.length ? supabase.from("uhcd_expected_exams").select("id,observation_id,label,status,note,completed_at,due_at,lab_order_id,imaging_order_id,alerts:uhcd_exam_alerts(id,kind,acknowledged_at,reminded_at,escalated_at,resolved_at)")
+  const [exams, overdueReviews, diagnosticOrders, management] = await Promise.all([
+    clinical && visibleIds.length ? supabase.from("uhcd_expected_exams").select("id,observation_id,label,status,note,completed_at,due_at,lab_order_id,imaging_order_id,alerts:uhcd_exam_alerts(id,kind,acknowledged_at,reminded_at,escalated_at,resolved_at,handled_at,closed_at,closure_reason,handler:profiles!handled_by(full_name),closer:profiles!closed_by(full_name))")
       .in("observation_id", visibleIds).order("created_at") : null,
     clinical && open.length ? supabase.rpc("uhcd_overdue_reviews") : null,
     clinical && open.length ? supabase.rpc("list_uhcd_diagnostic_orders", { p_observations: open.map(({ o }) => o.id) }) : null,
+    clinical ? supabase.rpc("may_manage_uhcd_exam_escalation") : null,
   ]);
   const overdueIds = new Set<string>((overdueReviews?.data ?? []) as string[]);
   function examList(id: string, editable: boolean, patientId?: string) {
     const items = exams?.data?.filter(exam => exam.observation_id === id) ?? [];
     const choices = ((diagnosticOrders?.data ?? []) as DiagnosticOrder[]).filter(order => order.observation_id === id);
     if (!editable && !items.length) return null;
-    const pending = items.flatMap(item => item.alerts ?? []).filter(a => !a.acknowledged_at && !a.resolved_at).length;
+    const pending = items.flatMap(item => item.alerts ?? []).filter(a => !a.acknowledged_at && !a.resolved_at && !a.closed_at).length;
     return <details className="mt-2" open={items.some(item => item.id === sp.examen) || undefined}>
       <summary className="cursor-pointer text-primary">Suivi des examens · {items.filter(item => item.status === "attendu").length} attendu(s)
         {pending > 0 && <span className="ml-2 font-semibold text-danger">{pending} alerte(s) à confirmer</span>}
@@ -74,13 +78,23 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
           </Badge></div>
         {exam.completed_at && <p className="text-xs text-muted">{dateTimeFr(exam.completed_at)}{exam.note ? ` · ${exam.note}` : ""}</p>}
         {exam.due_at && <p className="text-xs text-muted">Échéance · {dateTimeFr(exam.due_at)}</p>}
-        {(exam.alerts ?? []).map(alert => <div key={alert.id} className="mt-2 border-t border-line pt-2" data-uhcd-exam-alert={alert.kind}>
+        {((exam.alerts ?? []) as unknown as ExamAlert[]).map(alert => <div key={alert.id} className="mt-2 space-y-1 border-t border-line pt-2" data-uhcd-exam-alert={alert.kind}>
           <p className="font-semibold text-danger">{alert.kind === "critique" ? "Résultat critique validé" : "Examen attendu en retard"}</p>
           {alert.reminded_at && <p className="text-xs">Relance envoyée le {dateTimeFr(alert.reminded_at)}</p>}
           {alert.escalated_at && <p className="text-xs font-semibold text-danger">Escalade envoyée le {dateTimeFr(alert.escalated_at)}</p>}
           {alert.acknowledged_at ? <p className="text-xs">Réception confirmée le {dateTimeFr(alert.acknowledged_at)}</p> : alert.resolved_at ?
             <p className="text-xs">Alerte résolue le {dateTimeFr(alert.resolved_at)}</p> :
-            <form action={acknowledgeExamAlert.bind(null,id,exam.id,alert.id)}><Submit variant="secondary">Accuser réception de l’alerte</Submit></form>}
+            !alert.closed_at && <form action={acknowledgeExamAlert.bind(null,id,exam.id,alert.id)}><Submit variant="secondary">Accuser réception de l’alerte</Submit></form>}
+          {alert.handled_at && <p className="text-xs">Prise en charge par {alert.handler?.full_name ?? "le responsable"} le {dateTimeFr(alert.handled_at)}</p>}
+          {alert.closed_at && <><p className="text-xs">Escalade clôturée par {alert.closer?.full_name ?? "le responsable"} le {dateTimeFr(alert.closed_at)}</p>
+            <p className="whitespace-pre-wrap">{alert.closure_reason}</p></>}
+          {management?.data === true && alert.escalated_at && !alert.closed_at && (alert.handled_at ?
+            <form action={manageExamEscalation.bind(null,id,exam.id,alert.id,"cloture")} className="grid gap-2">
+              <Field label="Motif de clôture"><Textarea name="closure_reason" required minLength={3} maxLength={500} rows={3} /></Field>
+              <div><Submit variant="secondary">Clôturer l’escalade</Submit></div>
+            </form> : <form action={manageExamEscalation.bind(null,id,exam.id,alert.id,"prise_en_charge")}>
+              <Submit variant="secondary">Prendre en charge l’escalade</Submit>
+            </form>)}
         </div>)}
         {(exam.lab_order_id || exam.imaging_order_id) && <p><Link className="font-semibold text-primary"
           href={exam.lab_order_id ? `/labo/${exam.lab_order_id}` : `/imagerie/${exam.imaging_order_id}`}>
@@ -132,6 +146,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       {(sp.ok === "examen" || sp.ok === "ajout-examen") && <Notice tone="ok">Suivi des examens enregistré.</Notice>}
       {sp.ok === "liaison" && <Notice tone="ok">Prescription reliée à l’examen attendu.</Notice>}
       {sp.ok === "alerte-examen" && <Notice tone="ok">Réception de l’alerte confirmée.</Notice>}
+      {sp.ok === "prise_en_charge" && <Notice tone="ok">Prise en charge enregistrée.</Notice>}
+      {sp.ok === "cloture" && <Notice tone="ok">Escalade clôturée.</Notice>}
       {plans?.error && <Notice tone="danger">Les plans d’observation sont indisponibles.</Notice>}
       {reviews?.error && <Notice tone="danger">Les réexamens sont indisponibles.</Notice>}
       {exams?.error && <Notice tone="danger">Le suivi des examens est indisponible.</Notice>}
