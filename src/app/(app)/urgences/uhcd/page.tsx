@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr, fullName } from "@/lib/format";
 import { CLINICAL, ER_ROLES } from "@/lib/types";
 import { orientPatient } from "../actions";
-import { linkDiagnosticExam, manageExpectedExam, recordObservationReview, saveObservationPlan, saveUhcd } from "./actions";
+import { acknowledgeExamAlert, linkDiagnosticExam, manageExpectedExam, recordObservationReview, saveObservationPlan, saveUhcd } from "./actions";
 
 export const dynamic = "force-dynamic";
 type Ob = { id: string; er_visit_id: string; started_at: string; ended_at: string | null; outcome: string | null;
@@ -24,27 +24,34 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const staff = await requireRole(ER_ROLES);
   const sp = await searchParams;
   const supabase = await createClient();
+  const since = new Date(Date.now() - 30 * 86_400_000).toISOString();
+  const linkedObservation = can(staff, CLINICAL) && sp.examen ? (await supabase.from("uhcd_expected_exams")
+    .select("observation_id").eq("id", sp.examen).maybeSingle()).data?.observation_id : null;
   const [{ data: ob }, { data: set }] = await Promise.all([
     supabase.from("er_observations").select("id, er_visit_id, started_at, ended_at, outcome, visit:er_visits(id, triage, complaint, box, patient:patients(id, first_name, last_name, file_number))")
-      .or(`ended_at.is.null,started_at.gte.${new Date(Date.now() - 30 * 86_400_000).toISOString()}`).order("started_at"),
+      .or(`ended_at.is.null,started_at.gte.${since}${linkedObservation ? `,id.eq.${linkedObservation}` : ""}`).order("started_at"),
     supabase.from("er_settings").select("uhcd_max_hours, uhcd_alert_hours").maybeSingle(),
   ]);
   const O = (ob ?? []) as unknown as Ob[], now = Date.now();
   const max = set?.uhcd_max_hours ?? null, alert = set?.uhcd_alert_hours ?? null;
   const open = O.filter((o) => !o.ended_at).map((o) => { const el = now - +new Date(o.started_at), left = max ? max * 3600_000 - el : null;
     return { o, el, left, level: left === null ? "none" : left <= 0 ? "over" : alert && left <= alert * 3600_000 ? "soon" : "ok" }; }).sort((a, b) => (a.left ?? 1e15) - (b.left ?? 1e15));
-  const closed = O.filter((o) => o.ended_at), hrs = closed.map((o) => (+new Date(o.ended_at!) - +new Date(o.started_at)) / 3600_000).sort((a, b) => a - b);
+  const closed = O.filter(o => o.ended_at && Date.parse(o.started_at) >= Date.parse(since));
+  const hrs = closed.map((o) => (+new Date(o.ended_at!) - +new Date(o.started_at)) / 3600_000).sort((a, b) => a - b);
   const doc = can(staff, ["admin", "medecin"]);
   const clinical = can(staff, CLINICAL);
   const plans = clinical && open.length ? await supabase.from("er_observation_plans")
     .select("observation_id, objective, expected_exams, review_due_at, updated_at").in("observation_id", open.map(({ o }) => o.id)) : null;
   const planByObservation = new Map((plans?.data ?? []).map((plan) => [plan.observation_id, plan]));
   const recentClosed = closed.slice(-20).reverse();
+  const linkedClosed = O.find(o => o.id === linkedObservation && o.ended_at);
+  if (linkedClosed && !recentClosed.some(o => o.id === linkedClosed.id)) recentClosed.unshift(linkedClosed);
   const visibleIds = [...open.map(({ o }) => o.id), ...recentClosed.map(o => o.id)];
+  const alertRefresh = clinical ? await supabase.rpc("refresh_uhcd_exam_alerts") : null;
   const reviews = clinical && visibleIds.length ? await supabase.from("er_observation_reviews")
     .select("id,observation_id,reviewed_at,planned_at,summary").in("observation_id", visibleIds).order("reviewed_at", { ascending: false }) : null;
   const [exams, overdueReviews, diagnosticOrders] = await Promise.all([
-    clinical && visibleIds.length ? supabase.from("uhcd_expected_exams").select("id,observation_id,label,status,note,completed_at,lab_order_id,imaging_order_id")
+    clinical && visibleIds.length ? supabase.from("uhcd_expected_exams").select("id,observation_id,label,status,note,completed_at,due_at,lab_order_id,imaging_order_id,alerts:uhcd_exam_alerts(id,kind,acknowledged_at,reminded_at,resolved_at)")
       .in("observation_id", visibleIds).order("created_at") : null,
     clinical && open.length ? supabase.rpc("uhcd_overdue_reviews") : null,
     clinical && open.length ? supabase.rpc("list_uhcd_diagnostic_orders", { p_observations: open.map(({ o }) => o.id) }) : null,
@@ -54,8 +61,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
     const items = exams?.data?.filter(exam => exam.observation_id === id) ?? [];
     const choices = ((diagnosticOrders?.data ?? []) as DiagnosticOrder[]).filter(order => order.observation_id === id);
     if (!editable && !items.length) return null;
-    return <details className="mt-2">
-      <summary className="cursor-pointer text-primary">Suivi des examens · {items.filter(item => item.status === "attendu").length} attendu(s)</summary>
+    const pending = items.flatMap(item => item.alerts ?? []).filter(a => !a.acknowledged_at && !a.resolved_at).length;
+    return <details className="mt-2" open={items.some(item => item.id === sp.examen) || undefined}>
+      <summary className="cursor-pointer text-primary">Suivi des examens · {items.filter(item => item.status === "attendu").length} attendu(s)
+        {pending > 0 && <span className="ml-2 font-semibold text-danger">{pending} alerte(s) à confirmer</span>}
+      </summary>
       {editable && patientId && <Link className="mt-2 inline-block font-semibold text-primary" href={`/examens/nouvelle?patient=${patientId}`}>Prescrire un examen</Link>}
       <ul className="mt-2 space-y-2">{items.map(exam => <li key={exam.id} className="break-words rounded-lg border border-line p-2" data-uhcd-exam={exam.id}>
         <div className="flex flex-wrap items-center gap-2"><strong>{exam.label}</strong>
@@ -63,6 +73,14 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             {exam.status === "attendu" ? "Attendu" : exam.status === "annule" ? "Annulé" : "Résultat reçu"}
           </Badge></div>
         {exam.completed_at && <p className="text-xs text-muted">{dateTimeFr(exam.completed_at)}{exam.note ? ` · ${exam.note}` : ""}</p>}
+        {exam.due_at && <p className="text-xs text-muted">Échéance · {dateTimeFr(exam.due_at)}</p>}
+        {(exam.alerts ?? []).map(alert => <div key={alert.id} className="mt-2 border-t border-line pt-2" data-uhcd-exam-alert={alert.kind}>
+          <p className="font-semibold text-danger">{alert.kind === "critique" ? "Résultat critique validé" : "Examen attendu en retard"}</p>
+          {alert.reminded_at && <p className="text-xs">Relance envoyée le {dateTimeFr(alert.reminded_at)}</p>}
+          {alert.acknowledged_at ? <p className="text-xs">Réception confirmée le {dateTimeFr(alert.acknowledged_at)}</p> : alert.resolved_at ?
+            <p className="text-xs">Alerte résolue le {dateTimeFr(alert.resolved_at)}</p> :
+            <form action={acknowledgeExamAlert.bind(null,id,exam.id,alert.id)}><Submit variant="secondary">Accuser réception de l’alerte</Submit></form>}
+        </div>)}
         {(exam.lab_order_id || exam.imaging_order_id) && <p><Link className="font-semibold text-primary"
           href={exam.lab_order_id ? `/labo/${exam.lab_order_id}` : `/imagerie/${exam.imaging_order_id}`}>
           {exam.lab_order_id ? "Prescription de laboratoire liée" : "Prescription d’imagerie liée"}
@@ -87,6 +105,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       </li>)}</ul>
       {editable && !exams?.error && <form action={manageExpectedExam.bind(null,id,null)} className="mt-2 grid gap-2">
         <Field label="Examen attendu"><Input name="exam_label" required minLength={3} maxLength={200} /></Field>
+        <Field label="Résultat attendu dans (minutes)" hint="Facultatif. Une alerte est émise si le résultat reste attendu après ce délai.">
+          <Input type="number" name="exam_due_minutes" min={1} max={10080} />
+        </Field>
         <div><Submit variant="secondary">Ajouter un examen attendu</Submit></div>
       </form>}
     </details>;
@@ -109,9 +130,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       {sp.ok === "reexamen" && <Notice tone="ok">Réexamen enregistré.</Notice>}
       {(sp.ok === "examen" || sp.ok === "ajout-examen") && <Notice tone="ok">Suivi des examens enregistré.</Notice>}
       {sp.ok === "liaison" && <Notice tone="ok">Prescription reliée à l’examen attendu.</Notice>}
+      {sp.ok === "alerte-examen" && <Notice tone="ok">Réception de l’alerte confirmée.</Notice>}
       {plans?.error && <Notice tone="danger">Les plans d’observation sont indisponibles.</Notice>}
       {reviews?.error && <Notice tone="danger">Les réexamens sont indisponibles.</Notice>}
       {exams?.error && <Notice tone="danger">Le suivi des examens est indisponible.</Notice>}
+      {alertRefresh?.error && <Notice tone="danger">L’actualisation des alertes d’examen est indisponible.</Notice>}
       {diagnosticOrders?.error && <Notice tone="danger">Les prescriptions à relier sont indisponibles.</Notice>}
       {overdueReviews?.error && <Notice tone="danger">Les alertes de réexamen sont indisponibles.</Notice>}
       {overdueIds.size > 0 && <Notice tone="danger">{overdueIds.size} réexamen(s) en retard.</Notice>}
@@ -169,9 +192,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
                 <Submit variant="secondary" className="px-2 py-1" pendingText="…">Décider</Submit>
               </form>)}
           </article>); })}</div>)}
-      {closed.length > 0 && (
+      {recentClosed.length > 0 && (
         <Card title="Observations terminées (30 jours)" className="mt-4">
-          <ul className="space-y-2 text-sm" data-terminees>{recentClosed.map((o) => <li key={o.id}>{o.visit?.patient ? fullName(o.visit.patient) : ""} · {dateTimeFr(o.started_at)} · {dur(+new Date(o.ended_at!) - +new Date(o.started_at))} · {OUT[o.outcome ?? ""] ?? o.outcome}{reviewHistory(o.id)}{examList(o.id, false)}</li>)}</ul>
+          <ul className="space-y-2 text-sm" data-terminees>{recentClosed.map((o) => <li key={o.id} id={`observation-${o.id}`}>{o.visit?.patient ? fullName(o.visit.patient) : ""} · {dateTimeFr(o.started_at)} · {dur(+new Date(o.ended_at!) - +new Date(o.started_at))} · {OUT[o.outcome ?? ""] ?? o.outcome}{reviewHistory(o.id)}{examList(o.id, false)}</li>)}</ul>
         </Card>)}
       {can(staff, ["admin", "medecin", "direction"]) && (
         <Card title="Durées fixées par l'établissement" className="mt-4 max-w-xl">

@@ -8,6 +8,7 @@ declare
   cashier uuid := gen_random_uuid();
   patient uuid; other_patient uuid; lab_order uuid; item uuid; img uuid; invoice uuid;
   result_values jsonb;
+  alert_uuid uuid;
   observation uuid; visit uuid; lab_expected uuid; image_expected uuid;
 begin
   insert into clinics(id,name) values(c,'Recette examens et facturation');
@@ -24,13 +25,13 @@ begin
   insert into er_visits(clinic_id,patient_id,triage,complaint,status) values(c,patient,4,'Recette UHCD','observation') returning id into visit;
   select id into strict observation from er_observations where er_visit_id=visit;
   perform set_uhcd_observation_plan(observation,'Objectif fictif',null,30,null);
-  perform manage_uhcd_expected_exam(observation,null,'Analyse attendue',null);
+  perform manage_uhcd_expected_exam(observation,null,'Analyse attendue',null,1);
   perform manage_uhcd_expected_exam(observation,null,'Imagerie attendue',null);
   select id into strict lab_expected from uhcd_expected_exams where observation_id=observation and label='Analyse attendue';
   select id into strict image_expected from uhcd_expected_exams where observation_id=observation and label='Imagerie attendue';
   insert into lab_orders(clinic_id,patient_id,doctor_id) values(c,patient,doctor) returning id into lab_order;
   insert into lab_order_items(clinic_id,order_id,test_name,parameters,price)
-  values(c,lab_order,'Analyse fictive','[{"name":"Mesure A"},{"name":"Mesure B"}]',4500) returning id into item;
+  values(c,lab_order,'Analyse fictive','[{"name":"Mesure A"},{"name":"Mesure B","crit_max":15}]',4500) returning id into item;
   insert into imaging_orders(clinic_id,patient_id,requested_by,exam_name,modality,clinical_info,price)
   values(c,patient,doctor,'Échographie fictive','echographie','Description fictive de recette',9500) returning id into img;
 
@@ -52,6 +53,13 @@ begin
   end if;
   result_values := jsonb_build_object(item::text,jsonb_build_object('Mesure A','10','Mesure B','20'));
   perform save_lab_order_result(lab_order,result_values,null,'tech');
+  reset role;
+  update uhcd_expected_exams set due_at=now()-interval '1 minute' where id=lab_expected;
+  perform sweep_uhcd_exam_alerts(c);
+  if exists(select from uhcd_exam_alerts where exam_id=lab_expected and kind='critique') then
+    raise exception 'Le visa technique déclenche une alerte critique';
+  end if;
+  set local role authenticated;
   perform save_lab_order_result(lab_order,result_values,null,'bio');
   if not exists (select from lab_results where order_id=lab_order and validated_by=lab and validated_at is not null)
     or (select count(*) from lab_result_values where order_id=lab_order and status='valide_bio') <> 2 then
@@ -67,7 +75,7 @@ begin
   perform set_config('request.jwt.claim.sub',radio::text,true);
   update imaging_orders set status='realisee',technique='Recette fictive' where id=img;
   perform set_config('request.jwt.claim.sub',doctor::text,true);
-  update imaging_orders set status='validee',conclusion='Conclusion fictive' where id=img;
+  update imaging_orders set status='validee',conclusion='Conclusion fictive',critical=true where id=img;
   if not exists (select from imaging_orders where id=img and validated_by=doctor and status='validee') then
     raise exception 'Compte rendu non signé';
   end if;
@@ -75,6 +83,21 @@ begin
     or not exists(select from uhcd_expected_exams where id=image_expected and status='resultat_recu' and completed_by=doctor) then
     raise exception 'Synchronisation des résultats UHCD incomplète';
   end if;
+  if not exists(select from uhcd_exam_alerts where exam_id=lab_expected and kind='retard' and resolved_at is not null)
+    or (select count(*) from uhcd_exam_alerts where exam_id in(lab_expected,image_expected) and kind='critique')<>2 then
+    raise exception 'Alertes critiques ou résolution du retard manquantes';
+  end if;
+  select id into strict alert_uuid from uhcd_exam_alerts where exam_id=lab_expected and kind='critique';
+  perform ack_uhcd_exam_alert(alert_uuid);
+  reset role;
+  update uhcd_exam_alerts set created_at=now()-interval '3 minutes' where exam_id in(lab_expected,image_expected) and kind='critique';
+  perform sweep_uhcd_exam_alerts(c);
+  perform sweep_uhcd_exam_alerts(c);
+  if (select count(*) from notifications where title='UHCD · Relance · Résultat critique validé')<>1
+    or exists(select from uhcd_exam_alerts where id=alert_uuid and reminded_at is not null) then
+    raise exception 'Relances absentes, dupliquées ou envoyées après accusé';
+  end if;
+  set local role authenticated;
   perform set_config('request.jwt.claim.sub',cashier::text,true);
   if exists (select from lab_results where order_id=lab_order) or exists (select from imaging_orders where id=img) then
     raise exception 'La caisse peut lire des données de résultats';
