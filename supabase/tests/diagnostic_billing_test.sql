@@ -121,6 +121,13 @@ begin
     or jsonb_array_length(uhcd_exam_alert_dashboard('escaladee','critique')->'alerts')<>1 then
     raise exception 'Escalade absente du tableau';
   end if;
+  reset role;
+  update uhcd_exam_alerts set escalated_at=now()-interval '16 minutes' where id=alert_uuid;
+  set local role authenticated;
+  if (uhcd_exam_alert_dashboard(null,'critique',true,null,null)->>'overdue')::integer<>1
+    or jsonb_array_length(uhcd_exam_alert_dashboard(null,'critique',true,null,null)->'alerts')<>1 then
+    raise exception 'Escalade hors délai absente';
+  end if;
   perform manage_uhcd_exam_escalation(alert_uuid,'prise_en_charge');
   begin
     perform manage_uhcd_exam_escalation(alert_uuid,'cloture','');
@@ -133,6 +140,12 @@ begin
     or uhcd_exam_alert_dashboard('cloturee','critique')->>'median_handle_seconds' is null
     or jsonb_array_length(uhcd_exam_alert_dashboard('cloturee','retard')->'alerts')<>0 then
     raise exception 'Clôture, délai ou filtre incorrect';
+  end if;
+  if (uhcd_exam_alert_dashboard(null,'critique',false,null,null)->>'p90_handle_seconds')::integer<>960
+    or (uhcd_exam_alert_dashboard(null,'critique',false,null,null)->>'overdue')::integer<>0
+    or jsonb_array_length(uhcd_exam_alert_dashboard(null,'critique',false,(now() at time zone 'UTC')::date,(now() at time zone 'UTC')::date)->'alerts')<>2
+    or jsonb_array_length(uhcd_exam_alert_dashboard(null,'critique',false,current_date-3,current_date-2)->'alerts')<>0 then
+    raise exception 'Percentile, hors délai ou export incorrect';
   end if;
   if not exists(select from uhcd_exam_alerts where id=alert_uuid and closed_by=manager
     and handled_by=manager and closed_at>=handled_at and closure_reason='Bilan fictif contrôlé') then
