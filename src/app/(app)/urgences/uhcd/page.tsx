@@ -139,7 +139,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <AutoRefresh seconds={60} />
-      <PageHeader title="Unité d'hospitalisation de courte durée" subtitle={`${open.length} patient(s) en observation`} actions={<Link className="text-sm text-primary" href="/urgences">Urgences</Link>} />
+      <PageHeader title="Unité d'hospitalisation de courte durée" subtitle={`${open.length} patient(s) en observation`} actions={<>
+        {clinical && <Link className="text-sm font-semibold text-primary" href="/urgences/uhcd/alertes">Tableau des alertes</Link>}
+        <Link className="text-sm text-primary" href="/urgences">Urgences</Link>
+      </>} />
       {sp.ok === "reglage" && <Notice tone="ok">Durées enregistrées.</Notice>}
       {sp.ok === "plan" && <Notice tone="ok">Plan d’observation enregistré.</Notice>}
       {sp.ok === "reexamen" && <Notice tone="ok">Réexamen enregistré.</Notice>}
