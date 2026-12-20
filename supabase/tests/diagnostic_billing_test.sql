@@ -3,6 +3,7 @@ do $$
 declare
   c uuid := gen_random_uuid();
   doctor uuid := gen_random_uuid();
+  manager uuid := gen_random_uuid();
   lab uuid := gen_random_uuid();
   radio uuid := gen_random_uuid();
   cashier uuid := gen_random_uuid();
@@ -13,11 +14,12 @@ declare
 begin
   insert into clinics(id,name) values(c,'Recette examens et facturation');
   insert into auth.users(id,email) values
-    (doctor,'doctor-diag@example.invalid'), (lab,'lab-diag@example.invalid'),
+    (doctor,'doctor-diag@example.invalid'), (manager,'manager-diag@example.invalid'), (lab,'lab-diag@example.invalid'),
     (radio,'radio-diag@example.invalid'), (cashier,'cashier-diag@example.invalid');
   insert into profiles(id,clinic_id,full_name,role) values
-    (doctor,c,'Prescripteur fictif','medecin'), (lab,c,'Laboratoire fictif','labo'),
+    (doctor,c,'Prescripteur fictif','medecin'), (manager,c,'Responsable UHCD fictif','infirmier'), (lab,c,'Laboratoire fictif','labo'),
     (radio,c,'Imagerie fictive','imagerie'), (cashier,c,'Caisse fictive','caisse');
+  insert into departments(clinic_id,name,code,nurse_manager_id) values(c,'UHCD fictive','UHCD',manager);
   insert into patients(clinic_id,first_name,last_name) values(c,'Patient','Fictif') returning id into patient;
   insert into patients(clinic_id,first_name,last_name) values(c,'Autre','Fictif') returning id into other_patient;
   set local role authenticated;
@@ -96,6 +98,15 @@ begin
   if (select count(*) from notifications where title='UHCD · Relance · Résultat critique validé')<>1
     or exists(select from uhcd_exam_alerts where id=alert_uuid and reminded_at is not null) then
     raise exception 'Relances absentes, dupliquées ou envoyées après accusé';
+  end if;
+  update uhcd_exam_alerts set reminded_at=now()-interval '3 minutes'
+    where exam_id in(lab_expected,image_expected) and kind='critique' and acknowledged_at is null;
+  perform sweep_uhcd_exam_alerts(c);
+  perform sweep_uhcd_exam_alerts(c);
+  if (select count(*) from notifications where title='UHCD · Escalade · Résultat critique validé' and user_id=manager)<>1
+    or exists(select from notifications where title like 'UHCD · Escalade%' and user_id<>manager)
+    or exists(select from uhcd_exam_alerts where id=alert_uuid and escalated_at is not null) then
+    raise exception 'Escalade absente, répétée ou envoyée au mauvais responsable';
   end if;
   set local role authenticated;
   perform set_config('request.jwt.claim.sub',cashier::text,true);

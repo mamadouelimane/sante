@@ -51,7 +51,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const reviews = clinical && visibleIds.length ? await supabase.from("er_observation_reviews")
     .select("id,observation_id,reviewed_at,planned_at,summary").in("observation_id", visibleIds).order("reviewed_at", { ascending: false }) : null;
   const [exams, overdueReviews, diagnosticOrders] = await Promise.all([
-    clinical && visibleIds.length ? supabase.from("uhcd_expected_exams").select("id,observation_id,label,status,note,completed_at,due_at,lab_order_id,imaging_order_id,alerts:uhcd_exam_alerts(id,kind,acknowledged_at,reminded_at,resolved_at)")
+    clinical && visibleIds.length ? supabase.from("uhcd_expected_exams").select("id,observation_id,label,status,note,completed_at,due_at,lab_order_id,imaging_order_id,alerts:uhcd_exam_alerts(id,kind,acknowledged_at,reminded_at,escalated_at,resolved_at)")
       .in("observation_id", visibleIds).order("created_at") : null,
     clinical && open.length ? supabase.rpc("uhcd_overdue_reviews") : null,
     clinical && open.length ? supabase.rpc("list_uhcd_diagnostic_orders", { p_observations: open.map(({ o }) => o.id) }) : null,
@@ -77,6 +77,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         {(exam.alerts ?? []).map(alert => <div key={alert.id} className="mt-2 border-t border-line pt-2" data-uhcd-exam-alert={alert.kind}>
           <p className="font-semibold text-danger">{alert.kind === "critique" ? "Résultat critique validé" : "Examen attendu en retard"}</p>
           {alert.reminded_at && <p className="text-xs">Relance envoyée le {dateTimeFr(alert.reminded_at)}</p>}
+          {alert.escalated_at && <p className="text-xs font-semibold text-danger">Escalade envoyée le {dateTimeFr(alert.escalated_at)}</p>}
           {alert.acknowledged_at ? <p className="text-xs">Réception confirmée le {dateTimeFr(alert.acknowledged_at)}</p> : alert.resolved_at ?
             <p className="text-xs">Alerte résolue le {dateTimeFr(alert.resolved_at)}</p> :
             <form action={acknowledgeExamAlert.bind(null,id,exam.id,alert.id)}><Submit variant="secondary">Accuser réception de l’alerte</Submit></form>}
