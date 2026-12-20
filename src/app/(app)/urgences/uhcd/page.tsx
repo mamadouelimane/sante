@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Badge, Card, Field, Input, Notice, PageHeader, Select, Stat } from "@/components/ui";
+import { Badge, Card, Field, Input, Notice, PageHeader, Select, Stat, Textarea } from "@/components/ui";
 import { Submit } from "@/components/submit";
 import { AutoRefresh } from "@/components/auto-refresh";
 import { can, requireRole } from "@/lib/session";
@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr, fullName } from "@/lib/format";
 import { CLINICAL, ER_ROLES } from "@/lib/types";
 import { orientPatient } from "../actions";
-import { saveObservationPlan, saveUhcd } from "./actions";
+import { recordObservationReview, saveObservationPlan, saveUhcd } from "./actions";
 
 export const dynamic = "force-dynamic";
 type Ob = { id: string; er_visit_id: string; started_at: string; ended_at: string | null; outcome: string | null;
@@ -38,13 +38,28 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const plans = clinical && open.length ? await supabase.from("er_observation_plans")
     .select("observation_id, objective, expected_exams, review_due_at, updated_at").in("observation_id", open.map(({ o }) => o.id)) : null;
   const planByObservation = new Map((plans?.data ?? []).map((plan) => [plan.observation_id, plan]));
+  const recentClosed = closed.slice(-20).reverse();
+  const visibleIds = [...open.map(({ o }) => o.id), ...recentClosed.map(o => o.id)];
+  const reviews = clinical && visibleIds.length ? await supabase.from("er_observation_reviews")
+    .select("id,observation_id,reviewed_at,planned_at,summary").in("observation_id", visibleIds).order("reviewed_at", { ascending: false }) : null;
+  function reviewHistory(id: string) {
+    const history = reviews?.data?.filter(review => review.observation_id === id) ?? [];
+    return history.length > 0 && <details className="mt-2">
+      <summary className="cursor-pointer text-primary">Historique des réexamens</summary>
+      <ul className="mt-2 space-y-2">{history.map(review => <li key={review.id}>
+        <time>{dateTimeFr(review.reviewed_at)}</time><p className="whitespace-pre-wrap break-words">{review.summary}</p>
+      </li>)}</ul>
+    </details>;
+  }
   return (
     <>
       <AutoRefresh seconds={60} />
       <PageHeader title="Unité d'hospitalisation de courte durée" subtitle={`${open.length} patient(s) en observation`} actions={<Link className="text-sm text-primary" href="/urgences">Urgences</Link>} />
       {sp.ok === "reglage" && <Notice tone="ok">Durées enregistrées.</Notice>}
       {sp.ok === "plan" && <Notice tone="ok">Plan d’observation enregistré.</Notice>}
+      {sp.ok === "reexamen" && <Notice tone="ok">Réexamen enregistré.</Notice>}
       {plans?.error && <Notice tone="danger">Les plans d’observation sont indisponibles.</Notice>}
+      {reviews?.error && <Notice tone="danger">Les réexamens sont indisponibles.</Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
       {max === null && <Notice tone="info">Aucune durée maximale d&apos;observation n&apos;est fixée : renseignez celle de l&apos;établissement pour être alerté avant l&apos;échéance.</Notice>}
       <div className="mb-4 grid gap-3 sm:grid-cols-4" data-kpi>
@@ -56,7 +71,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       {!open.length ? <Notice tone="info">Aucun patient en observation. Un patient passe en observation depuis sa fiche aux urgences.</Notice> : (
         <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3" data-uhcd>{open.map(({ o, el, left, level }) => {
           const plan = planByObservation.get(o.id);
-          const overdue = plan && Date.parse(plan.review_due_at) <= now;
+          const completedReview = reviews?.data?.some(r => r.observation_id === o.id && r.planned_at === plan?.review_due_at);
+          const overdue = plan && !completedReview && Date.parse(plan.review_due_at) <= now;
           return (
           <article key={o.id} id={`observation-${o.id}`} className={`rounded-[var(--radius-card)] border-2 bg-surface p-4 text-sm ${level === "over" ? "border-danger" : level === "soon" ? "border-warn" : "border-line"}`} data-observation={o.er_visit_id}>
             <header className="flex items-start justify-between gap-2">
@@ -70,8 +86,17 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             {plan && <dl className="mt-2 space-y-1">
               <dt className="font-semibold">Objectif</dt><dd>{plan.objective}</dd>
               <dt className="font-semibold">Examens attendus</dt><dd>{plan.expected_exams ?? "—"}</dd>
-              <dt className="font-semibold">Réexamen prévu</dt><dd>{dateTimeFr(plan.review_due_at)}{overdue && <span className="ml-2 text-danger">En retard</span>}</dd>
+              <dt className="font-semibold">Réexamen prévu</dt><dd>{dateTimeFr(plan.review_due_at)}{overdue && <span className="ml-2 text-danger">En retard</span>}
+                {completedReview && <span className="ml-2">Réalisé</span>}</dd>
             </dl>}
+            {plan && !completedReview && !reviews?.error && <details className="mt-2">
+              <summary className="cursor-pointer text-primary">Consigner le réexamen</summary>
+              <form action={recordObservationReview.bind(null, o.id, plan.updated_at)} className="mt-2 grid gap-2">
+                <Field label="Bilan du réexamen"><Textarea name="review_summary" required minLength={3} maxLength={1500} /></Field>
+                <div><Submit variant="secondary">Enregistrer le réexamen</Submit></div>
+              </form>
+            </details>}
+            {reviewHistory(o.id)}
             {clinical && !plans?.error && <details className="mt-2">
               <summary className="cursor-pointer text-primary">{plan ? "Mettre à jour le plan" : "Préparer le plan d’observation"}</summary>
               <form action={saveObservationPlan.bind(null, o.id, plan?.updated_at ?? null)} className="mt-2 grid gap-2">
@@ -84,12 +109,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
             {doc && (
               <form action={orientPatient.bind(null, o.er_visit_id)} className="mt-2 flex flex-wrap gap-2" data-decision>
                 <Select name="orientation" defaultValue="domicile" className="w-44"><option value="domicile">Retour à domicile</option><option value="hospitalisation">Hospitaliser</option><option value="transfert">Transfert</option></Select>
+                <Input name="destination" aria-label="Destination du transfert" placeholder="Destination si transfert" maxLength={200} />
                 <Submit variant="secondary" className="px-2 py-1" pendingText="…">Décider</Submit>
               </form>)}
           </article>); })}</div>)}
       {closed.length > 0 && (
         <Card title="Observations terminées (30 jours)" className="mt-4">
-          <ul className="text-sm" data-terminees>{closed.slice(-20).reverse().map((o) => <li key={o.id}>{o.visit?.patient ? fullName(o.visit.patient) : ""} · {dateTimeFr(o.started_at)} · {dur(+new Date(o.ended_at!) - +new Date(o.started_at))} · {OUT[o.outcome ?? ""] ?? o.outcome}</li>)}</ul>
+          <ul className="space-y-2 text-sm" data-terminees>{recentClosed.map((o) => <li key={o.id}>{o.visit?.patient ? fullName(o.visit.patient) : ""} · {dateTimeFr(o.started_at)} · {dur(+new Date(o.ended_at!) - +new Date(o.started_at))} · {OUT[o.outcome ?? ""] ?? o.outcome}{reviewHistory(o.id)}</li>)}</ul>
         </Card>)}
       {can(staff, ["admin", "medecin", "direction"]) && (
         <Card title="Durées fixées par l'établissement" className="mt-4 max-w-xl">
