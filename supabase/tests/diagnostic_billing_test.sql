@@ -117,6 +117,10 @@ begin
     if sqlerrm not like 'Action réservée%' then raise; end if;
   end;
   perform set_config('request.jwt.claim.sub',manager::text,true);
+  if (uhcd_exam_alert_dashboard('escaladee','critique')->>'escalated')::integer<>1
+    or jsonb_array_length(uhcd_exam_alert_dashboard('escaladee','critique')->'alerts')<>1 then
+    raise exception 'Escalade absente du tableau';
+  end if;
   perform manage_uhcd_exam_escalation(alert_uuid,'prise_en_charge');
   begin
     perform manage_uhcd_exam_escalation(alert_uuid,'cloture','');
@@ -125,6 +129,11 @@ begin
     if sqlerrm not like 'Indiquez le motif%' then raise; end if;
   end;
   perform manage_uhcd_exam_escalation(alert_uuid,'cloture','Bilan fictif contrôlé');
+  if (uhcd_exam_alert_dashboard('cloturee','critique')->>'closed')::integer<>1
+    or uhcd_exam_alert_dashboard('cloturee','critique')->>'median_handle_seconds' is null
+    or jsonb_array_length(uhcd_exam_alert_dashboard('cloturee','retard')->'alerts')<>0 then
+    raise exception 'Clôture, délai ou filtre incorrect';
+  end if;
   if not exists(select from uhcd_exam_alerts where id=alert_uuid and closed_by=manager
     and handled_by=manager and closed_at>=handled_at and closure_reason='Bilan fictif contrôlé') then
     raise exception 'Historique de clôture absent';
