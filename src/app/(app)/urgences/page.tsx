@@ -111,7 +111,10 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         </ul>
       </Card>}
       {prealerts?.error && <Notice tone="danger">Préalertes SAMU indisponibles.</Notice>}
-      {(clinical || can(staff, ["direction"])) && <Card title="Ambulances en route vers les urgences" className="mb-4"><SamuLiveTracking transportOnly /></Card>}
+      {(clinical || can(staff, ["direction"])) && <Card title="Ambulances en route vers les urgences" className="mb-4"
+        actions={<Link className="text-sm font-semibold text-primary" href="/samu/escalades?equipe=urgences">Historique des escalades</Link>}>
+        <SamuLiveTracking transportOnly />
+      </Card>}
       {prealerts?.data?.length ? <Card title="Préalertes SAMU en cours" className="mb-4">
         <ul className="divide-y divide-line">
           {(prealerts.data as { id: string; prealert: string; onset_at: string | null; received_at: string | null; destination: string | null; eta: string | null; needs: string | null; revision: string }[]).map((alert) =>

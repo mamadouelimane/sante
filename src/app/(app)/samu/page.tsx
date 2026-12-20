@@ -27,7 +27,8 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   return (
     <>
       <PageHeader title="Régulation des urgences (SAMU)" subtitle="Appels en cours par priorité, flotte d'ambulances et délais d'intervention"
-        actions={<><LinkButton href="/samu/appel/nouveau">Nouvel appel</LinkButton><LinkButton variant="secondary" href="/samu/ambulances">Ambulances</LinkButton></>} />
+        actions={<><LinkButton href="/samu/appel/nouveau">Nouvel appel</LinkButton><LinkButton variant="secondary" href="/samu/ambulances">Ambulances</LinkButton>
+          <LinkButton variant="secondary" href="/samu/escalades?equipe=samu">Historique des escalades</LinkButton></>} />
       {sp.ok && <Notice tone="ok">Enregistré.</Notice>}
       <div className="mb-6 grid gap-4 sm:grid-cols-4" data-stats>
         <Stat label="Appels en cours" value={list.length} hint={`${list.filter((c) => c.status === "recu").length} à réguler`} />

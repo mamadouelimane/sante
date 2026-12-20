@@ -82,6 +82,27 @@ begin
     raise exception 'Escalade absente, dupliquée ou envoyée à une équipe ayant confirmé';
   end if;
   set local role authenticated;
+  begin
+    perform manage_samu_escalation(incident,'urgences','prise_en_charge',null);
+    raise exception 'Un non-responsable a pris en charge';
+  exception when raise_exception then
+    if sqlerrm not like 'Action réservée%' then raise; end if;
+  end;
+  perform set_config('request.jwt.claim.sub','33030000-0000-4000-8000-000000000012',true);
+  begin
+    perform manage_samu_escalation(incident,'urgences','cloture','Fermeture avant traitement');
+    raise exception 'Clôture prématurée acceptée';
+  exception when raise_exception then
+    if sqlerrm not like 'Étape indisponible%' then raise; end if;
+  end;
+  perform manage_samu_escalation(incident,'urgences','prise_en_charge',null);
+  perform manage_samu_escalation(incident,'urgences','cloture','Motif fictif');
+  if not exists(select from list_samu_escalations('urgences',c,incident)
+      where handled_by='Responsable urgences' and closed_by='Responsable urgences'
+        and closed_at>=handled_at and closure_reason='Motif fictif') then
+    raise exception 'Historique de clôture absent';
+  end if;
+  perform set_config('request.jwt.claim.sub','33030000-0000-4000-8000-000000000011',true);
   v := call_arrive(c,4,null);
   if exists(select from samu_live_missions(c,false)) then raise exception 'Mission arrivée toujours active'; end if;
   if not exists(select from ambulances where id=b and status='engagee') then raise exception 'Ambulance libérée trop tôt'; end if;
