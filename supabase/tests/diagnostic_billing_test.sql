@@ -128,12 +128,25 @@ begin
   if (select threshold_minutes from uhcd_exam_alerts where id=alert_uuid)<>2 then
     raise exception 'Seuil critique non conservé sur l’escalade existante';
   end if;
+  perform sweep_uhcd_exam_alerts(c);
+  perform sweep_uhcd_exam_alerts(c);
+  if (select count(*) from notifications where title like 'UHCD · Hors délai%' and user_id=manager)<>1
+    or exists(select from notifications where title like 'UHCD · Hors délai%' and user_id<>manager)
+    or (select threshold_notified_at from uhcd_exam_alerts where id=alert_uuid) is null then
+    raise exception 'Notification de dépassement absente, dupliquée ou mal routée';
+  end if;
   set local role authenticated;
   if (uhcd_exam_alert_dashboard(null,'critique',true,null,null)->>'overdue')::integer<>1
     or jsonb_array_length(uhcd_exam_alert_dashboard(null,'critique',true,null,null)->'alerts')<>1 then
     raise exception 'Escalade hors délai absente';
   end if;
   perform manage_uhcd_exam_escalation(alert_uuid,'prise_en_charge');
+  reset role;
+  perform sweep_uhcd_exam_alerts(c);
+  if (select count(*) from notifications where title like 'UHCD · Hors délai%')<>1 then
+    raise exception 'Notification supplémentaire après prise en charge';
+  end if;
+  set local role authenticated;
   begin
     perform manage_uhcd_exam_escalation(alert_uuid,'cloture','');
     raise exception 'Clôture sans motif acceptée';
