@@ -80,7 +80,10 @@ export function SamuLiveTracking({ callId, transportOnly = false }: { callId?: s
     {receipts.map(r => <div key={r.incident_id} id={`suivi-${r.call_id}-${r.kind}`} data-incident={r.kind} data-incident-call={r.call_id}
       className="space-y-1 rounded-lg border border-line p-3">
       <p className="font-semibold">Appel n° {r.call_number} · {r.kind === "gps" ? "Signal GPS perdu" : "Arrivée estimée dépassée"}</p>
-      {r.escalated_at && <p className="font-semibold text-danger">Escalade envoyée à {timeFr(r.escalated_at)}.</p>}
+      {r.escalated_at && <div className="space-y-1">
+        <p className="font-semibold text-danger">Escalade envoyée à {timeFr(r.escalated_at)}.</p>
+        <Link className="font-semibold text-primary" href={`/samu/escalades/${r.incident_id}?equipe=${team}`}>Voir le traitement de l’escalade</Link>
+      </div>}
       {r.received_at ? <p>Réception confirmée à {timeFr(r.received_at)}.</p> : <>
         {r.reminded_at && <p className="font-semibold text-danger">Relance envoyée à {timeFr(r.reminded_at)}.</p>}
         {r.may_ack && <button type="button" disabled={ackPending !== null} className="rounded-lg border border-line px-3 py-2 font-semibold"
