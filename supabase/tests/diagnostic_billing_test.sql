@@ -8,6 +8,7 @@ declare
   cashier uuid := gen_random_uuid();
   patient uuid; other_patient uuid; lab_order uuid; item uuid; img uuid; invoice uuid;
   result_values jsonb;
+  observation uuid; visit uuid; lab_expected uuid; image_expected uuid;
 begin
   insert into clinics(id,name) values(c,'Recette examens et facturation');
   insert into auth.users(id,email) values
@@ -20,12 +21,22 @@ begin
   insert into patients(clinic_id,first_name,last_name) values(c,'Autre','Fictif') returning id into other_patient;
   set local role authenticated;
   perform set_config('request.jwt.claim.sub',doctor::text,true);
+  insert into er_visits(clinic_id,patient_id,triage,complaint,status) values(c,patient,4,'Recette UHCD','observation') returning id into visit;
+  select id into strict observation from er_observations where er_visit_id=visit;
+  perform set_uhcd_observation_plan(observation,'Objectif fictif',null,30,null);
+  perform manage_uhcd_expected_exam(observation,null,'Analyse attendue',null);
+  perform manage_uhcd_expected_exam(observation,null,'Imagerie attendue',null);
+  select id into strict lab_expected from uhcd_expected_exams where observation_id=observation and label='Analyse attendue';
+  select id into strict image_expected from uhcd_expected_exams where observation_id=observation and label='Imagerie attendue';
   insert into lab_orders(clinic_id,patient_id,doctor_id) values(c,patient,doctor) returning id into lab_order;
   insert into lab_order_items(clinic_id,order_id,test_name,parameters,price)
   values(c,lab_order,'Analyse fictive','[{"name":"Mesure A"},{"name":"Mesure B"}]',4500) returning id into item;
   insert into imaging_orders(clinic_id,patient_id,requested_by,exam_name,modality,clinical_info,price)
   values(c,patient,doctor,'Échographie fictive','echographie','Description fictive de recette',9500) returning id into img;
 
+  if (select count(*) from list_uhcd_diagnostic_orders(array[observation])) <> 2 then raise exception 'Prescriptions introuvables'; end if;
+  perform link_uhcd_diagnostic_exam(observation,lab_expected,'labo',lab_order);
+  perform link_uhcd_diagnostic_exam(observation,image_expected,'imagerie',img);
   perform set_config('request.jwt.claim.sub',lab::text,true);
   result_values := jsonb_build_object(item::text,jsonb_build_object('Mesure A','10'));
   perform save_lab_order_result(lab_order,result_values,'Brouillon fictif','save');
@@ -59,6 +70,10 @@ begin
   update imaging_orders set status='validee',conclusion='Conclusion fictive' where id=img;
   if not exists (select from imaging_orders where id=img and validated_by=doctor and status='validee') then
     raise exception 'Compte rendu non signé';
+  end if;
+  if not exists(select from uhcd_expected_exams where id=lab_expected and status='resultat_recu' and completed_by=lab)
+    or not exists(select from uhcd_expected_exams where id=image_expected and status='resultat_recu' and completed_by=doctor) then
+    raise exception 'Synchronisation des résultats UHCD incomplète';
   end if;
   perform set_config('request.jwt.claim.sub',cashier::text,true);
   if exists (select from lab_results where order_id=lab_order) or exists (select from imaging_orders where id=img) then

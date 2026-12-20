@@ -7,11 +7,12 @@ import { createClient } from "@/lib/supabase/server";
 import { dateTimeFr, fullName } from "@/lib/format";
 import { CLINICAL, ER_ROLES } from "@/lib/types";
 import { orientPatient } from "../actions";
-import { manageExpectedExam, recordObservationReview, saveObservationPlan, saveUhcd } from "./actions";
+import { linkDiagnosticExam, manageExpectedExam, recordObservationReview, saveObservationPlan, saveUhcd } from "./actions";
 
 export const dynamic = "force-dynamic";
 type Ob = { id: string; er_visit_id: string; started_at: string; ended_at: string | null; outcome: string | null;
-  visit: { id: string; triage: number | null; complaint: string; box: string | null; patient: { first_name: string; last_name: string; file_number: string } | null } | null };
+  visit: { id: string; triage: number | null; complaint: string; box: string | null; patient: { id: string; first_name: string; last_name: string; file_number: string } | null } | null };
+type DiagnosticOrder = { observation_id: string; channel: "labo" | "imagerie"; order_id: string; label: string; status: string };
 const dur = (ms: number) => { const m = Math.max(0, Math.round(ms / 60_000)); return `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, "0")}`; };
 const OUT: Record<string, string> = { domicile: "retour à domicile", hospitalisation: "hospitalisation", transfert: "transfert", decede: "décès", parti_sans_soins: "parti sans avis" };
 
@@ -24,7 +25,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const sp = await searchParams;
   const supabase = await createClient();
   const [{ data: ob }, { data: set }] = await Promise.all([
-    supabase.from("er_observations").select("id, er_visit_id, started_at, ended_at, outcome, visit:er_visits(id, triage, complaint, box, patient:patients(first_name, last_name, file_number))")
+    supabase.from("er_observations").select("id, er_visit_id, started_at, ended_at, outcome, visit:er_visits(id, triage, complaint, box, patient:patients(id, first_name, last_name, file_number))")
       .or(`ended_at.is.null,started_at.gte.${new Date(Date.now() - 30 * 86_400_000).toISOString()}`).order("started_at"),
     supabase.from("er_settings").select("uhcd_max_hours, uhcd_alert_hours").maybeSingle(),
   ]);
@@ -42,30 +43,47 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const visibleIds = [...open.map(({ o }) => o.id), ...recentClosed.map(o => o.id)];
   const reviews = clinical && visibleIds.length ? await supabase.from("er_observation_reviews")
     .select("id,observation_id,reviewed_at,planned_at,summary").in("observation_id", visibleIds).order("reviewed_at", { ascending: false }) : null;
-  const [exams, overdueReviews] = await Promise.all([
-    clinical && visibleIds.length ? supabase.from("uhcd_expected_exams").select("id,observation_id,label,status,note,completed_at")
+  const [exams, overdueReviews, diagnosticOrders] = await Promise.all([
+    clinical && visibleIds.length ? supabase.from("uhcd_expected_exams").select("id,observation_id,label,status,note,completed_at,lab_order_id,imaging_order_id")
       .in("observation_id", visibleIds).order("created_at") : null,
     clinical && open.length ? supabase.rpc("uhcd_overdue_reviews") : null,
+    clinical && open.length ? supabase.rpc("list_uhcd_diagnostic_orders", { p_observations: open.map(({ o }) => o.id) }) : null,
   ]);
   const overdueIds = new Set<string>((overdueReviews?.data ?? []) as string[]);
-  function examList(id: string, editable: boolean) {
+  function examList(id: string, editable: boolean, patientId?: string) {
     const items = exams?.data?.filter(exam => exam.observation_id === id) ?? [];
+    const choices = ((diagnosticOrders?.data ?? []) as DiagnosticOrder[]).filter(order => order.observation_id === id);
     if (!editable && !items.length) return null;
     return <details className="mt-2">
       <summary className="cursor-pointer text-primary">Suivi des examens · {items.filter(item => item.status === "attendu").length} attendu(s)</summary>
+      {editable && patientId && <Link className="mt-2 inline-block font-semibold text-primary" href={`/examens/nouvelle?patient=${patientId}`}>Prescrire un examen</Link>}
       <ul className="mt-2 space-y-2">{items.map(exam => <li key={exam.id} className="break-words rounded-lg border border-line p-2" data-uhcd-exam={exam.id}>
         <div className="flex flex-wrap items-center gap-2"><strong>{exam.label}</strong>
           <Badge tone={exam.status === "attendu" ? "warn" : exam.status === "annule" ? "neutral" : "ok"}>
             {exam.status === "attendu" ? "Attendu" : exam.status === "annule" ? "Annulé" : "Résultat reçu"}
           </Badge></div>
         {exam.completed_at && <p className="text-xs text-muted">{dateTimeFr(exam.completed_at)}{exam.note ? ` · ${exam.note}` : ""}</p>}
-        {editable && exam.status === "attendu" && <form action={manageExpectedExam.bind(null,id,exam.id)} className="mt-2 grid gap-2">
+        {(exam.lab_order_id || exam.imaging_order_id) && <p><Link className="font-semibold text-primary"
+          href={exam.lab_order_id ? `/labo/${exam.lab_order_id}` : `/imagerie/${exam.imaging_order_id}`}>
+          {exam.lab_order_id ? "Prescription de laboratoire liée" : "Prescription d’imagerie liée"}
+        </Link></p>}
+        {editable && exam.status === "attendu" && !exam.lab_order_id && !exam.imaging_order_id && <>
+          {!!choices.length && <form action={linkDiagnosticExam.bind(null,id,exam.id)} className="mt-2 grid gap-2">
+            <Field label="Prescription du patient"><Select name="diagnostic_order" required defaultValue="">
+              <option value="">Choisir une prescription</option>
+              {choices.map(order => <option key={order.order_id} value={`${order.channel}:${order.order_id}`}>
+                {order.channel === "labo" ? "Laboratoire" : "Imagerie"} · {order.label}{order.status === "validee" ? " · validée" : ""}
+              </option>)}
+            </Select></Field>
+            <div><Submit variant="secondary">Relier la prescription</Submit></div>
+          </form>}
+          <form action={manageExpectedExam.bind(null,id,exam.id)} className="mt-2 grid gap-2">
           <Field label="État de l’examen"><Select name="exam_status" required defaultValue="">
             <option value="">Choisir</option><option value="resultat_recu">Résultat reçu</option><option value="annule">Annuler l’examen</option>
           </Select></Field>
           <Field label="Note ou motif d’annulation"><Input name="exam_note" maxLength={500} /></Field>
           <div><Submit variant="secondary">Enregistrer l’état de l’examen</Submit></div>
-        </form>}
+        </form></>}
       </li>)}</ul>
       {editable && !exams?.error && <form action={manageExpectedExam.bind(null,id,null)} className="mt-2 grid gap-2">
         <Field label="Examen attendu"><Input name="exam_label" required minLength={3} maxLength={200} /></Field>
@@ -90,9 +108,11 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       {sp.ok === "plan" && <Notice tone="ok">Plan d’observation enregistré.</Notice>}
       {sp.ok === "reexamen" && <Notice tone="ok">Réexamen enregistré.</Notice>}
       {(sp.ok === "examen" || sp.ok === "ajout-examen") && <Notice tone="ok">Suivi des examens enregistré.</Notice>}
+      {sp.ok === "liaison" && <Notice tone="ok">Prescription reliée à l’examen attendu.</Notice>}
       {plans?.error && <Notice tone="danger">Les plans d’observation sont indisponibles.</Notice>}
       {reviews?.error && <Notice tone="danger">Les réexamens sont indisponibles.</Notice>}
       {exams?.error && <Notice tone="danger">Le suivi des examens est indisponible.</Notice>}
+      {diagnosticOrders?.error && <Notice tone="danger">Les prescriptions à relier sont indisponibles.</Notice>}
       {overdueReviews?.error && <Notice tone="danger">Les alertes de réexamen sont indisponibles.</Notice>}
       {overdueIds.size > 0 && <Notice tone="danger">{overdueIds.size} réexamen(s) en retard.</Notice>}
       {sp.erreur && <Notice tone="danger"><span data-erreur>{sp.erreur}</span></Notice>}
@@ -132,7 +152,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
               </form>
             </details>}
             {reviewHistory(o.id)}
-            {examList(o.id, !!plan)}
+            {examList(o.id, !!plan, o.visit?.patient?.id)}
             {clinical && !plans?.error && <details className="mt-2">
               <summary className="cursor-pointer text-primary">{plan ? "Mettre à jour le plan" : "Préparer le plan d’observation"}</summary>
               <form action={saveObservationPlan.bind(null, o.id, plan?.updated_at ?? null)} className="mt-2 grid gap-2">
