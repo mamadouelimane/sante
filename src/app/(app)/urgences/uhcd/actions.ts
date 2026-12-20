@@ -15,6 +15,14 @@ export async function saveObservationPlan(id: string, version: string | null, fo
   redirect(`/urgences/uhcd?${error ? `erreur=${encodeURIComponent(error.message)}` : "ok=plan"}#observation-${id}`);
 }
 
+export async function recordObservationReview(id: string, version: string, form: FormData) {
+  await requireRole(CLINICAL);
+  const { error } = await (await createClient()).rpc("record_uhcd_review", {
+    p_observation: id, p_version: version, p_summary: str(form.get("review_summary")),
+  });
+  redirect(`/urgences/uhcd?${error ? `erreur=${encodeURIComponent(error.message)}` : "ok=reexamen"}#observation-${id}`);
+}
+
 export async function saveUhcd(f: FormData) {
   const staff = await requireRole(["admin", "medecin", "direction"]);
   const n = (k: string) => { const v = str(f.get(k)); return v ? Number(v) : null; };
