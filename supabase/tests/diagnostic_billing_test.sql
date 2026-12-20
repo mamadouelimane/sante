@@ -99,6 +99,7 @@ begin
     or exists(select from uhcd_exam_alerts where id=alert_uuid and reminded_at is not null) then
     raise exception 'Relances absentes, dupliquées ou envoyées après accusé';
   end if;
+  insert into uhcd_alert_thresholds(clinic_id,delay_minutes,critical_minutes) values(c,20,2);
   update uhcd_exam_alerts set reminded_at=now()-interval '3 minutes'
     where exam_id in(lab_expected,image_expected) and kind='critique' and acknowledged_at is null;
   perform sweep_uhcd_exam_alerts(c);
@@ -122,7 +123,11 @@ begin
     raise exception 'Escalade absente du tableau';
   end if;
   reset role;
-  update uhcd_exam_alerts set escalated_at=now()-interval '16 minutes' where id=alert_uuid;
+  update uhcd_alert_thresholds set critical_minutes=30 where clinic_id=c;
+  update uhcd_exam_alerts set escalated_at=now()-interval '3 minutes' where id=alert_uuid;
+  if (select threshold_minutes from uhcd_exam_alerts where id=alert_uuid)<>2 then
+    raise exception 'Seuil critique non conservé sur l’escalade existante';
+  end if;
   set local role authenticated;
   if (uhcd_exam_alert_dashboard(null,'critique',true,null,null)->>'overdue')::integer<>1
     or jsonb_array_length(uhcd_exam_alert_dashboard(null,'critique',true,null,null)->'alerts')<>1 then
@@ -141,7 +146,7 @@ begin
     or jsonb_array_length(uhcd_exam_alert_dashboard('cloturee','retard')->'alerts')<>0 then
     raise exception 'Clôture, délai ou filtre incorrect';
   end if;
-  if (uhcd_exam_alert_dashboard(null,'critique',false,null,null)->>'p90_handle_seconds')::integer<>960
+  if (uhcd_exam_alert_dashboard(null,'critique',false,null,null)->>'p90_handle_seconds')::integer<>180
     or (uhcd_exam_alert_dashboard(null,'critique',false,null,null)->>'overdue')::integer<>0
     or jsonb_array_length(uhcd_exam_alert_dashboard(null,'critique',false,(now() at time zone 'UTC')::date,(now() at time zone 'UTC')::date)->'alerts')<>2
     or jsonb_array_length(uhcd_exam_alert_dashboard(null,'critique',false,current_date-3,current_date-2)->'alerts')<>0 then
