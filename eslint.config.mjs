@@ -8,7 +8,7 @@ const eslintConfig = [
   // Règles du compilateur React (eslint-plugin-react-hooks 7), nouvelles avec Next 16 : l'application n'utilise pas le
   // compilateur, et « purity » signale à tort Date.now() dans les composants serveur (rendus une seule fois par requête).
   { rules: { "react-hooks/purity": "off", "react-hooks/set-state-in-effect": "off", "react-hooks/static-components": "off", "react-hooks/immutability": "off" } },
-  { ignores: ["node_modules/**", ".next/**", "out/**", "build/**", "next-env.d.ts", "mobile/**", "deploy/**"] },
+  { ignores: ["node_modules/**", ".next/**", ".open-next/**", ".wrangler/**", "out/**", "build/**", "next-env.d.ts", "mobile/**", "deploy/**"] },
 ];
 
 export default eslintConfig;

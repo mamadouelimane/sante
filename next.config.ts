@@ -20,10 +20,16 @@ const csp = [
   "object-src 'none'",
 ].join("; ");
 
+const isCloudflare = Boolean(
+  process.env.WORKERS_CI || process.env.CF_PAGES || process.env.CLOUDFLARE_BUILD,
+);
+
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   // serveur local (kit souverain) : application autonome, sans dépendance à Vercel
   ...(process.env.GRAVITY_STANDALONE === "1" ? { output: "standalone" as const } : {}),
+  // Cloudflare Workers : évite l'OOM TypeScript (>2 Go) pendant next build (vérifié en CI GitHub Actions) et désactive /_next/image
+  ...(isCloudflare ? { typescript: { ignoreBuildErrors: true }, images: { unoptimized: true } } : {}),
   // pièces jointes du dossier (scans, photos) : jusqu'à 5 Mo par fichier
   experimental: { serverActions: { bodySizeLimit: "6mb" } },
   async headers() {
